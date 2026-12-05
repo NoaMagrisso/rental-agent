@@ -1,0 +1,82 @@
+{
+  "L01": {
+    "rent_monthly": 8200,
+    "vaad_included": "yes",
+    "vaad_monthly": null,
+    "arnona_amount": 400,
+    "arnona_period_months": 2,
+    "broker_fee": "no"
+  },
+  "L02": {
+    "rent_monthly": 6900,
+    "vaad_included": "no",
+    "vaad_monthly": 250,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "no"
+  },
+  "L03": {
+    "rent_monthly": 11500,
+    "vaad_included": "no",
+    "vaad_monthly": null,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "unknown"
+  },
+  "L04": {
+    "rent_monthly": 7400,
+    "vaad_included": "unknown",
+    "vaad_monthly": null,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "unknown"
+  },
+  "L05": {
+    "rent_monthly": 5200,
+    "vaad_included": "yes",
+    "vaad_monthly": null,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "unknown"
+  },
+  "L06": {
+    "rent_monthly": 12000,
+    "vaad_included": "no",
+    "vaad_monthly": 180,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "yes"
+  },
+  "L07": {
+    "rent_monthly": 7800,
+    "vaad_included": "yes",
+    "vaad_monthly": null,
+    "arnona_amount": 350,
+    "arnona_period_months": 1,
+    "broker_fee": "no"
+  },
+  "L08": {
+    "rent_monthly": 9500,
+    "vaad_included": "no",
+    "vaad_monthly": null,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "unknown"
+  },
+  "L09": {
+    "rent_monthly": 7000,
+    "vaad_included": "unknown",
+    "vaad_monthly": null,
+    "arnona_amount": 520,
+    "arnona_period_months": 2,
+    "broker_fee": "no"
+  },
+  "L10": {
+    "rent_monthly": 8600,
+    "vaad_included": "unknown",
+    "vaad_monthly": null,
+    "arnona_amount": null,
+    "arnona_period_months": null,
+    "broker_fee": "yes"
+  }
+}
