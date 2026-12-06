@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from llm_client import MODEL_ID, generate_structured, stats
-from step0_hello_model import Costs
+from schemas import Costs
 
 DATA_DIR = Path("data")
 LISTINGS_FILE = DATA_DIR / "hebrew_test_listings.json"
