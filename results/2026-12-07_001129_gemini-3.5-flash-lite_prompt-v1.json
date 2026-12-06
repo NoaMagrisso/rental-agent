@@ -1,0 +1,207 @@
+{
+  "run_at": "2026-12-07T00:11:29",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "v1",
+  "prompt_template": "Extract the costs from this Hebrew rental listing. If something is not written, answer 'unknown' or null. Do not guess.\n\nListing:\n{listing_text}",
+  "schema": {
+    "description": "Costs found in the listing text. Unknown stays unknown, never guessed.",
+    "properties": {
+      "rent_monthly": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Rent in ILS per month",
+        "title": "Rent Monthly"
+      },
+      "vaad_included": {
+        "description": "Is building maintenance (vaad bayit) included in the rent?",
+        "enum": [
+          "yes",
+          "no",
+          "unknown"
+        ],
+        "title": "Vaad Included",
+        "type": "string"
+      },
+      "vaad_monthly": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Vaad bayit amount in ILS per month, if written",
+        "title": "Vaad Monthly"
+      },
+      "arnona_amount": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Arnona as written",
+        "title": "Arnona Amount"
+      },
+      "arnona_period_months": {
+        "anyOf": [
+          {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Number of months the arnona amount covers: 1 if monthly, 2 if bi-monthly. Null if not written.",
+        "title": "Arnona Period Months"
+      },
+      "broker_fee": {
+        "enum": [
+          "yes",
+          "no",
+          "unknown"
+        ],
+        "title": "Broker Fee",
+        "type": "string"
+      },
+      "evidence": {
+        "description": "Short Hebrew quote the answer relies on",
+        "title": "Evidence",
+        "type": "string"
+      }
+    },
+    "required": [
+      "vaad_included",
+      "broker_fee",
+      "evidence"
+    ],
+    "title": "Costs",
+    "type": "object"
+  },
+  "listings_file": "data/hebrew_test_listings.json",
+  "listings_count": 10,
+  "compared_fields": [
+    "rent_monthly",
+    "vaad_included",
+    "vaad_monthly",
+    "arnona_amount",
+    "arnona_period_months",
+    "broker_fee"
+  ],
+  "correct_fields": 59,
+  "total_fields": 60,
+  "api_calls": 0,
+  "cache_hits": 10,
+  "mismatches": {
+    "L03": [
+      "vaad_included: expected 'no', got 'unknown'"
+    ]
+  },
+  "outputs": {
+    "L01": {
+      "rent_monthly": 8200,
+      "vaad_included": "yes",
+      "vaad_monthly": null,
+      "arnona_amount": 400,
+      "arnona_period_months": 2,
+      "broker_fee": "no",
+      "evidence": "8,200 ש\"ח כולל ועד בית. ארנונה 400 לחודשיים. ללא תיווך!!"
+    },
+    "L02": {
+      "rent_monthly": 6900,
+      "vaad_included": "no",
+      "vaad_monthly": 250,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "no",
+      "evidence": "6,900 לחודש, לא כולל ועד בית (250 ש\"ח). מפרטי."
+    },
+    "L03": {
+      "rent_monthly": 11500,
+      "vaad_included": "unknown",
+      "vaad_monthly": null,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "unknown",
+      "evidence": "11,500 ש\"ח. ועד סמלי."
+    },
+    "L04": {
+      "rent_monthly": 7400,
+      "vaad_included": "unknown",
+      "vaad_monthly": null,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "unknown",
+      "evidence": "7,400 שח"
+    },
+    "L05": {
+      "rent_monthly": 5200,
+      "vaad_included": "yes",
+      "vaad_monthly": null,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "unknown",
+      "evidence": "5,200 כולל הכל"
+    },
+    "L06": {
+      "rent_monthly": 12000,
+      "vaad_included": "no",
+      "vaad_monthly": 180,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "yes",
+      "evidence": "12,000 ש\"ח. ועד בית 180. דמי תיווך חודש שכירות"
+    },
+    "L07": {
+      "rent_monthly": 7800,
+      "vaad_included": "yes",
+      "vaad_monthly": null,
+      "arnona_amount": 350,
+      "arnona_period_months": 1,
+      "broker_fee": "no",
+      "evidence": "7800 שח, ועד בייט כלול במחיר, בלי תיוך, ארנונה בערך 350 לחודש"
+    },
+    "L08": {
+      "rent_monthly": 9500,
+      "vaad_included": "no",
+      "vaad_monthly": null,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "unknown",
+      "evidence": "9.5K. המחיר אינו כולל ארנונה וועד."
+    },
+    "L09": {
+      "rent_monthly": 7000,
+      "vaad_included": "unknown",
+      "vaad_monthly": null,
+      "arnona_amount": 520,
+      "arnona_period_months": 2,
+      "broker_fee": "no",
+      "evidence": "7,000 ש\"ח. ללא עמלת תיווך לשוכר! ארנונה דו חודשית 520."
+    },
+    "L10": {
+      "rent_monthly": 8600,
+      "vaad_included": "unknown",
+      "vaad_monthly": null,
+      "arnona_amount": null,
+      "arnona_period_months": null,
+      "broker_fee": "yes",
+      "evidence": "שכ\"ד 8,600. חשבונות כלולים. תיווך."
+    }
+  }
+}

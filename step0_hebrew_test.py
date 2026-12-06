@@ -7,15 +7,16 @@ Every run is saved to its own file under results/, together with everything
 that can change the outcome (model, prompt, schema), so runs can be compared.
 
 Run:
-    python step0_hebrew_test.py
+    python step0_hebrew_test.py            answers come from the cache when possible
+    python step0_hebrew_test.py --fresh    every listing is sent to the model again
 """
 
 import json
-import time
+import sys
 from datetime import datetime
 from pathlib import Path
 
-from llm_client import MODEL_ID, generate_structured
+from llm_client import MODEL_ID, generate_structured, stats
 from step0_hello_model import Costs
 
 DATA_DIR = Path("data")
@@ -31,7 +32,6 @@ PROMPT_TEMPLATE = (
     "Listing:\n{listing_text}"
 )
 
-SECONDS_BETWEEN_CALLS = 4.5  # free tier allows 15 requests per minute
 COMPARED_FIELDS = ["rent_monthly", "vaad_included", "vaad_monthly", "arnona_amount", "arnona_period_months", "broker_fee"]
 
 
@@ -56,6 +56,7 @@ def main() -> None:
     listings = load_json(LISTINGS_FILE)
     expected = load_json(EXPECTED_FILE)
     run_at = datetime.now()
+    use_cache = "--fresh" not in sys.argv
 
     outputs = {}
     all_mismatches = {}
@@ -64,7 +65,7 @@ def main() -> None:
 
     for listing in listings:
         listing_id = listing["id"]
-        got = generate_structured(build_prompt(listing["text"]), Costs).model_dump()
+        got = generate_structured(build_prompt(listing["text"]), Costs, use_cache=use_cache).model_dump()
         outputs[listing_id] = got
 
         mismatches = []
@@ -82,25 +83,26 @@ def main() -> None:
         if mismatches:
             all_mismatches[listing_id] = mismatches
 
-        time.sleep(SECONDS_BETWEEN_CALLS)
-
     run = {
         "run_at": run_at.isoformat(timespec="seconds"),
         "model": MODEL_ID,
         "prompt_version": PROMPT_VERSION,
         "prompt_template": PROMPT_TEMPLATE,
         "schema": Costs.model_json_schema(),
-        "listings_file": str(LISTINGS_FILE),
+        "listings_file": LISTINGS_FILE.as_posix(),
         "listings_count": len(listings),
         "compared_fields": COMPARED_FIELDS,
         "correct_fields": correct_fields,
         "total_fields": total_fields,
+        "api_calls": stats["api_calls"],
+        "cache_hits": stats["cache_hits"],
         "mismatches": all_mismatches,
         "outputs": outputs,
     }
     path = save_run(run, run_at)
 
     print(f"\nCorrect fields: {correct_fields}/{total_fields}")
+    print(f"Model calls: {stats['api_calls']}, from cache: {stats['cache_hits']}")
     print(f"Run saved to {path}")
 
 
