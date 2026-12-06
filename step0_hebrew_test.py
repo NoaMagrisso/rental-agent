@@ -3,25 +3,33 @@
 Listings and expected answers live in two separate files on purpose:
 the model only ever sees the listings (no answer leakage).
 
+Every run is saved to its own file under results/, together with everything
+that can change the outcome (model, prompt, schema), so runs can be compared.
+
 Run:
     python step0_hebrew_test.py
 """
 
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 
-from dotenv import load_dotenv
-from google import genai
-
-from step0_hello_model import MODEL_ID, Costs
-
-load_dotenv()
+from llm_client import MODEL_ID, generate_structured
+from step0_hello_model import Costs
 
 DATA_DIR = Path("data")
 LISTINGS_FILE = DATA_DIR / "hebrew_test_listings.json"
 EXPECTED_FILE = DATA_DIR / "hebrew_test_expected.json"
-RESULTS_FILE = DATA_DIR / "hebrew_test_results.json"
+RESULTS_DIR = Path("results")
+
+# Bump the version by hand every time PROMPT_TEMPLATE changes.
+PROMPT_VERSION = "v1"
+PROMPT_TEMPLATE = (
+    "Extract the costs from this Hebrew rental listing. "
+    "If something is not written, answer 'unknown' or null. Do not guess.\n\n"
+    "Listing:\n{listing_text}"
+)
 
 SECONDS_BETWEEN_CALLS = 4.5  # free tier allows 15 requests per minute
 COMPARED_FIELDS = ["rent_monthly", "vaad_included", "vaad_monthly", "arnona_amount", "arnona_period_months", "broker_fee"]
@@ -32,39 +40,32 @@ def load_json(path: Path):
 
 
 def build_prompt(listing_text: str) -> str:
-    return (
-        "Extract the costs from this Hebrew rental listing. "
-        "If something is not written, answer 'unknown' or null. Do not guess.\n\n"
-        f"Listing:\n{listing_text}"
-    )
+    return PROMPT_TEMPLATE.format(listing_text=listing_text)
 
 
-def extract_costs(client: genai.Client, listing_text: str) -> Costs:
-    response = client.models.generate_content(
-        model=MODEL_ID,
-        contents=build_prompt(listing_text),
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": Costs,
-            "temperature": 0,
-        },
-    )
-    return Costs.model_validate_json(response.text)
+def save_run(run: dict, run_at: datetime) -> Path:
+    """Write one run to results/<date>_<time>_<model>_prompt-<version>.json."""
+    RESULTS_DIR.mkdir(exist_ok=True)
+    file_name = f"{run_at:%Y-%m-%d_%H%M%S}_{MODEL_ID}_prompt-{PROMPT_VERSION}.json"
+    path = RESULTS_DIR / file_name
+    path.write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
 
 
 def main() -> None:
     listings = load_json(LISTINGS_FILE)
     expected = load_json(EXPECTED_FILE)
-    client = genai.Client()
+    run_at = datetime.now()
 
-    results = {}
+    outputs = {}
+    all_mismatches = {}
     correct_fields = 0
     total_fields = 0
 
     for listing in listings:
         listing_id = listing["id"]
-        got = extract_costs(client, listing["text"]).model_dump()
-        results[listing_id] = got
+        got = generate_structured(build_prompt(listing["text"]), Costs).model_dump()
+        outputs[listing_id] = got
 
         mismatches = []
         for field in COMPARED_FIELDS:
@@ -78,12 +79,29 @@ def main() -> None:
         print(f"{listing_id}  {status}")
         for line in mismatches:
             print(f"      {line}")
+        if mismatches:
+            all_mismatches[listing_id] = mismatches
 
         time.sleep(SECONDS_BETWEEN_CALLS)
 
-    RESULTS_FILE.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    run = {
+        "run_at": run_at.isoformat(timespec="seconds"),
+        "model": MODEL_ID,
+        "prompt_version": PROMPT_VERSION,
+        "prompt_template": PROMPT_TEMPLATE,
+        "schema": Costs.model_json_schema(),
+        "listings_file": str(LISTINGS_FILE),
+        "listings_count": len(listings),
+        "compared_fields": COMPARED_FIELDS,
+        "correct_fields": correct_fields,
+        "total_fields": total_fields,
+        "mismatches": all_mismatches,
+        "outputs": outputs,
+    }
+    path = save_run(run, run_at)
+
     print(f"\nCorrect fields: {correct_fields}/{total_fields}")
-    print(f"Raw model output saved to {RESULTS_FILE}")
+    print(f"Run saved to {path}")
 
 
 if __name__ == "__main__":
