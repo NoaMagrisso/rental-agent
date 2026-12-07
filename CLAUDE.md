@@ -80,6 +80,9 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 | `data/street_geometry.json` | Street center lines for every street in `data/locations.json`, from OpenStreetMap (ODbL, "© OpenStreetMap contributors"). Written by `fetch_streets.py --from-files` from exports run by hand in overpass-turbo; holds the queries as run and the approved aliases. `osm_raw/` (the raw exports) is not in git. |
 | `tests/test_text_noise.py` | Unit tests for `add_noise`, on fixed made-up sentences. |
 | `tests/test_text_noise_params.py` | Unit tests for reading `data/text_noise.md`, including a check that every protected word marked "test listings" appears in the test listings. |
+| `text_plan.py` | What is written where (step 1a): reads `data/text_plan.md` (`load_plan_params`) and checks every value. Drawing the states for a listing is not written yet. Never calls the model. |
+| `data/text_plan.md` | The seven states of a cost (field against text): rates, the states allowed for each true status, vague wordings, negation wordings with their meaning, keywords, the conflicting-amount rule. Our decisions, no source. No wording is copied from the test listings. |
+| `tests/test_text_plan_params.py` | Unit tests for reading `data/text_plan.md`, including a check that no wording is copied from `data/hebrew_test_listings.json`. |
 | `data/text_noise.md` | Noise parameters: rates, abbreviations, protected words with their source. Our decisions, no source. |
 | `assumptions.py` | Reads `data/generator_assumptions.md`. Every row must be a parameter the code reads or a rule implemented in code (`RULES_IN_CODE`); checked at load time. |
 | `tests/test_assumptions.py` | Unit tests for `assumptions.py`, including a load of the real file. |

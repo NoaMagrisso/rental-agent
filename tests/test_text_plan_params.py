@@ -1,0 +1,275 @@
+"""Unit tests for reading data/text_plan.md (step 1, sub-step 1a: costs in seven states).
+
+No model calls, no network. Most tests read a small made-up file; the last group reads the real
+data/text_plan.md and checks it against data/hebrew_test_listings.json.
+"""
+
+import json
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from streets import normalize_name
+from text_plan import AMOUNT_STATUSES, COSTS, STATES, TRUE_STATUSES, load_plan_params
+
+DATA = Path(__file__).parent.parent / "data"
+
+VALID = """# Text plan
+
+## 1. State rates
+
+| State | Rate |
+|---|---|
+| field_only | 52% |
+| text_only | 15% |
+| both_match | 9% |
+| both_conflict | 6% |
+| not_mentioned | 6% |
+| vague | 6% |
+| negation | 6% |
+
+## 2. Allowed states
+
+| Cost | True status | States |
+|---|---|---|
+| vaad | extra | field_only, text_only, both_match, both_conflict, not_mentioned, vague, negation |
+| arnona | extra | field_only, text_only, both_match, both_conflict, not_mentioned, vague, negation |
+| parking | extra | field_only, text_only, both_match, both_conflict, not_mentioned, vague, negation |
+| parking | included | field_only, text_only, both_match, not_mentioned, vague, negation |
+| parking | none | field_only, not_mentioned, negation |
+| broker_fee | extra | field_only, text_only, both_match, not_mentioned, vague, negation |
+| broker_fee | none | field_only, not_mentioned, negation |
+
+## 3. Vague wordings
+
+| Cost | Wording |
+|---|---|
+| vaad | ועד בית צנוע |
+| arnona | ארנונה סבירה לאזור |
+| parking | יש אפשרות לחניה |
+| broker_fee | דמי תיווך כמקובל |
+
+## 4. Negation or condition wordings
+
+| Cost | True status | Wording | Meaning |
+|---|---|---|---|
+| vaad | extra | ועד הבית משולם בנפרד | extra |
+| arnona | extra | ארנונה משולמת בנפרד | extra |
+| parking | extra | חניה בעלות נוספת | extra |
+| parking | included | החניה ללא תוספת תשלום | included |
+| parking | none | אין חניה צמודה | none |
+| broker_fee | extra | דמי תיווך על השוכר | extra |
+| broker_fee | none | אין דמי תיווך | none |
+
+## 5. Keywords
+
+| Cost | Keyword |
+|---|---|
+| vaad | ועד בית |
+| vaad | ועד הבית |
+| arnona | ארנונה |
+| parking | חניה |
+| broker_fee | דמי תיווך |
+
+## 6. Conflicting amount
+
+| Item | Value |
+|---|---|
+| conflict up, share | 50% |
+| conflict up, factor | 1.2–1.5 |
+| conflict down, factor | 0.5–0.8 |
+| conflict minimum gap, ILS | 50 |
+| conflict minimum amount, ILS | 10 |
+"""
+
+
+def replace(old: str, new: str) -> str:
+    assert old in VALID, old
+    return VALID.replace(old, new, 1)
+
+
+# --- the constants ---
+
+
+def test_the_seven_states_and_the_four_costs():
+    assert STATES == (
+        "field_only", "text_only", "both_match", "both_conflict", "not_mentioned", "vague", "negation",
+    )
+    assert COSTS == ("vaad", "arnona", "parking", "broker_fee")
+
+
+def test_the_true_statuses_are_the_ones_the_generator_produces():
+    # generator.py: vaad and arnona are always extra with an amount; parking is none, included or
+    # extra with an amount; broker_fee is none or extra (one month of rent, no amount).
+    assert TRUE_STATUSES == {
+        ("vaad", "extra"), ("arnona", "extra"),
+        ("parking", "extra"), ("parking", "included"), ("parking", "none"),
+        ("broker_fee", "extra"), ("broker_fee", "none"),
+    }
+    assert AMOUNT_STATUSES == {("vaad", "extra"), ("arnona", "extra"), ("parking", "extra")}
+
+
+# --- reading a valid file ---
+
+
+def test_a_valid_file_is_read():
+    params = load_plan_params(VALID)
+    assert params.state_rates["field_only"] == Fraction(52, 100)
+    assert params.allowed[("parking", "none")] == ("field_only", "not_mentioned", "negation")
+    assert params.vague["vaad"] == ("ועד בית צנוע",)
+    assert params.negation[("parking", "none")] == (("אין חניה צמודה", "none"),)
+    assert params.keywords["vaad"] == ("ועד בית", "ועד הבית")
+    assert params.conflict.up_share == Fraction(1, 2)
+    assert params.conflict.up_factor == (Fraction(12, 10), Fraction(15, 10))
+    assert params.conflict.down_factor == (Fraction(5, 10), Fraction(8, 10))
+    assert (params.conflict.min_gap, params.conflict.min_amount) == (50, 10)
+
+
+# --- section 1: rates ---
+
+
+def test_rates_that_do_not_sum_to_100_are_rejected():
+    with pytest.raises(ValueError, match="100"):
+        load_plan_params(replace("| field_only | 52% |", "| field_only | 51% |"))
+
+
+def test_an_unknown_state_is_rejected():
+    with pytest.raises(ValueError, match="clean"):
+        load_plan_params(replace("| field_only | 52% |", "| clean | 52% |"))
+
+
+def test_a_missing_state_is_rejected():
+    with pytest.raises(ValueError, match="negation"):
+        load_plan_params(replace("| negation | 6% |\n", ""))
+
+
+# --- section 2: allowed states ---
+
+
+def test_a_true_status_without_a_row_is_rejected():
+    with pytest.raises(ValueError, match="parking.*none"):
+        load_plan_params(replace("| parking | none | field_only, not_mentioned, negation |\n", ""))
+
+
+def test_a_conflict_is_allowed_only_where_the_true_status_has_an_amount():
+    text = replace(
+        "| broker_fee | extra | field_only, text_only,",
+        "| broker_fee | extra | both_conflict, field_only, text_only,",
+    )
+    with pytest.raises(ValueError, match="both_conflict.*broker_fee"):
+        load_plan_params(text)
+
+
+def test_an_unknown_state_in_the_allowed_list_is_rejected():
+    with pytest.raises(ValueError, match="maybe"):
+        load_plan_params(replace("| parking | none | field_only, not_mentioned, negation |",
+                                 "| parking | none | field_only, maybe, negation |"))
+
+
+# --- sections 3 and 4: wordings ---
+
+
+def test_vague_allowed_without_a_vague_wording_for_that_cost_is_rejected():
+    with pytest.raises(ValueError, match="vague.*arnona"):
+        load_plan_params(replace("| arnona | ארנונה סבירה לאזור |\n", ""))
+
+
+def test_negation_allowed_without_a_wording_for_that_true_status_is_rejected():
+    with pytest.raises(ValueError, match="negation.*parking.*included"):
+        load_plan_params(replace("| parking | included | החניה ללא תוספת תשלום | included |\n", ""))
+
+
+def test_a_negation_wording_whose_meaning_is_not_the_true_status_is_rejected():
+    # The plan never lies outside the conflict state: a wording must say what is true.
+    with pytest.raises(ValueError, match="אין חניה צמודה"):
+        load_plan_params(replace("| parking | none | אין חניה צמודה | none |",
+                                 "| parking | none | אין חניה צמודה | included |"))
+
+
+def test_a_wording_with_a_digit_is_rejected():
+    with pytest.raises(ValueError, match="digit"):
+        load_plan_params(replace("| vaad | ועד בית צנוע |", "| vaad | ועד בית 100 |"))
+
+
+def test_a_wording_listed_twice_is_rejected():
+    with pytest.raises(ValueError, match="twice"):
+        load_plan_params(replace("| vaad | ועד בית צנוע |", "| vaad | ועד בית צנוע |\n| vaad | ועד בית צנוע |"))
+
+
+def test_an_unknown_cost_in_a_wording_table_is_rejected():
+    with pytest.raises(ValueError, match="rent"):
+        load_plan_params(replace("| vaad | ועד בית צנוע |", "| vaad | ועד בית צנוע |\n| rent | שכירות גמישה |"))
+
+
+# --- section 5: keywords ---
+
+
+def test_a_cost_without_a_keyword_is_rejected():
+    with pytest.raises(ValueError, match="keyword.*arnona"):
+        load_plan_params(replace("| arnona | ארנונה |\n", ""))
+
+
+# --- section 6: the conflicting amount ---
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("| conflict up, factor | 1.2–1.5 |", "| conflict up, factor | 0.9–1.5 |"),  # "up" must be above 1
+        ("| conflict down, factor | 0.5–0.8 |", "| conflict down, factor | 0.5–1.1 |"),  # "down" must be below 1
+        ("| conflict up, factor | 1.2–1.5 |", "| conflict up, factor | 1.5–1.2 |"),  # low above high
+        ("| conflict minimum gap, ILS | 50 |", "| conflict minimum gap, ILS | 0 |"),
+        ("| conflict up, share | 50% |", "| conflict up, share | 150% |"),
+    ],
+)
+def test_an_invalid_conflict_rule_is_rejected(old, new):
+    with pytest.raises(ValueError, match="conflict"):
+        load_plan_params(replace(old, new))
+
+
+# --- the real file ---
+
+
+@pytest.fixture(scope="module")
+def real_text() -> str:
+    return (DATA / "text_plan.md").read_text(encoding="utf-8")
+
+
+def test_the_real_file_is_read(real_text):
+    params = load_plan_params(real_text)
+    assert sum(params.state_rates.values()) == 1
+
+
+def test_the_real_rates_are_the_approved_ones(real_text):
+    # Approved 2026-12-08, our decision, no source.
+    assert load_plan_params(real_text).state_rates == {
+        "field_only": Fraction(52, 100), "text_only": Fraction(15, 100), "both_match": Fraction(9, 100),
+        "both_conflict": Fraction(6, 100), "not_mentioned": Fraction(6, 100), "vague": Fraction(6, 100),
+        "negation": Fraction(6, 100),
+    }
+
+
+def test_the_real_file_says_its_values_are_our_decision_with_no_source(real_text):
+    assert "Our own decisions" in real_text and "no source" in real_text
+
+
+def test_the_vaad_keywords_are_the_two_word_forms_only(real_text):
+    # "ועד" alone is also "ו" + "עד" (until): "מהסלון ועד הגג" says nothing about a vaad.
+    keywords = load_plan_params(real_text).keywords["vaad"]
+    assert keywords == ("ועד בית", "ועד הבית")
+    for sentence in ("מהסלון ועד הגג", "פנויה מעכשיו ועד הקיץ"):
+        assert not any(keyword in sentence for keyword in keywords), sentence
+
+
+def test_no_wording_is_copied_from_the_test_listings(real_text):
+    # Exact copy only, after normalization; a close paraphrase is not caught.
+    params = load_plan_params(real_text)
+    listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
+    texts = [normalize_name(listing["text"]) for listing in listings]
+    wordings = [w for words in params.vague.values() for w in words]
+    wordings += [w for pairs in params.negation.values() for w, _ in pairs]
+    assert len(wordings) == 24  # 10 vague and 14 negation wordings: the check is not run on an empty list
+    for wording in wordings:
+        copied = [listing["id"] for listing, text in zip(listings, texts) if normalize_name(wording) in text]
+        assert not copied, (wording, copied)
