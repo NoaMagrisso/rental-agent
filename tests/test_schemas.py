@@ -12,6 +12,7 @@ from schemas import (
     Entry,
     Features,
     FieldCosts,
+    Listing,
     Location,
     Publication,
     Terms,
@@ -405,3 +406,54 @@ def test_count_that_is_left_out_is_rejected(field):
 @pytest.mark.parametrize("floor", [-1, 0])
 def test_basement_and_ground_floors_are_accepted(floor):
     assert make_details(floor=floor).floor == floor
+
+
+# --- listing ---
+
+
+def make_listing(**overrides) -> Listing:
+    """A listing built from the plain parts above. Each test changes only what it is about."""
+    values = {
+        "listing_id": "S0001",
+        "owner_description": "דירה מוארת ושקטה",
+        "publication": make_publication(),
+        "location": make_location(),
+        "details": make_details(),
+        "features": make_features(),
+        "entry": make_entry(),
+        "terms": make_terms(),
+        "field_costs": make_field_costs(),
+    }
+    values.update(overrides)
+    return Listing(**values)
+
+
+def test_a_listing_is_built_from_its_parts():
+    listing = make_listing()
+    assert listing.listing_id == "S0001"
+    assert listing.field_costs.rent_monthly == 8000
+
+
+@pytest.mark.parametrize("field", ["listing_id", "owner_description"])
+def test_an_empty_id_or_description_is_rejected(field):
+    with pytest.raises(ValidationError):
+        make_listing(**{field: ""})
+
+
+@pytest.mark.parametrize("field", list(Listing.model_fields))
+def test_listing_field_that_is_left_out_is_rejected(field):
+    values = make_listing().model_dump()
+    del values[field]
+    with pytest.raises(ValidationError):
+        Listing(**values)
+
+
+def test_a_listing_holds_only_what_the_owner_gave():
+    # Costs extracted from the text are derived at ingestion (step 4) and kept outside the listing.
+    assert all(field.annotation is not Costs for field in Listing.model_fields.values())
+
+
+def test_a_listing_survives_a_round_trip_through_json():
+    # The generator saves listings as JSON, so loading them back must give the same listing.
+    listing = make_listing(entry=make_entry(entry_date="2027-01-15"))
+    assert Listing.model_validate_json(listing.model_dump_json()) == listing

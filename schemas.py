@@ -153,3 +153,21 @@ class ApartmentDetails(BaseModel):
     showers: Optional[int] = Field(ge=0)
     balconies: Optional[int] = Field(ge=0)
     parking_spots: Optional[int] = Field(ge=0)
+
+
+class Listing(BaseModel):
+    """One listing: only what the owner gave, in the structured fields and in the free text.
+
+    Costs extracted from owner_description are not here. They are derived at ingestion (step 4)
+    and kept apart, so what the owner said is never mixed with what the system concluded.
+    """
+
+    listing_id: str = Field(min_length=1)
+    owner_description: str = Field(min_length=1)  # the owner's free text
+    publication: Publication
+    location: Location
+    details: ApartmentDetails
+    features: Features
+    entry: Entry
+    terms: Terms
+    field_costs: FieldCosts
