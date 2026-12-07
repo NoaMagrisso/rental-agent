@@ -25,7 +25,7 @@ load_dotenv()
 
 MODEL_ID = "gemini-3.5-flash-lite"
 
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 5
 FIRST_WAIT_SECONDS = 5.0  # doubles after every failed attempt: 5s, 10s
 
 # Temporary problems on the provider side. Waiting and retrying can help.
