@@ -51,12 +51,36 @@ SOURCE_FILES = (
     "raw export saved and read by fetch_streets.py --from-files"
 )
 
-# Our street name -> its name in OSM, where they differ beyond normalize_name. Approved by the author
-# after each report (Ramat Gan 2026-12-07, Tel Aviv 2026-12-08). Not aliases: "מבוא נגבה" and
-# "סמטת נורדאו" (other streets), "כיכר איינשטיין" (a square), "ויטל חיים" (not checked).
+# Our street name -> the full list of its names in OSM, where they differ beyond normalize_name.
+# The list replaces our name: if our own name is still accepted, it is written in the list. Every
+# entry was approved by the author, with the source it was checked against. Not aliases:
+# "מבוא נגבה" and "סמטת נורדאו" (other streets), "כיכר איינשטיין" (a square), "ויטל חיים" (not approved yet).
 APPROVED_ALIASES = {
-    "ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"},
-    "tel_aviv": {"רוטשילד": "שדרות רוטשילד", "נורדאו": "שדרות נורדאו"},
+    "givatayim": {
+        # Checked in the author's diagnostic query (osm_raw/diagnostic_givatayim.overpassql), 2026-12-08.
+        "דרך יצחק רבין": ["יצחק רבין"],
+    },
+    "ramat_gan": {
+        # Names seen in the Ramat Gan export (osm_raw/overpass_ramat_gan.json), report of 2026-12-07.
+        "נגבה": ["דרך נגבה"],
+        "אהרון קציר": ["שדרות אהרון קציר"],
+        # Checked in the author's diagnostic query (osm_raw/diagnostic_ramat_gan.overpassql), 2026-12-08.
+        "דרך הטייסים": ["הטייסים"],
+        "דרך בן-גוריון": ["בן גוריון", "דוד בן גוריון"],
+        "דרך שיבא": ["שיבא"],
+        # Both names in osm_raw/overpass_ramat_gan.json: 5 ways "ז'בוטינסקי", 46 ways "זאב ז'בוטינסקי" (2026-12-08).
+        "ז'בוטינסקי": ["ז'בוטינסקי", "זאב ז'בוטינסקי"],
+    },
+    "tel_aviv": {
+        # Names seen in the Tel Aviv export (osm_raw/overpass_tel_aviv.json), report of 2026-12-08.
+        "רוטשילד": ["שדרות רוטשילד"],
+        "נורדאו": ["שדרות נורדאו"],
+        # Checked in the author's diagnostic query (osm_raw/diagnostic_tel_aviv.overpassql), 2026-12-08.
+        "איינשטיין": ["אינשטיין"],
+        "שדרות בן-גוריון": ["שדרות דוד בן גוריון"],
+        "לה גוארדיה": ["לה גווארדיה"],
+        "דרך השלום": ["השלום"],
+    },
 }
 
 # Cities whose streets are split into several queries, in the order of locations.json; the parts are
@@ -68,9 +92,17 @@ QUERY_PARTS: dict[str, int] = {}
 RAW_DIR = Path(__file__).parent / "osm_raw"
 
 
-def build_query(osm_city_name: str, streets: list[str], aliases: dict[str, str]) -> str:
-    """One Overpass query for one city: ways of the approved types whose name contains one of the streets."""
-    names = "|".join(_name_pattern(aliases.get(street, street)) for street in streets)
+def osm_names(street: str, aliases: dict[str, list[str]]) -> list[str]:
+    """The names a street has in OSM: its alias list if it has one, otherwise its own name."""
+    names = aliases.get(street, [street])
+    if not isinstance(names, list):
+        raise TypeError(f"alias of {street!r} must be a list of OSM names, got {names!r}")
+    return names
+
+
+def build_query(osm_city_name: str, streets: list[str], aliases: dict[str, list[str]]) -> str:
+    """One Overpass query for one city: ways of the approved types whose name contains one of the names."""
+    names = "|".join(_name_pattern(name) for street in streets for name in osm_names(street, aliases))
     highways = "|".join(HIGHWAY_TYPES)
     return (
         "[out:json][timeout:90];\n"
@@ -101,9 +133,9 @@ def _name_pattern(name: str) -> str:
     return "".join(pattern)
 
 
-def parse_overpass(response: dict, streets: list[str], aliases: dict[str, str]) -> tuple[dict, dict]:
+def parse_overpass(response: dict, streets: list[str], aliases: dict[str, list[str]]) -> tuple[dict, dict]:
     """(lines by our street name, unmatched street -> OSM names that contain it)."""
-    targets = {street: normalize_name(aliases.get(street, street)) for street in streets}
+    targets = {street: {normalize_name(name) for name in osm_names(street, aliases)} for street in streets}
     lines: dict[str, list[dict]] = {}
     seen_names: set[str] = set()
     for element in response.get("elements", []):
@@ -114,7 +146,7 @@ def parse_overpass(response: dict, streets: list[str], aliases: dict[str, str]) 
         seen_names.add(name)
         points = [[round(p["lat"], 6), round(p["lon"], 6)] for p in element["geometry"]]
         for street, target in targets.items():
-            if normalize_name(name) == target:
+            if normalize_name(name) in target:
                 lines.setdefault(street, []).append({"osm_way": element["id"], "points": points})
 
     for street_lines in lines.values():

@@ -30,12 +30,12 @@ from fetch_streets import (
     street_parts,
     write_query_files,
 )
-from streets import load_street_geometry
+from streets import load_street_geometry, normalize_name
 
 SAMPLE = Path(__file__).parent / "overpass_sample_tel_aviv.json"
 
 STREETS = ["רוטשילד", "אלנבי", "המלך ג'ורג'", "דיזנגוף"]
-ALIASES = {"רוטשילד": "שדרות רוטשילד"}
+ALIASES = {"רוטשילד": ["שדרות רוטשילד"]}
 
 
 def way(way_id: int, name: str, highway: str, points, name_key: str = "name") -> dict:
@@ -136,6 +136,34 @@ def test_an_unmatched_street_is_reported_with_candidate_names_and_gets_no_line()
     assert unmatched == {"דיזנגוף": ["כיכר דיזנגוף"]}
 
 
+TWO_NAMES = {"אלנבי": ["אלנבי", "שדרות אלנבי"]}
+
+
+def test_a_street_with_several_osm_names_is_matched_through_any_of_them():
+    response = {
+        "elements": [
+            way(1, "אלנבי", "residential", [(32.07, 34.77), (32.071, 34.771)]),
+            way(2, "שדרות אלנבי", "primary", [(32.072, 34.772), (32.073, 34.773)]),
+            way(3, "סמטת אלנבי", "residential", [(32.074, 34.774), (32.075, 34.775)]),
+        ]
+    }
+    lines, _ = parse_overpass(response, ["אלנבי"], TWO_NAMES)
+    assert [line["osm_way"] for line in lines["אלנבי"]] == [1, 2]  # 3 is another name
+
+
+def test_the_query_holds_every_name_of_a_street_with_several_names():
+    query = build_query("תל אביב-יפו", ["אלנבי"], TWO_NAMES)
+    assert '"name"~"אלנבי|שדרות[- ־]אלנבי"' in query
+
+
+def test_an_alias_written_as_a_plain_string_is_rejected():
+    # A string would be read as a list of letters; every alias is a full list of OSM names.
+    with pytest.raises(TypeError, match="רוטשילד"):
+        build_query("תל אביב-יפו", ["רוטשילד"], {"רוטשילד": "שדרות רוטשילד"})
+    with pytest.raises(TypeError, match="רוטשילד"):
+        parse_overpass(RESPONSE, ["רוטשילד"], {"רוטשילד": "שדרות רוטשילד"})
+
+
 def test_name_he_is_used_when_name_is_missing():
     response = {"elements": [way(1, "אלנבי", "residential", [(32.07, 34.77), (32.071, 34.771)], name_key="name:he")]}
     lines, _ = parse_overpass(response, ["אלנבי"], {})
@@ -227,7 +255,7 @@ def test_from_files_a_missing_query_file_names_its_path(tmp_path):
 
 
 def test_from_files_an_alias_is_applied_and_recorded(tmp_path):
-    aliases = {"tel_aviv": {"דיזנגוף": "כיכר דיזנגוף"}}
+    aliases = {"tel_aviv": {"דיזנגוף": ["כיכר דיזנגוף"]}}
     doc, _ = document_from_files(SAMPLE_LOCATIONS, aliases, saved_dir(tmp_path), parts=ONE_PART)
     assert [line["osm_way"] for line in doc["streets"]["tel_aviv"]["דיזנגוף"]] == [7]
     assert doc["aliases"] == aliases
@@ -404,17 +432,49 @@ def test_from_network_a_split_city_sends_one_query_per_part_and_records_both():
 
 def test_the_aliases_are_exactly_the_approved_ones():
     # Approved 2026-12-07 and 2026-12-08. Not aliases: "מבוא נגבה" and "סמטת נורדאו" (other streets),
-    # "כיכר איינשטיין" (a square), "ויטל חיים" (not checked).
+    # "כיכר איינשטיין" (a square), "ויטל חיים" (not approved yet).
     assert APPROVED_ALIASES == {
-        "ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"},
-        "tel_aviv": {"רוטשילד": "שדרות רוטשילד", "נורדאו": "שדרות נורדאו"},
+        "givatayim": {"דרך יצחק רבין": ["יצחק רבין"]},
+        "ramat_gan": {
+            "נגבה": ["דרך נגבה"],
+            "אהרון קציר": ["שדרות אהרון קציר"],
+            "דרך הטייסים": ["הטייסים"],
+            "דרך בן-גוריון": ["בן גוריון", "דוד בן גוריון"],
+            "דרך שיבא": ["שיבא"],
+            "ז'בוטינסקי": ["ז'בוטינסקי", "זאב ז'בוטינסקי"],
+        },
+        "tel_aviv": {
+            "רוטשילד": ["שדרות רוטשילד"],
+            "נורדאו": ["שדרות נורדאו"],
+            "איינשטיין": ["אינשטיין"],
+            "שדרות בן-גוריון": ["שדרות דוד בן גוריון"],
+            "לה גוארדיה": ["לה גווארדיה"],
+            "דרך השלום": ["השלום"],
+        },
     }
 
 
-def test_every_alias_is_for_a_street_of_its_city_in_locations():
+def test_vital_has_no_alias_until_approved():
+    assert "ויטל" not in APPROVED_ALIASES.get("tel_aviv", {})
+
+
+def test_every_alias_is_a_list_of_names_for_a_street_of_its_city_in_locations():
     locations = json.loads(LOCATIONS.read_text(encoding="utf-8"))
     for city, aliases in APPROVED_ALIASES.items():
         streets = {street for names in locations[city].values() for street in names}
-        for ours, osm in aliases.items():
+        for ours, osm_names in aliases.items():
             assert ours in streets
-            assert osm != ours
+            assert isinstance(osm_names, list) and len(osm_names) == len(set(osm_names)) > 0
+            assert set(osm_names) != {ours}  # an alias that changes nothing is not an alias
+
+
+def test_no_osm_name_in_the_aliases_belongs_to_another_street_of_the_same_city():
+    # Otherwise one OSM way would be drawn for two of our streets.
+    locations = json.loads(LOCATIONS.read_text(encoding="utf-8"))
+    for city, aliases in APPROVED_ALIASES.items():
+        streets = [street for names in locations[city].values() for street in names]
+        owner = {}  # normalized OSM name -> our street that accepts it
+        for street in streets:
+            for name in aliases.get(street, [street]):
+                key = normalize_name(name)
+                assert owner.setdefault(key, street) == street, f"{city}: {name!r} is used by {owner[key]!r} and {street!r}"
