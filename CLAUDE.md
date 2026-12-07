@@ -17,7 +17,7 @@ The history of what was built and why is in `docs/build-log.md`. Read it at the 
 ## Git
 
 - Noa runs every `git commit` and `git push` herself. Never commit or push.
-- Propose a Conventional Commit message (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`) and the exact `git add` command.
+- Propose a Conventional Commit message (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) and the exact `git add` command.
 - Add files by name. Never `git add .` or `git add -A`.
 - One commit is one measured state: code together with the results file it produced.
 - Before proposing a commit, run `git status` and check that `.env` is not listed.
@@ -76,6 +76,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `data/locations.json` | Cities, neighborhoods and streets for the generator: city -> neighborhood -> streets. Every street belongs to one neighborhood. |
 | `data/price_source.md` | Price source for the generator. Model-generated, not verified; section 4 holds the approved pricing rules. |
 | `data/generator_assumptions.md` | Our own assumptions for the listing skeleton (area, floors, features, dates). Not market data. |
+| `requirements.txt` | The four direct dependencies, pinned. |
+| `pytest.ini` | Limits pytest to `tests/`, so the unit tests do not need the model SDK. |
 | `README.md` | The entry page of the repo, in English: what the project is, honest status, what was measured, data notes, links to the documents, and how to run the unit tests. |
 | `docs/build-log.md` | The build log. |
 | `docs/data-design.md` | The data architecture in English, for a first-time reader: the listing structure, the decisions, the data pipeline and the generator design. Keep it in step with the build log when a step closes. |

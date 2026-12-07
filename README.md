@@ -39,15 +39,15 @@ This is a portfolio project in an early stage. The agent itself does not exist y
 
 ## Running the unit tests
 
-Python 3.14 was used. There is no requirements file yet.
+Python 3.14 was used.
 
 ```
 python -m venv .venv
 .venv\Scripts\activate
-pip install pydantic pytest python-dotenv google-genai
+pip install -r requirements.txt
 python -m pytest
 ```
 
-No API key is needed and no model is called. `python-dotenv` and `google-genai` are needed only because pytest also collects `step0_hebrew_test.py`, which imports the model client.
+No API key is needed and no model is called. `pytest.ini` limits pytest to the `tests/` folder, so the unit tests need only `pydantic` and `pytest`; `python-dotenv` and `google-genai` in `requirements.txt` are for the model client.
 
 The extraction test (`step0_hebrew_test.py`) calls the model and needs your own API key; it is not covered here.
