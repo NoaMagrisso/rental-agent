@@ -65,6 +65,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
 | `pricing.py` | Reads `data/price_source.md`: the rent table (section 1), arnona and vaad (section 2), the coefficients, rounding and price row by street (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". Also `price_listing`: one price with its breakdown. |
+| `generator.py` | The listing skeleton: true facts, price and answer record for each listing, from the data files. One `rng` per listing, seeded from (seed, index). Never calls the model. |
+| `tests/test_generator.py` | Unit tests for `generator.py`: reproducibility, rules on 500 listings, answer sheet, validity, conditional rates on 2,000 listings. |
 | `assumptions.py` | Reads `data/generator_assumptions.md`. Every row must be a parameter the code reads or a rule implemented in code (`RULES_IN_CODE`); checked at load time. |
 | `tests/test_assumptions.py` | Unit tests for `assumptions.py`, including a load of the real file. |
 | `md_tables.py` | Small helpers for the markdown tables in `data/*.md`: a numbered section, the cells of a row, the separator row. Shared by the readers. |

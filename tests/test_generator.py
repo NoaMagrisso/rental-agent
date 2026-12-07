@@ -1,0 +1,384 @@
+"""Unit tests for the listing skeleton (generator.py). No model calls, no network.
+
+What each group proves:
+- building and reproducing: a listing depends only on (seed, index), in any process;
+- rules: every listing in a seeded corpus of 500 obeys every rule of the assumptions file;
+- answer sheet: every number in a listing can be recomputed from its answer record;
+- validity: every listing passes the Listing schema and the location check on the real files;
+- conditional rates: each share in the assumptions file holds among the listings it applies to.
+
+The point function is a fake here. The real one raises until step 1.2e.
+"""
+
+import json
+import math
+import os
+import subprocess
+import sys
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from assumptions import item
+from generator import (
+    TEXT_NOT_WRITTEN,
+    AnswerRecord,
+    Truth,
+    build_corpus,
+    build_listing,
+    load_sources,
+    point_not_available,
+)
+from locations import check_location
+from pricing import BUILDING_SHELTER, MAMAD, MAMAK, NO_ELEVATOR_FLOOR_3_4, round_half_up
+from schemas import Listing
+
+ROOT = Path(__file__).parent.parent
+SEED = 2026
+FAKE_POINT = (32.0, 34.8)
+
+
+def fake_point(city, neighborhood, street):
+    return FAKE_POINT
+
+
+@pytest.fixture(scope="module")
+def sources():
+    return load_sources()
+
+
+@pytest.fixture(scope="module")
+def corpus(sources):
+    return build_corpus(SEED, 500, sources, fake_point)
+
+
+def a(sources, key: str):
+    return sources.assumptions[item(key)]
+
+
+# --- building and reproducing ---
+
+
+def test_listing_ids_are_numbered_from_gen_0001(sources):
+    listing, record = build_listing(1, SEED, sources, fake_point)
+    assert listing.listing_id == "gen-0001" == record.listing_id
+    assert build_listing(42, SEED, sources, fake_point)[0].listing_id == "gen-0042"
+
+
+def test_the_same_seed_and_index_give_the_same_listing(sources):
+    assert build_listing(7, SEED, sources, fake_point) == build_listing(7, SEED, sources, fake_point)
+
+
+def test_another_seed_gives_another_corpus(sources):
+    first = [listing for listing, _ in build_corpus(SEED, 20, sources, fake_point)]
+    second = [listing for listing, _ in build_corpus(SEED + 1, 20, sources, fake_point)]
+    assert first != second
+
+
+def test_a_listing_built_alone_equals_the_same_listing_in_a_corpus(sources):
+    alone = build_listing(150, SEED, sources, fake_point)
+    in_corpus = build_corpus(SEED, 200, sources, fake_point)[149]
+    assert alone == in_corpus
+
+
+def test_a_listing_does_not_depend_on_the_hash_seed():
+    code = (
+        "from generator import build_listing, load_sources;"
+        "listing, record = build_listing(7, 2026, load_sources(), lambda c, n, s: (32.0, 34.8));"
+        "print(listing.model_dump_json() + record.model_dump_json())"
+    )
+    outputs = []
+    for hash_seed in ("0", "1"):
+        # UTF-8 on both ends of the pipe: the output holds Hebrew, and the Windows default code page cannot read it.
+        env = {**os.environ, "PYTHONHASHSEED": hash_seed, "PYTHONIOENCODING": "utf-8"}
+        result = subprocess.run(
+            [sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, encoding="utf-8", check=True
+        )
+        outputs.append(result.stdout)
+    # Not empty: two empty outputs would be equal and prove nothing.
+    assert '"listing_id":"gen-0007"' in outputs[0]
+    assert outputs[0] == outputs[1]
+
+
+def test_the_text_is_marked_as_not_written_yet(corpus):
+    assert all(listing.owner_description == TEXT_NOT_WRITTEN for listing, _ in corpus)
+
+
+def test_the_real_point_function_refuses_until_step_1_2e(sources):
+    with pytest.raises(RuntimeError, match="1.2e"):
+        build_listing(1, SEED, sources, point_not_available)
+
+
+def test_the_point_comes_from_the_point_function(corpus):
+    assert all((listing.location.lat, listing.location.lon) == FAKE_POINT for listing, _ in corpus)
+
+
+# --- rules, on every listing of the corpus ---
+
+
+def test_no_combination_that_is_not_produced(corpus, sources):
+    for listing, record in corpus:
+        assert sources.rent_table[listing.location.city][record.price_row][record.room_group] is not None
+        if listing.features.elevator == "no":
+            assert listing.details.floor < 5
+
+
+def test_nachalat_yitzhak_is_priced_by_street(corpus):
+    rows = {"עליית הנוער": "נחלת יצחק (ותיק)", "תוצרת הארץ": "נחלת יצחק (מגדלים)"}
+    seen = set()
+    for listing, record in corpus:
+        if listing.location.street in rows:
+            assert record.price_row == rows[listing.location.street]
+            seen.add(listing.location.street)
+    assert seen == set(rows)  # both streets occur, so the check is not empty
+
+
+def test_rooms_follow_the_room_group(corpus):
+    for listing, record in corpus:
+        rooms = listing.details.rooms
+        if record.room_group < 5:
+            assert rooms in (record.room_group, record.room_group + 0.5)
+        else:
+            assert rooms in (5, 5.5, 6)
+
+
+def test_only_the_v1_property_types_and_studios_only_up_to_1_5_rooms(corpus):
+    for listing, _ in corpus:
+        kind = listing.details.property_type
+        assert kind in ("apartment", "garden_apartment", "roof_or_penthouse", "studio_or_loft")
+        if kind == "studio_or_loft":
+            assert listing.details.rooms <= 1.5
+
+
+def test_areas_follow_the_rooms_and_the_property_type(corpus, sources):
+    garden = a(sources, "garden added to area_sqm, garden_apartment")
+    roof = a(sources, "roof added to area_sqm, roof_or_penthouse")
+    for listing, _ in corpus:
+        d = listing.details
+        low, high = sources.assumptions[("rooms", f"{d.rooms:g}", "built_area_sqm")]
+        assert low <= d.built_area_sqm <= high
+        added = d.area_sqm - d.built_area_sqm
+        if d.property_type == "garden_apartment":
+            assert garden[0] <= added <= garden[1]
+        elif d.property_type == "roof_or_penthouse":
+            assert roof[0] <= added <= roof[1]
+        else:
+            assert added == 0
+
+
+def test_floors_follow_the_building_and_the_property_type(corpus):
+    for listing, _ in corpus:
+        d = listing.details
+        assert 2 <= d.total_floors <= 8
+        assert 0 <= d.floor <= d.total_floors
+        if d.property_type == "garden_apartment":
+            assert d.floor == 0
+        if d.property_type == "roof_or_penthouse":
+            assert d.floor == d.total_floors
+
+
+def test_a_building_of_5_floors_or_more_always_has_an_elevator(corpus):
+    for listing, _ in corpus:
+        if listing.details.total_floors >= 5:
+            assert listing.features.elevator == "yes"
+
+
+def test_features_that_depend_on_other_facts(corpus):
+    for listing, _ in corpus:
+        f = listing.features
+        if f.mamad == "yes":
+            assert f.mamak == "no"
+        if f.elevator == "no":
+            assert f.accessible == "no"
+        if listing.details.rooms < 3:
+            assert f.master_suite == "no"
+
+
+def test_toilets_and_showers(corpus):
+    for listing, _ in corpus:
+        d = listing.details
+        if listing.features.master_suite == "yes":
+            assert d.toilets >= 2 and d.showers >= 2
+        elif d.rooms <= 2.5:
+            assert (d.toilets, d.showers) == (1, 1)
+        else:
+            assert d.toilets in (1, 2) and d.showers in (1, 2)
+
+
+def test_balconies(corpus):
+    for listing, _ in corpus:
+        d = listing.details
+        assert d.balconies in (0, 1, 2)
+        assert 4 * d.balconies <= d.balcony_sqm <= 12 * d.balconies
+
+
+def test_parking_cost_follows_the_parking_spots(corpus):
+    for listing, _ in corpus:
+        parking = listing.field_costs.parking
+        if listing.details.parking_spots == 0:
+            assert parking.status == "none"
+        elif parking.status == "extra":
+            assert 700 <= parking.amount <= 1300 and parking.amount % 10 == 0
+            assert parking.period_months == 1
+        else:
+            assert parking.status == "included"
+
+
+def test_arnona_is_placed_by_built_area(corpus, sources):
+    areas = [sources.assumptions[key] for key in sources.assumptions if key[0] == "rooms"]
+    smallest, largest = min(low for low, _ in areas), max(high for _, high in areas)
+    for listing, record in corpus:
+        p, cost = record.arnona, listing.field_costs.arnona
+        low, high = sources.monthly_costs[listing.location.city][listing.location.neighborhood]["arnona"]
+        assert (p.low, p.high) == (low, high)
+        position = Fraction(listing.details.built_area_sqm - smallest, largest - smallest)
+        assert p.position == float(position) and p.noise == 0
+        assert cost.status == "extra" and cost.period_months == 1
+        assert cost.amount == p.amount == round_half_up(low + position * (high - low), 10)
+
+
+def test_arnona_does_not_go_down_as_the_area_goes_up_within_a_neighborhood(corpus):
+    by_neighborhood = defaultdict(list)
+    for listing, _ in corpus:
+        key = (listing.location.city, listing.location.neighborhood)
+        by_neighborhood[key].append((listing.details.built_area_sqm, listing.field_costs.arnona.amount))
+    for pairs in by_neighborhood.values():
+        amounts = [amount for _, amount in sorted(pairs)]
+        assert amounts == sorted(amounts)
+
+
+def test_vaad_is_placed_by_building_with_noise_in_the_lower_part_of_the_range(corpus, sources):
+    floors_low, floors_high = a(sources, "total_floors")
+    used = a(sources, "vaad: part of the neighborhood's range used, no towers in V1")
+    noise = a(sources, "vaad: noise around the position, ± part of the used range")
+    for listing, record in corpus:
+        p, cost = record.vaad, listing.field_costs.vaad
+        low, high = sources.monthly_costs[listing.location.city][listing.location.neighborhood]["vaad"]
+        assert (p.low, p.high) == (low, high) and p.used_part == float(used)
+        elevator = 1 if listing.features.elevator == "yes" else 0
+        position = (Fraction(listing.details.total_floors - floors_low, floors_high - floors_low) + elevator) / 2
+        assert p.position == float(position)
+        assert abs(p.noise) <= noise
+        assert p.final_position == min(max(p.position + p.noise, 0.0), 1.0)
+        assert cost.status == "extra" and cost.period_months == 1
+        assert cost.amount == p.amount == round_half_up(low + Fraction(p.final_position) * used * (high - low), 10)
+        assert low <= cost.amount <= low + used * (high - low) + 5  # +5: rounding to 10
+
+
+def test_broker_fee_follows_the_advertiser(corpus):
+    for listing, _ in corpus:
+        fee = listing.field_costs.broker_fee
+        if listing.publication.advertiser_type == "private":
+            assert fee.status == "none"
+        else:
+            assert (fee.status, fee.months_of_rent) in (("extra", 1), ("none", None))
+
+
+def test_dates_are_inside_their_windows(corpus, sources):
+    reference = a(sources, "reference date")
+    for listing, _ in corpus:
+        assert 0 <= (reference - listing.publication.created_at).days <= 60
+        assert 0 <= (listing.entry.entry_date - reference).days <= 90
+
+
+def test_nothing_in_the_truth_is_unknown(corpus):
+    for listing, _ in corpus:
+        dumped = listing.model_dump_json()
+        assert '"unknown"' not in dumped
+        d = listing.details
+        for value in (d.balcony_sqm, d.toilets, d.showers, d.balconies, d.parking_spots, listing.entry.entry_date):
+            assert value is not None
+
+
+# --- the answer sheet ---
+
+
+def test_the_rent_is_the_final_price_and_can_be_recomputed(corpus, sources):
+    for listing, record in corpus:
+        assert listing.field_costs.rent_monthly == record.price.final
+        factor = Fraction(1)
+        for value in record.price.coefficients.values():
+            factor *= 1 + Fraction(str(value))
+        assert round_half_up(record.price.base * factor, sources.rounding) == record.price.final
+
+
+def test_the_price_coefficients_follow_the_true_features(corpus):
+    for listing, record in corpus:
+        f, applied = listing.features, record.price.coefficients
+        expected = MAMAD if f.mamad == "yes" else MAMAK if f.mamak == "yes" else BUILDING_SHELTER if f.building_shelter == "yes" else None
+        assert [name for name in applied if name != NO_ELEVATOR_FLOOR_3_4] == ([expected] if expected else [])
+        no_elevator_3_4 = f.elevator == "no" and listing.details.floor in (3, 4)
+        assert (NO_ELEVATOR_FLOOR_3_4 in applied) == no_elevator_3_4
+
+
+def test_the_record_holds_the_truth_of_the_listing(corpus):
+    for listing, record in corpus:
+        assert record.index == int(listing.listing_id[4:])
+        assert record.truth == Truth(**{name: getattr(listing, name) for name in Truth.model_fields})
+        assert record.price.outlier_type is None
+
+
+def test_the_record_survives_a_json_round_trip(corpus):
+    for _, record in corpus[:50]:
+        assert AnswerRecord.model_validate_json(record.model_dump_json()) == record
+
+
+# --- validity on the real files ---
+
+
+def test_every_listing_passes_the_schema_and_the_location_check(corpus, sources):
+    for listing, _ in corpus:
+        check_location(listing.location, sources.locations)
+        again = Listing.model_validate_json(listing.model_dump_json())
+        assert json.loads(again.model_dump_json()) == json.loads(listing.model_dump_json())
+
+
+# --- conditional rates ---
+
+RATES_COUNT = 2000
+MIN_GROUP = 200  # if a group is smaller, raise RATES_COUNT; never lower this
+
+
+@pytest.fixture(scope="module")
+def rates_corpus(sources):
+    return build_corpus(SEED + 100, RATES_COUNT, sources, fake_point)
+
+
+def _rates(sources):
+    """(name, share in the file, which listings the rule applies to, which of them have the property)."""
+    return [
+        ("mamak among no mamad", a(sources, "mamak, only when there is no mamad"),
+         lambda l, r: l.features.mamad == "no", lambda l, r: l.features.mamak == "yes"),
+        ("accessible among elevator", a(sources, "accessible, only when there is an elevator"),
+         lambda l, r: l.features.elevator == "yes", lambda l, r: l.features.accessible == "yes"),
+        ("master suite from 3 rooms", a(sources, "master_suite, only from 3 rooms"),
+         lambda l, r: l.details.rooms >= 3, lambda l, r: l.features.master_suite == "yes"),
+        ("elevator up to 4 floors", a(sources, "elevator, total_floors up to 4"),
+         lambda l, r: l.details.total_floors <= 4, lambda l, r: l.features.elevator == "yes"),
+        ("studio among 1–1.5 rooms", sources.assumptions[("property_type", "studio_or_loft", "share, 1–1.5 rooms")],
+         lambda l, r: l.details.rooms <= 1.5, lambda l, r: l.details.property_type == "studio_or_loft"),
+        ("half rooms in groups 1–4", a(sources, "rooms, groups 1–4: half (1.5, 2.5, 3.5, 4.5)"),
+         lambda l, r: r.room_group < 5, lambda l, r: l.details.rooms % 1 == 0.5),
+        ("one month among broker offices", a(sources, "broker fee, broker_office: one month of rent (months_of_rent 1), VAT not included"),
+         lambda l, r: l.publication.advertiser_type == "broker_office", lambda l, r: l.field_costs.broker_fee.status == "extra"),
+        ("extra among parking", a(sources, "parking, when there is a spot: extra"),
+         lambda l, r: l.details.parking_spots > 0, lambda l, r: l.field_costs.parking.status == "extra"),
+    ]
+
+
+def test_each_conditional_group_is_large_enough(rates_corpus, sources):
+    for name, _, applies, _ in _rates(sources):
+        size = sum(1 for listing, record in rates_corpus if applies(listing, record))
+        assert size >= MIN_GROUP, f"{name}: only {size} listings; raise RATES_COUNT"
+
+
+def test_each_conditional_rate_matches_the_file(rates_corpus, sources):
+    # Set before running: 4 standard errors of a share p over a group of n listings.
+    for name, share, applies, has in _rates(sources):
+        group = [(listing, record) for listing, record in rates_corpus if applies(listing, record)]
+        p, n = float(share), len(group)
+        observed = sum(1 for listing, record in group if has(listing, record)) / n
+        tolerance = 4 * math.sqrt(p * (1 - p) / n)
+        assert abs(observed - p) <= tolerance, f"{name}: {observed:.3f} vs {p:.3f} ± {tolerance:.3f} (n={n})"

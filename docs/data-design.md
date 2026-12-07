@@ -312,8 +312,9 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | `Listing` schema and location check | Built, unit-tested |
 | Reference data: locations, prices, skeleton assumptions | Written. Locations and prices come from model-generated summaries that were not verified against primary sources |
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
-| 254 unit tests | Pass, no model calls |
-| Generator: skeleton, text noise, coordinates | Planned (steps 1.2c–1.2e) |
+| Listing skeleton and answer sheet (`generator.py`) | Built, unit-tested (step 1.2c), in memory only. No corpus saved yet |
+| 290 unit tests | Pass, no model calls |
+| Generator: text noise, coordinates, saving the corpus | Planned (steps 1.2d–1.2e) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
@@ -329,7 +330,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 |---|---|---|
 | 1.2a | Parser for `price_source.md`: rent table and coefficients | Done |
 | 1.2b | Pure price function: returns the price and its breakdown | Done |
-| 1.2c | Listing skeleton (the true facts) | Planned |
+| 1.2c | Listing skeleton (the true facts) and answer record | Done |
 | 1.2d | Text noise function: returns the text and a list of changes | Planned |
 | 1.2e | Coordinates, then the first run that saves listings and answer sheet | Planned |
 
@@ -364,6 +365,20 @@ flowchart TD
 ```
 
 In step 1.2, the skeleton holds the truth: every feature is yes or no and every number is known. The later layer "what is written where" decides which facts appear in the fields, which in the text, and which are left unknown. The price breakdown keeps a place for an outlier type, empty in step 1.2.
+
+**What the generator guarantees** (step 1.2c; each line is checked by unit tests in `tests/test_generator.py`):
+
+| Guarantee | How it is checked |
+|---|---|
+| A listing depends only on `(seed, index)` and the data files | Same pair gives the same listing; listing 150 alone equals listing 150 in a corpus; the same output in two processes with different `PYTHONHASHSEED` |
+| Every rule of `generator_assumptions.md` holds in every listing | Checked on each of 500 seeded listings: no "not produced" combination, rooms, property types, areas, floors, elevator, feature dependencies, toilets and showers, balconies, parking, broker fee, dates, no `unknown` |
+| Every number can be recomputed from the answer record | Rent from the price breakdown, coefficients from the true features, arnona and vaad from their recorded position in the range |
+| Every listing is valid | Passes `Listing` and the location check against the real files; its JSON round-trips unchanged |
+| Each share in the file holds where it applies | Conditional rates on 2,000 seeded listings (e.g. mamak among apartments without a mamad), within 4 standard errors set before the run; every group has at least 200 listings |
+| No listing can be saved with made-up coordinates | The real point function raises until step 1.2e; tests pass a fake one |
+| The text is visibly not written yet | `owner_description` holds a fixed marker, `[text stage not run]` |
+
+What it does not guarantee: that the assumptions themselves are realistic (they are our decisions), or that a single seed shows the exact distribution.
 
 ### 6.3 Pricing rules
 
