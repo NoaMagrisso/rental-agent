@@ -64,6 +64,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model; a change here is a change to the model's input), and `Listing` with its parts (only what the owner gave). |
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
+| `pricing.py` | Reads `data/price_source.md`: the rent table (section 1) and the coefficients (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". |
+| `tests/test_pricing.py` | Unit tests for `pricing.py`, including a read of the real price source. |
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
 | `tests/test_schemas.py` | Unit tests for `schemas.py`. |
 | `tests/test_locations.py`, `tests/locations_sample.json` | Unit tests for `locations.py`, with a small made-up locations file. |
@@ -72,7 +74,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `data/hebrew_test_listings.json` | The listings. The only thing the model sees. |
 | `data/hebrew_test_expected.json` | The answer sheet. Only the test code reads it. |
 | `data/locations.json` | Cities, neighborhoods and streets for the generator: city -> neighborhood -> streets. Every street belongs to one neighborhood. |
-| `data/price_source.md` | Price source for the generator. Model-generated, not verified; section 5 holds the approved pricing rules. |
+| `data/price_source.md` | Price source for the generator. Model-generated, not verified; section 4 holds the approved pricing rules. |
+| `data/generator_assumptions.md` | Our own assumptions for the listing skeleton (area, floors, features, dates). Not market data. |
 | `docs/build-log.md` | The build log. |
 | `docs/design-requirements.md` | The design and requirements document. Section 7.1 is partly out of date; the build log lists what changed. |
 
