@@ -52,12 +52,17 @@ SOURCE_FILES = (
 )
 
 # Our street name -> its name in OSM, where they differ beyond normalize_name. Approved by the author
-# on 2026-12-07 after the first report. "מבוא נגבה" is a different street and is not an alias.
-APPROVED_ALIASES = {"ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"}}
+# after each report (Ramat Gan 2026-12-07, Tel Aviv 2026-12-08). Not aliases: "מבוא נגבה" and
+# "סמטת נורדאו" (other streets), "כיכר איינשטיין" (a square), "ויטל חיים" (not checked).
+APPROVED_ALIASES = {
+    "ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"},
+    "tel_aviv": {"רוטשילד": "שדרות רוטשילד", "נורדאו": "שדרות נורדאו"},
+}
 
-# Cities whose streets are split into several queries, in the order of locations.json. Tel Aviv in
-# one query hung or failed in overpass-turbo (2026-12-07). The parts are merged before matching.
-QUERY_PARTS = {"tel_aviv": 2}
+# Cities whose streets are split into several queries, in the order of locations.json; the parts are
+# merged before matching. Empty: Tel Aviv was split while its area name was wrong (the query hung),
+# and with the right name one query returned everything (2026-12-07). The split stays, unused.
+QUERY_PARTS: dict[str, int] = {}
 
 # Raw responses saved by hand from overpass-turbo, and the queries that were run (--from-files). Not in git.
 RAW_DIR = Path(__file__).parent / "osm_raw"

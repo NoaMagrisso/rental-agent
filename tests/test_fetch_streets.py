@@ -303,8 +303,10 @@ FIVE = {"tel_aviv": {"a": ["אלנבי", "דיזנגוף", "בזל"], "b": ["י�
 TWO_PARTS = {"tel_aviv": 2}
 
 
-def test_tel_aviv_is_split_in_two_queries():
-    assert QUERY_PARTS == {"tel_aviv": 2}
+def test_every_city_is_one_query():
+    # Tel Aviv was split while its area name was wrong; with the right name one query returned
+    # everything (2026-12-07). The split stays in the code, unused.
+    assert QUERY_PARTS == {}
 
 
 def test_a_split_city_gets_numbered_query_files_with_its_streets_in_halves(tmp_path):
@@ -324,10 +326,10 @@ def test_a_split_city_has_numbered_response_files():
     assert response_files("givatayim", Path("osm_raw"), parts=TWO_PARTS) == [Path("osm_raw") / "overpass_givatayim.json"]
 
 
-def test_every_real_tel_aviv_street_is_in_exactly_one_part():
+def test_a_split_of_the_real_tel_aviv_streets_keeps_each_street_in_exactly_one_part():
     locations = json.loads(LOCATIONS.read_text(encoding="utf-8"))
     streets = [street for names in locations["tel_aviv"].values() for street in names]
-    halves = street_parts(streets, QUERY_PARTS["tel_aviv"])
+    halves = street_parts(streets, 2)
     assert [street for half in halves for street in half] == streets  # none dropped, none repeated
     assert [len(half) for half in halves] == [18, 18]
 
@@ -401,8 +403,12 @@ def test_from_network_a_split_city_sends_one_query_per_part_and_records_both():
 
 
 def test_the_aliases_are_exactly_the_approved_ones():
-    # Approved 2026-12-07. "מבוא נגבה" is a different street and is not an alias.
-    assert APPROVED_ALIASES == {"ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"}}
+    # Approved 2026-12-07 and 2026-12-08. Not aliases: "מבוא נגבה" and "סמטת נורדאו" (other streets),
+    # "כיכר איינשטיין" (a square), "ויטל חיים" (not checked).
+    assert APPROVED_ALIASES == {
+        "ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"},
+        "tel_aviv": {"רוטשילד": "שדרות רוטשילד", "נורדאו": "שדרות נורדאו"},
+    }
 
 
 def test_every_alias_is_for_a_street_of_its_city_in_locations():
