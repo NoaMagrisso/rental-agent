@@ -39,3 +39,18 @@ class Costs(BaseModel):
     arnona: CostItem = Field(description="Municipal tax (arnona)")
     broker_fee: CostItem = Field(description="Broker fee (dmei tivuch) paid by the renter")
     evidence: str = Field(description="Short Hebrew quote the answer relies on")
+
+
+class FieldCosts(BaseModel):
+    """Costs as filled in the structured fields of a listing.
+
+    Kept apart from Costs, which holds what was extracted from the free text:
+    the two sources are stored side by side and never merged silently.
+    A field the owner left empty is written as status "unknown".
+    """
+
+    rent_monthly: int
+    vaad: CostItem
+    arnona: CostItem
+    broker_fee: CostItem
+    parking: CostItem
