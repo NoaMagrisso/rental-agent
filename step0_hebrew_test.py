@@ -25,10 +25,14 @@ EXPECTED_FILE = DATA_DIR / "hebrew_test_expected.json"
 RESULTS_DIR = Path("results")
 
 # Bump the version by hand every time PROMPT_TEMPLATE changes.
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 PROMPT_TEMPLATE = (
     "Extract the costs from this Hebrew rental listing. "
-    "If something is not written, answer 'unknown' or null. Do not guess.\n\n"
+    "If something is not written, answer 'unknown' or null. Do not guess.\n"
+    "Rules for the status of a cost:\n"
+    "- 'included' only if the listing names that cost as included, or says the price includes everything. "
+    "A general phrase that some bills or expenses are included does not say which ones: answer 'unknown'.\n"
+    "- A listing published by the owner, with no broker involved, counts as saying there is no broker fee: answer 'none'.\n\n"
     "Listing:\n{listing_text}"
 )
 
@@ -36,7 +40,7 @@ COST_NAMES = ["vaad", "arnona", "broker_fee"]
 
 # Compared exactly. A dotted name means a field inside a cost, e.g. "vaad.status".
 COMPARED_FIELDS = ["rent_monthly"] + [
-    f"{cost}.{part}" for cost in COST_NAMES for part in ("status", "amount", "period_months")
+    f"{cost}.{part}" for cost in COST_NAMES for part in ("status", "amount", "period_months", "months_of_rent")
 ]
 # "wording" is free text, so it is not compared exactly. It is checked only where the
 # answer sheet expects one, and passes when the expected words appear in the model's answer.
