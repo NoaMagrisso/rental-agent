@@ -5,7 +5,17 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, Location, Publication, YesNoUnknown
+from schemas import (
+    ApartmentDetails,
+    CostItem,
+    Costs,
+    Entry,
+    Features,
+    FieldCosts,
+    Location,
+    Publication,
+    YesNoUnknown,
+)
 
 
 def cost_names(model) -> set[str]:
@@ -256,6 +266,45 @@ def test_location_field_that_is_left_out_is_rejected(field):
     del values[field]
     with pytest.raises(ValidationError):
         Location(**values)
+
+
+# --- entry ---
+
+
+def make_entry(**overrides) -> Entry:
+    """Entry date not stated, flexibility not stated. Each test changes only what it is about."""
+    values = {"entry_date": None, "entry_flexible": "unknown"}
+    values.update(overrides)
+    return Entry(**values)
+
+
+def test_entry_date_is_read_as_a_date():
+    assert make_entry(entry_date="2027-01-15").entry_date == date(2027, 1, 15)
+
+
+def test_entry_date_can_be_not_stated():
+    # None = the listing does not give a date. It is written on purpose, not filled in by default.
+    assert make_entry(entry_date=None).entry_date is None
+
+
+@pytest.mark.parametrize("value", ["yes", "no", "unknown"])
+def test_entry_flexibility_has_three_values(value):
+    assert make_entry(entry_flexible=value).entry_flexible == value
+
+
+@pytest.mark.parametrize("bad_value", [True, False, None])
+def test_entry_flexibility_is_not_a_bool(bad_value):
+    # "Not stated" must not be readable as "not flexible", or a listing could be filtered out by mistake.
+    with pytest.raises(ValidationError):
+        make_entry(entry_flexible=bad_value)
+
+
+@pytest.mark.parametrize("field", ["entry_date", "entry_flexible"])
+def test_entry_field_that_is_left_out_is_rejected(field):
+    values = make_entry().model_dump()
+    del values[field]
+    with pytest.raises(ValidationError):
+        Entry(**values)
 
 
 # --- apartment details: counts ---

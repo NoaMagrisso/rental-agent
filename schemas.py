@@ -106,6 +106,16 @@ class Location(BaseModel):
     lon: float = Field(ge=-180, le=180)
 
 
+class Entry(BaseModel):
+    """When the renter can move in. Entry date is a common hard requirement (FR-4)."""
+
+    # None = not stated. Required, so "not stated" is always written on purpose.
+    # "Immediate entry" is derived from this date, not stored as its own field.
+    entry_date: Optional[date]
+    # Three values, not a bool: "not stated" must not be read as "not flexible".
+    entry_flexible: YesNoUnknown
+
+
 class ApartmentDetails(BaseModel):
     """The apartment itself, as filled in the structured fields of a listing."""
 
