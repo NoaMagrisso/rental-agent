@@ -10,7 +10,6 @@ The history of what was built and why is in `docs/build-log.md`. Read it at the 
 - Code, comments, file names and commit messages are in English.
 - Small steps. One change at a time, then stop.
 - Before each step, say what you are about to do, why, and one alternative you rejected.
-- After each step, ask one short check question about what was just done.
 - Simplest solution first. No abstraction, option or dependency that today's step does not need.
 - When Noa pushes back with a reason, weigh the reason. Do not defend a previous answer for its own sake.
 - When you made the mistake, say so plainly.
