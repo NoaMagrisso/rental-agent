@@ -138,22 +138,24 @@ These are our own decisions, not part of the source. Each line says where its nu
 | shared building shelter | +4% | Assumption: a quarter of the mamad |
 | no elevator, floor 3-4 | -14% | Middle of the source range (-10% to -18%) |
 
+| Item | Value | Where it comes from |
+|---|---|---|
+| price rounding, ILS | 50 | Author decision (2026-12-07): a price like 7,343 does not look like a real listing |
+
 Further rules:
 
 - Only the highest protection tier counts: an apartment with a mamad in a building with a shelter gets +16%, not both.
 - Not used in V1: private parking (already a separate cost in `FieldCosts`), pinui-binui and TAMA 38, and new tower with a management company (the schema has no building-type field).
 - Rent: drawn from the range of the neighborhood and the room group in section 1. Noise: the range is about the average plus or minus 2 standard deviations, so sigma is a quarter of the range, and the generated price is clipped to the range. No separate standard deviation is requested from the source.
+- Order (decided 2026-12-07): draw, then clip to the range, then apply the coefficients, then round. Coefficients applied before clipping would be erased at the top of the range. So a final price may fall outside the source range, on purpose.
+- The coefficients are computed from the apartment's true facts, not from what is written in the listing's fields.
+- No elevator on floor 5 or higher: not produced (decided 2026-12-07). The source gives a number only for floors 3-4.
 - A dash or "rare supply" in section 1 means the generator does not produce that combination of neighborhood and room group.
 
 Notes on how this file fits the rest of the project:
 
 - Section 1 replaces the rent columns of the earlier tables (the neighborhood table, the street table and the four-group table). What stays from the earlier file is arnona and vaad (section 2, because the new table does not include them), the coefficients (section 3) and the rules (this section).
-- Nachalat Yitzhak appears as two rows, old and towers, while `data/locations.json` has one neighborhood with two streets. A natural mapping is by street: עליית הנוער to old, תוצרת הארץ to towers. Section 1 also lists streets that are not in `data/locations.json` (עמק הברכה, יוסף זימן, נחלת יצחק).
-- Shinkin in Givatayim: in `data/locations.json` the street שינקין belongs to Borochov (by the "first row" rule), while section 1 has a separate Shinkin row that includes that street. The decision is the author's: keep it as it is (the price follows the neighborhood in the file), or move the street to the Shinkin neighborhood.
+- Nachalat Yitzhak appears as two rows, old and towers, while `data/locations.json` has one neighborhood with two streets. Decided (2026-12-07): the row is chosen by street, עליית הנוער to "נחלת יצחק (ותיק)" and תוצרת הארץ to "נחלת יצחק (מגדלים)". So no 1-room listing is produced on תוצרת הארץ. Section 1 also lists streets that are not in `data/locations.json` (עמק הברכה, יוסף זימן, נחלת יצחק).
+- Shinkin in Givatayim: in `data/locations.json` the street שינקין belongs to Borochov (by the "first row" rule), while section 1 has a separate Shinkin row that includes that street. Decided (2026-12-07): kept as it is. The price follows the neighborhood in `data/locations.json`, so the street שינקין is priced by the Borochov row. The location file is not changed for the price file; neither is verified.
 - Dashes and "rare supply": there are no studio listings in רמת חן, מרום נווה, קריית קריניצי and Nachalat Yitzhak (towers), and no 5+ room listings in כרם התימנים and פלורנטין. The generator does not produce them.
 - Area and price: the source gives a price per sqm, which would allow tying `area_sqm` to the price. It gives only one example (about 75 sqm for 3 rooms), so this is not part of the first version.
-
-Still open, decided in the generator design:
-
-- The mapping for Nachalat Yitzhak and Shinkin above.
-- Whether the coefficients are applied before or after clipping to the range.
