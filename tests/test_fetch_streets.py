@@ -94,6 +94,13 @@ def test_a_name_with_an_unsupported_character_is_rejected():
         build_query("תל אביב-יפו", ["אלנבי."], {})
 
 
+def test_the_tel_aviv_area_name_is_written_as_in_osm():
+    # Checked 2026-12-07 against the OSM area 3601382494 (admin_level 8): a Hebrew maqaf between
+    # תל and אביב, an en dash between אביב and יפו. "תל אביב-יפו" matched no area.
+    assert CITY_OSM_NAMES["tel_aviv"] == "תל־אביב–יפו"
+    assert CITY_OSM_NAMES["givatayim"] == "גבעתיים" and CITY_OSM_NAMES["ramat_gan"] == "רמת גן"
+
+
 def test_the_approved_road_types_are_exactly_these():
     assert set(HIGHWAY_TYPES) == {
         "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian",

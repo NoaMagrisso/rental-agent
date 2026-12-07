@@ -33,8 +33,11 @@ USER_AGENT = "rental-agent-synthetic-data"  # generic on purpose: no personal de
 OUTPUT = Path(__file__).parent / "data" / "street_geometry.json"
 LOCATIONS = Path(__file__).parent / "data" / "locations.json"
 
-# The cities' names as written in OSM. Not checked yet: an empty answer will show a wrong name.
-CITY_OSM_NAMES = {"tel_aviv": "תל אביב-יפו", "ramat_gan": "רמת גן", "givatayim": "גבעתיים"}
+# The cities' names exactly as written in OSM; the area selector compares strings exactly.
+# Tel Aviv, checked 2026-12-07 against area 3601382494 (admin_level 8): a Hebrew maqaf (U+05BE)
+# between תל and אביב and an en dash (U+2013) between אביב and יפו. "תל אביב-יפו" matched no area.
+# Givatayim and Ramat Gan: their queries returned ways, so the names match.
+CITY_OSM_NAMES = {"tel_aviv": "תל־אביב–יפו", "ramat_gan": "רמת גן", "givatayim": "גבעתיים"}
 
 # Approved road types. Not motorways, ramps, footways, service roads, steps, paths or cycleways.
 HIGHWAY_TYPES = ("trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian")
