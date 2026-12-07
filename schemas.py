@@ -88,6 +88,8 @@ class ApartmentDetails(BaseModel):
     built_area_sqm: int = Field(ge=1)  # in a garden or roof apartment, the difference is the garden or the roof
     floor: int = Field(ge=-1)  # -1 = basement, 0 = ground floor
     total_floors: int = Field(ge=1)
+    # Total area of all balconies together; their number is a separate field.
     # None = not stated, 0 = no balcony. Required, so "not stated" is always written on purpose.
-    # Whether the balcony is part of built_area_sqm is still open, so no rule ties them together.
+    # The balcony stands alone: it is counted in neither area_sqm nor built_area_sqm, so no rule ties them together.
+    # This is how the synthetic data is defined, not a claim about how real listings count area.
     balcony_sqm: Optional[int] = Field(ge=0)
