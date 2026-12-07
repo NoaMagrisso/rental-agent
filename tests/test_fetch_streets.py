@@ -5,6 +5,7 @@ The real fetch runs only by hand, after the author approves.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -434,7 +435,7 @@ def test_the_aliases_are_exactly_the_approved_ones():
     # Approved 2026-12-07 and 2026-12-08. Not aliases: "מבוא נגבה" and "סמטת נורדאו" (other streets),
     # "כיכר איינשטיין" (a square), "מאוריציו ויטלה" (another street).
     assert APPROVED_ALIASES == {
-        "givatayim": {"דרך יצחק רבין": ["יצחק רבין"]},
+        "givatayim": {"דרך יצחק רבין": ["יצחק רבין"], "שינקין": ["שינקין", "שיינקין"]},
         "ramat_gan": {
             "נגבה": ["דרך נגבה"],
             "אהרון קציר": ["שדרות אהרון קציר"],
@@ -467,6 +468,25 @@ def test_vital_is_found_through_its_approved_alias_with_geometry():
     lines, unmatched = parse_overpass(response, ["ויטל"], APPROVED_ALIASES["tel_aviv"])
     assert [line["osm_way"] for line in lines["ויטל"]] == [1]
     assert unmatched == {}
+
+
+def test_the_givatayim_query_catches_shinkin_with_a_double_yod_and_not_tabenkin():
+    # Found by the diagnostic query 2026-12-08: in OSM the street is written "שיינקין" (3 ways).
+    assert APPROVED_ALIASES["givatayim"]["שינקין"] == ["שינקין", "שיינקין"]
+    # The part of the query that comes from Shinkin alone (טבנקין is our street too, with its own part).
+    query = build_query(CITY_OSM_NAMES["givatayim"], ["שינקין"], APPROVED_ALIASES["givatayim"])
+    names_regex = re.search(r'\["name"~"([^"]*)"\];', query).group(1)
+    assert re.search(names_regex, "שיינקין") and re.search(names_regex, "שינקין")
+    assert not re.search(names_regex, "טבנקין")
+    lines, _ = parse_overpass(
+        {"elements": [
+            way(1, "שיינקין", "residential", [(32.07, 34.81), (32.071, 34.811)]),
+            way(2, "טבנקין", "residential", [(32.072, 34.812), (32.073, 34.813)]),
+        ]},
+        ["שינקין"],
+        APPROVED_ALIASES["givatayim"],
+    )
+    assert [line["osm_way"] for line in lines["שינקין"]] == [1]
 
 
 def test_every_alias_is_a_list_of_names_for_a_street_of_its_city_in_locations():

@@ -59,6 +59,9 @@ APPROVED_ALIASES = {
     "givatayim": {
         # Checked in the author's diagnostic query (osm_raw/diagnostic_givatayim.overpassql), 2026-12-08.
         "דרך יצחק רבין": ["יצחק רבין"],
+        # Checked in the author's second diagnostic query (osm_raw/diagnostic_givatayim_2.overpassql),
+        # 2026-12-08: written "שיינקין" in OSM, with a double yod, 3 residential ways. Our spelling stays too.
+        "שינקין": ["שינקין", "שיינקין"],
     },
     "ramat_gan": {
         # Names seen in the Ramat Gan export (osm_raw/overpass_ramat_gan.json), report of 2026-12-07.
