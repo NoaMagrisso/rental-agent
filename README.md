@@ -18,12 +18,12 @@ This is a portfolio project in an early stage. The agent itself does not exist y
 | Cost rules (`costs.py`) | Built, unit-tested |
 | `Listing` schema (`schemas.py`) and location check (`locations.py`) | Built, unit-tested |
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested |
-| Synthetic listing generator | In progress: parsers, price function, and listing skeleton with answer sheet built (in memory), and a text noise function tested on fixed sentences; coordinates and saving a corpus are planned |
+| Synthetic listing generator | In progress: parsers, price function, and listing skeleton with answer sheet built (in memory), a text noise function tested on fixed sentences, and OSM street geometry for every street, checked against the locations file; a point for each listing and saving a corpus are planned |
 | Search, ranking, the agent itself | Not started |
 
 **What has been measured:** cost extraction (Gemini 3.5 Flash Lite, prompt v2) on 10 hand-written Hebrew listings, 132 checks per run. Three runs scored 132, 130 and 130. The mismatches change between runs, and the prompt was written after seeing the errors, so this shows the model follows the rules, not that it generalizes. Extraction has not been measured on a generated corpus yet. Every run is saved under `results/`.
 
-361 unit tests pass, with no model calls.
+454 unit tests pass, with no model calls and no network.
 
 ## Data
 

@@ -314,12 +314,13 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
 | Listing skeleton and answer sheet (`generator.py`) | Built, unit-tested (step 1.2c), in memory only. No corpus saved yet |
 | Text noise function and its parameters file (`text_noise.py`, `data/text_noise.md`) | Built, unit-tested on fixed sentences (step 1.2d). Not yet run on a model-written text |
-| 361 unit tests | Pass, no model calls |
-| Generator: coordinates, saving the corpus | Planned (step 1.2e) |
+| Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Not yet wired into the generator |
+| 454 unit tests | Pass, no model calls |
+| Generator: a point for each listing, saving the corpus | Planned (steps 1.2e-3 and 1.2e-4) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
-`lat` and `lon` are required in `Location`, but `data/locations.json` has no coordinates yet. They are added in step 1.2e, before the first generator run.
+`lat` and `lon` are required in `Location`. They will come from a point drawn along the street's OSM center lines (`data/street_geometry.json`), not from `data/locations.json`; the generator is wired to it in step 1.2e-3. Known limitations: a street's length is the sum of all its OSM ways, so a street drawn as two carriageways counts twice; and the point is drawn along the whole street, also where a long street leaves the listing's neighborhood.
 
 ---
 
@@ -333,7 +334,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | 1.2b | Pure price function: returns the price and its breakdown | Done |
 | 1.2c | Listing skeleton (the true facts) and answer record | Done |
 | 1.2d | Text noise function: returns the text and a list of changes | Done |
-| 1.2e | Coordinates, then the first run that saves listings and answer sheet | Planned |
+| 1.2e | Coordinates, then the first run that saves listings and answer sheet | In progress: street geometry done (1.2e-1, 1.2e-2); the point in the generator and the corpus are planned |
 
 ### 6.2 Pipeline
 

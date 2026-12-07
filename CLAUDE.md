@@ -69,9 +69,10 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `generator.py` | The listing skeleton: true facts, price and answer record for each listing, from the data files. One `rng` per listing, seeded from (seed, index). Never calls the model. |
 | `tests/test_generator.py` | Unit tests for `generator.py`: reproducibility, rules on 500 listings, answer sheet, validity, conditional rates on 2,000 listings. |
 | `text_noise.py` | Noise in a listing text: typos and abbreviations, every change recorded (`NoiseChange`). Never calls the model. Numbers, protected words and short words are not touched. Also reads `data/text_noise.md` (`load_noise_params`). |
-| `streets.py` | Reads `data/street_geometry.json` (street center lines from OpenStreetMap, ODbL), normalizes names for matching, draws a point uniformly by length along a street. No network. |
+| `streets.py` | Reads `data/street_geometry.json` (street center lines from OpenStreetMap, ODbL), normalizes names for matching, draws a point uniformly by length along a street. `check_street_geometry` checks the file against `data/locations.json`, the area box `AREA_BOUNDS` and the attribution. No network. |
 | `fetch_streets.py` | One-off script: fetches the street lines from the Overpass API. The only file that goes to the network, only in `main()`. Run only with Noa's explicit approval. |
-| `tests/test_streets.py`, `tests/test_fetch_streets.py` | Unit tests for the two files above, on made-up lines and a made-up response. No network. |
+| `tests/test_streets.py`, `tests/test_fetch_streets.py` | Unit tests for the two files above, on made-up lines and a made-up response, plus one check of the real `data/street_geometry.json`. No network. |
+| `data/street_geometry.json` | Street center lines for every street in `data/locations.json`, from OpenStreetMap (ODbL, "© OpenStreetMap contributors"). Written by `fetch_streets.py --from-files` from exports run by hand in overpass-turbo; holds the queries as run and the approved aliases. `osm_raw/` (the raw exports) is not in git. |
 | `tests/test_text_noise.py` | Unit tests for `add_noise`, on fixed made-up sentences. |
 | `tests/test_text_noise_params.py` | Unit tests for reading `data/text_noise.md`, including a check that every protected word marked "test listings" appears in the test listings. |
 | `data/text_noise.md` | Noise parameters: rates, abbreviations, protected words with their source. Our decisions, no source. |

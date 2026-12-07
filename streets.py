@@ -20,6 +20,13 @@ from schemas import City
 EARTH_RADIUS_M = 6_371_000
 REQUIRED_KEYS = ("source", "license", "attribution", "fetched_at", "highway_types", "queries", "aliases", "streets")
 
+ATTRIBUTION = "© OpenStreetMap contributors"
+
+# A rough box around Tel Aviv-Yafo, Givatayim and Ramat Gan. Our decision (2026-12-08), no source:
+# the points of the real file with a margin. It catches gross errors (swapped lat and lon, a street
+# of the same name elsewhere), not a point in the wrong city.
+AREA_BOUNDS = {"lat": (32.00, 32.17), "lon": (34.72, 34.87)}
+
 Point = tuple[float, float]  # (lat, lon)
 StreetGeometry = dict[tuple[str, str], list[list[Point]]]  # (city, street) -> lines
 
@@ -47,6 +54,32 @@ def load_street_geometry(text: str) -> StreetGeometry:
             if not lines:
                 raise ValueError(f"street geometry: {city} / {street!r} has no lines")
             geometry[(city, street)] = [_read_line(line["points"], city, street) for line in lines]
+    return geometry
+
+
+def check_street_geometry(text: str, locations: dict) -> StreetGeometry:
+    """The geometry file, read and checked against locations (city -> neighborhood -> streets).
+
+    Exactly the streets of locations, each under its own city; every point inside AREA_BOUNDS;
+    the OSM attribution as required by the ODbL. Anything wrong raises an error that names it.
+    """
+    attribution = json.loads(text).get("attribution")
+    if attribution != ATTRIBUTION:
+        raise ValueError(f"street geometry: attribution must be {ATTRIBUTION!r}, got {attribution!r}")
+
+    geometry = load_street_geometry(text)
+    expected = {(city, street) for city, hoods in locations.items() for names in hoods.values() for street in names}
+    missing, extra = sorted(expected - set(geometry)), sorted(set(geometry) - expected)
+    if missing:
+        raise ValueError(f"street geometry: no lines for {missing}")
+    if extra:
+        raise ValueError(f"street geometry: streets not in locations: {extra}")
+
+    (lat_min, lat_max), (lon_min, lon_max) = AREA_BOUNDS["lat"], AREA_BOUNDS["lon"]
+    for (city, street), street_lines in geometry.items():
+        for lat, lon in (point for line in street_lines for point in line):
+            if not (lat_min <= lat <= lat_max and lon_min <= lon <= lon_max):
+                raise ValueError(f"street geometry: {city} / {street!r}: ({lat}, {lon}) is outside {AREA_BOUNDS}")
     return geometry
 
 

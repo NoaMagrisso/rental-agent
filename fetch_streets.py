@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from streets import line_length_m, normalize_name
+from streets import ATTRIBUTION, line_length_m, normalize_name
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 USER_AGENT = "rental-agent-synthetic-data"  # generic on purpose: no personal details
@@ -43,7 +43,6 @@ CITY_OSM_NAMES = {"tel_aviv": "תל־אביב–יפו", "ramat_gan": "רמת ג
 HIGHWAY_TYPES = ("trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian")
 
 LICENSE = "Open Database License (ODbL) 1.0. Data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright"
-ATTRIBUTION = "© OpenStreetMap contributors"
 
 SOURCE_NETWORK = "OpenStreetMap, via the Overpass API (overpass-api.de), fetched by fetch_streets.py"
 SOURCE_FILES = (

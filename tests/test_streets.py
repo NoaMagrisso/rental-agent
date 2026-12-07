@@ -1,16 +1,28 @@
-"""Unit tests for streets.py: reading street geometry, name normalization, a point along a street.
+"""Unit tests for streets.py: reading street geometry, name normalization, a point along a street,
+and the check of a geometry file against data/locations.json.
 
-No model calls, no network, no real geometry file (that comes in step 1.2e-2). Every line here
-is made up, near Tel Aviv so the distances are realistic.
+No model calls, no network. Every line here is made up, near Tel Aviv so the distances are
+realistic, except in the one test that checks the real data/street_geometry.json.
 """
 
 import json
 import math
 import random
+from pathlib import Path
 
 import pytest
 
-from streets import line_length_m, load_street_geometry, normalize_name, point_on_street
+from streets import (
+    AREA_BOUNDS,
+    ATTRIBUTION,
+    check_street_geometry,
+    line_length_m,
+    load_street_geometry,
+    normalize_name,
+    point_on_street,
+)
+
+DATA = Path(__file__).parent.parent / "data"
 
 EARTH_RADIUS_M = 6_371_000
 
@@ -188,3 +200,75 @@ def test_the_same_street_name_in_another_city_is_a_different_street():
     geometry = load_street_geometry(document())
     with pytest.raises(ValueError, match="ramat_gan.*אלנבי"):
         point_on_street(geometry, "ramat_gan", "אלנבי", random.Random(1))
+
+
+# --- the geometry file checked against locations.json ---
+
+LOCATIONS = {"tel_aviv": {"לב תל אביב": ["אלנבי", "דיזנגוף"]}}
+
+
+def lines(*points_per_line) -> list[dict]:
+    return [{"osm_way": i + 1, "points": points} for i, points in enumerate(points_per_line)]
+
+
+COVERED = {"tel_aviv": {"אלנבי": lines(BENT), "דיזנגוף": lines(SHORT)}}
+
+
+def test_a_file_that_covers_exactly_the_streets_of_locations_passes():
+    geometry = check_street_geometry(document(COVERED), LOCATIONS)
+    assert set(geometry) == {("tel_aviv", "אלנבי"), ("tel_aviv", "דיזנגוף")}
+
+
+def test_a_street_of_locations_without_geometry_is_rejected():
+    with pytest.raises(ValueError, match="tel_aviv.*דיזנגוף"):
+        check_street_geometry(document({"tel_aviv": {"אלנבי": lines(BENT)}}), LOCATIONS)
+
+
+def test_a_street_that_is_not_in_locations_is_rejected():
+    streets = {"tel_aviv": {**COVERED["tel_aviv"], "בזל": lines(LONG)}}
+    with pytest.raises(ValueError, match="tel_aviv.*בזל"):
+        check_street_geometry(document(streets), LOCATIONS)
+
+
+def test_a_street_of_locations_under_another_city_in_the_file_is_rejected():
+    streets = {"tel_aviv": {"אלנבי": lines(BENT)}, "ramat_gan": {"דיזנגוף": lines(SHORT)}}
+    with pytest.raises(ValueError, match="דיזנגוף"):
+        check_street_geometry(document(streets), LOCATIONS)
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        [32.18, 34.78],  # north of the box
+        [31.99, 34.78],  # south of the box
+        [32.08, 34.71],  # west, in the sea
+        [32.08, 34.88],  # east of the box
+        [34.78, 32.08],  # lat and lon swapped
+    ],
+)
+def test_a_point_outside_the_area_of_the_three_cities_is_rejected_with_its_street(point):
+    streets = {"tel_aviv": {"אלנבי": lines([[32.08, 34.78], point]), "דיזנגוף": lines(SHORT)}}
+    with pytest.raises(ValueError, match="אלנבי"):
+        check_street_geometry(document(streets), LOCATIONS)
+
+
+@pytest.mark.parametrize("attribution", ["", "OpenStreetMap", "© OSM contributors"])
+def test_a_file_without_the_exact_attribution_is_rejected(attribution):
+    with pytest.raises(ValueError, match="attribution"):
+        check_street_geometry(document(COVERED, attribution=attribution), LOCATIONS)
+
+
+def test_the_area_and_the_attribution_are_the_approved_ones():
+    # The area is our decision (2026-12-08), no source: a rough box around Tel Aviv-Yafo,
+    # Givatayim and Ramat Gan, with a margin around the points of the real file.
+    assert AREA_BOUNDS == {"lat": (32.00, 32.17), "lon": (34.72, 34.87)}
+    assert ATTRIBUTION == "© OpenStreetMap contributors"
+
+
+def test_the_real_geometry_file_covers_exactly_the_streets_of_locations():
+    locations = json.loads((DATA / "locations.json").read_text(encoding="utf-8"))
+    text = (DATA / "street_geometry.json").read_text(encoding="utf-8")
+    geometry = check_street_geometry(text, locations)
+    expected = {(city, street) for city, hoods in locations.items() for names in hoods.values() for street in names}
+    assert set(geometry) == expected
+    assert "ODbL" in json.loads(text)["license"]
