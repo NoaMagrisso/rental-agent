@@ -1,0 +1,35 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (made-up sample for unit tests)",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-07T09:15:00Z",
+    "timestamp_areas_base": "2026-12-07T08:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "way",
+      "id": 9,
+      "bounds": {"minlat": 32.07, "minlon": 34.77, "maxlat": 32.071, "maxlon": 34.771},
+      "nodes": [101, 102],
+      "geometry": [{"lat": 32.07, "lon": 34.77}, {"lat": 32.071, "lon": 34.771}],
+      "tags": {"highway": "residential", "name": "אלנבי"}
+    },
+    {
+      "type": "way",
+      "id": 4,
+      "bounds": {"minlat": 32.06, "minlon": 34.76, "maxlat": 32.0601, "maxlon": 34.7601},
+      "nodes": [103, 104],
+      "geometry": [{"lat": 32.06, "lon": 34.76}, {"lat": 32.0601, "lon": 34.7601}],
+      "tags": {"highway": "footway", "name": "אלנבי"}
+    },
+    {
+      "type": "way",
+      "id": 7,
+      "bounds": {"minlat": 32.078, "minlon": 34.774, "maxlat": 32.0781, "maxlon": 34.7741},
+      "nodes": [105, 106],
+      "geometry": [{"lat": 32.078, "lon": 34.774}, {"lat": 32.0781, "lon": 34.7741}],
+      "tags": {"highway": "pedestrian", "name": "כיכר דיזנגוף"}
+    }
+  ]
+}

@@ -25,6 +25,7 @@ def document(streets=None, **overrides) -> str:
     doc = {
         "source": "OpenStreetMap, via the Overpass API",
         "license": "ODbL 1.0. © OpenStreetMap contributors",
+        "attribution": "© OpenStreetMap contributors",
         "fetched_at": "2026-12-07",
         "highway_types": ["residential"],
         "queries": {},
@@ -90,7 +91,7 @@ def test_a_point_that_is_not_a_valid_lat_lon_pair_is_rejected(point):
         load_street_geometry(document(street([[32.08, 34.78], point])))
 
 
-@pytest.mark.parametrize("key", ["source", "license", "streets", "aliases"])
+@pytest.mark.parametrize("key", ["source", "license", "attribution", "fetched_at", "queries", "streets", "aliases"])
 def test_a_missing_top_level_key_is_rejected(key):
     doc = json.loads(document())
     del doc[key]

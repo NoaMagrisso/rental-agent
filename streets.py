@@ -18,7 +18,7 @@ from typing import get_args
 from schemas import City
 
 EARTH_RADIUS_M = 6_371_000
-REQUIRED_KEYS = ("source", "license", "fetched_at", "highway_types", "queries", "aliases", "streets")
+REQUIRED_KEYS = ("source", "license", "attribution", "fetched_at", "highway_types", "queries", "aliases", "streets")
 
 Point = tuple[float, float]  # (lat, lon)
 StreetGeometry = dict[tuple[str, str], list[list[Point]]]  # (city, street) -> lines

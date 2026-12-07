@@ -15,6 +15,7 @@ from fetch_streets import (
     CITY_OSM_NAMES,
     HIGHWAY_TYPES,
     LOCATIONS,
+    QUERY_PARTS,
     SOURCE_FILES,
     SOURCE_NETWORK,
     build_document,
@@ -25,6 +26,8 @@ from fetch_streets import (
     parse_overpass,
     read_response,
     response_file,
+    response_files,
+    street_parts,
     write_query_files,
 )
 from streets import load_street_geometry
@@ -186,8 +189,11 @@ def saved_dir(tmp_path: Path, query_text: str = QUERY_AS_RUN) -> Path:
     return tmp_path
 
 
+ONE_PART = {}  # every city in one query, as in the files of these tests
+
+
 def test_the_document_from_saved_files_goes_through_parse_overpass(tmp_path):
-    doc, report = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path))
+    doc, report = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path), parts=ONE_PART)
     geometry = load_street_geometry(json.dumps(doc, ensure_ascii=False))
     assert set(geometry) == {("tel_aviv", "אלנבי")}  # the footway is ignored, דיזנגוף is not found
     assert [line["osm_way"] for line in doc["streets"]["tel_aviv"]["אלנבי"]] == [9]
@@ -196,12 +202,12 @@ def test_the_document_from_saved_files_goes_through_parse_overpass(tmp_path):
 
 def test_from_files_the_query_recorded_is_the_saved_query_as_run(tmp_path):
     # Not rebuilt by build_query: the aliases may have changed since the query was pasted.
-    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path))
-    assert doc["queries"] == {"tel_aviv": QUERY_AS_RUN}
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path), parts=ONE_PART)
+    assert doc["queries"] == {"tel_aviv": [QUERY_AS_RUN]}
 
 
 def test_from_files_the_source_says_overpass_turbo_by_hand(tmp_path):
-    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path))
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path), parts=ONE_PART)
     assert doc["source"] == SOURCE_FILES
     assert "overpass-turbo.eu" in SOURCE_FILES and "by hand" in SOURCE_FILES
 
@@ -210,12 +216,12 @@ def test_from_files_a_missing_query_file_names_its_path(tmp_path):
     saved_dir(tmp_path)
     (tmp_path / "query_tel_aviv.overpassql").unlink()
     with pytest.raises(FileNotFoundError, match="query_tel_aviv.overpassql"):
-        document_from_files(SAMPLE_LOCATIONS, {}, tmp_path)
+        document_from_files(SAMPLE_LOCATIONS, {}, tmp_path, parts=ONE_PART)
 
 
 def test_from_files_an_alias_is_applied_and_recorded(tmp_path):
     aliases = {"tel_aviv": {"דיזנגוף": "כיכר דיזנגוף"}}
-    doc, _ = document_from_files(SAMPLE_LOCATIONS, aliases, saved_dir(tmp_path))
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, aliases, saved_dir(tmp_path), parts=ONE_PART)
     assert [line["osm_way"] for line in doc["streets"]["tel_aviv"]["דיזנגוף"]] == [7]
     assert doc["aliases"] == aliases
 
@@ -227,15 +233,15 @@ def test_from_network_the_query_recorded_is_the_one_sent_and_the_source_says_api
         sent.append(query)
         return read_response(SAMPLE)
 
-    doc, _ = document_from_network(SAMPLE_LOCATIONS, {}, fake_fetch)
+    doc, _ = document_from_network(SAMPLE_LOCATIONS, {}, fake_fetch, parts=ONE_PART)
     expected = build_query(CITY_OSM_NAMES["tel_aviv"], ["אלנבי", "דיזנגוף"], {})
     assert sent == [expected]
-    assert doc["queries"] == {"tel_aviv": expected}
+    assert doc["queries"] == {"tel_aviv": [expected]}
     assert doc["source"] == SOURCE_NETWORK
 
 
 def test_the_document_holds_the_date_of_the_data_and_the_attribution(tmp_path):
-    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path))
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, saved_dir(tmp_path), parts=ONE_PART)
     assert doc["fetched_at"] == "2026-12-07"  # from osm3s.timestamp_osm_base
     assert doc["attribution"] == "© OpenStreetMap contributors"
 
@@ -246,7 +252,7 @@ def test_the_date_is_the_earliest_data_date_across_cities():
     early["osm3s"]["timestamp_osm_base"] = "2026-12-05T23:00:00Z"
     locations = {"tel_aviv": {"x": ["אלנבי"]}, "ramat_gan": {"y": ["אלנבי"]}}
     doc, _ = build_document(
-        locations, {"tel_aviv": late, "ramat_gan": early}, {}, queries={"tel_aviv": "q", "ramat_gan": "q"}, source="s"
+        locations, {"tel_aviv": late, "ramat_gan": early}, {}, queries={"tel_aviv": ["q"], "ramat_gan": ["q"]}, source="s"
     )
     assert doc["fetched_at"] == "2026-12-05"
 
@@ -255,7 +261,7 @@ def test_the_date_is_the_earliest_data_date_across_cities():
 
 
 def test_the_queries_to_paste_are_written_from_build_query(tmp_path):
-    paths = write_query_files(SAMPLE_LOCATIONS, {}, tmp_path)
+    paths = write_query_files(SAMPLE_LOCATIONS, {}, tmp_path, parts=ONE_PART)
     assert paths == [tmp_path / "query_tel_aviv.overpassql"]
     expected = build_query(CITY_OSM_NAMES["tel_aviv"], ["אלנבי", "דיזנגוף"], {})
     assert paths[0].read_text(encoding="utf-8") == expected
@@ -265,7 +271,7 @@ def test_print_queries_refuses_to_overwrite_a_saved_query(tmp_path):
     # The saved query is the record of what was run: overwriting it would break that record.
     saved_dir(tmp_path)
     with pytest.raises(FileExistsError, match="query_tel_aviv.overpassql"):
-        write_query_files(SAMPLE_LOCATIONS, {}, tmp_path)
+        write_query_files(SAMPLE_LOCATIONS, {}, tmp_path, parts=ONE_PART)
     assert (tmp_path / "query_tel_aviv.overpassql").read_text(encoding="utf-8") == QUERY_AS_RUN
 
 
@@ -273,15 +279,115 @@ def test_print_queries_writes_nothing_when_any_query_file_exists(tmp_path):
     locations = {"tel_aviv": {"x": ["אלנבי"]}, "ramat_gan": {"y": ["ביאליק"]}}
     (tmp_path / "query_ramat_gan.overpassql").write_text(QUERY_AS_RUN, encoding="utf-8")
     with pytest.raises(FileExistsError):
-        write_query_files(locations, {}, tmp_path)
+        write_query_files(locations, {}, tmp_path, parts=ONE_PART)
     assert not (tmp_path / "query_tel_aviv.overpassql").exists()
 
 
 def test_print_queries_overwrites_only_when_asked(tmp_path):
     saved_dir(tmp_path)
-    write_query_files(SAMPLE_LOCATIONS, {}, tmp_path, overwrite=True)
+    write_query_files(SAMPLE_LOCATIONS, {}, tmp_path, overwrite=True, parts=ONE_PART)
     expected = build_query(CITY_OSM_NAMES["tel_aviv"], ["אלנבי", "דיזנגוף"], {})
     assert (tmp_path / "query_tel_aviv.overpassql").read_text(encoding="utf-8") == expected
+
+
+# --- a city split into several queries (Tel Aviv: one query hangs or fails) ---
+
+FIVE = {"tel_aviv": {"a": ["אלנבי", "דיזנגוף", "בזל"], "b": ["יפת", "שבזי"]}}
+TWO_PARTS = {"tel_aviv": 2}
+
+
+def test_tel_aviv_is_split_in_two_queries():
+    assert QUERY_PARTS == {"tel_aviv": 2}
+
+
+def test_a_split_city_gets_numbered_query_files_with_its_streets_in_halves(tmp_path):
+    paths = write_query_files(FIVE, {}, tmp_path, parts=TWO_PARTS)
+    assert paths == [tmp_path / "query_tel_aviv_1.overpassql", tmp_path / "query_tel_aviv_2.overpassql"]
+    name = CITY_OSM_NAMES["tel_aviv"]
+    assert paths[0].read_text(encoding="utf-8") == build_query(name, ["אלנבי", "דיזנגוף", "בזל"], {})
+    assert paths[1].read_text(encoding="utf-8") == build_query(name, ["יפת", "שבזי"], {})
+    assert not (tmp_path / "query_tel_aviv.overpassql").exists()
+
+
+def test_a_split_city_has_numbered_response_files():
+    assert response_files("tel_aviv", Path("osm_raw"), parts=TWO_PARTS) == [
+        Path("osm_raw") / "overpass_tel_aviv_1.json",
+        Path("osm_raw") / "overpass_tel_aviv_2.json",
+    ]
+    assert response_files("givatayim", Path("osm_raw"), parts=TWO_PARTS) == [Path("osm_raw") / "overpass_givatayim.json"]
+
+
+def test_every_real_tel_aviv_street_is_in_exactly_one_part():
+    locations = json.loads(LOCATIONS.read_text(encoding="utf-8"))
+    streets = [street for names in locations["tel_aviv"].values() for street in names]
+    halves = street_parts(streets, QUERY_PARTS["tel_aviv"])
+    assert [street for half in halves for street in half] == streets  # none dropped, none repeated
+    assert [len(half) for half in halves] == [18, 18]
+
+
+def split_dir(tmp_path: Path, second: dict) -> Path:
+    first = read_response(SAMPLE)  # ways 9 (אלנבי), 4 (footway), 7 (כיכר דיזנגוף)
+    (tmp_path / "overpass_tel_aviv_1.json").write_text(json.dumps(first, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "overpass_tel_aviv_2.json").write_text(json.dumps(second, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "query_tel_aviv_1.overpassql").write_text("QUERY 1 AS RUN\n", encoding="utf-8")
+    (tmp_path / "query_tel_aviv_2.overpassql").write_text("QUERY 2 AS RUN\n", encoding="utf-8")
+    return tmp_path
+
+
+def second_part(*elements, timestamp="2026-12-07T09:20:00Z") -> dict:
+    return {"version": 0.6, "osm3s": {"timestamp_osm_base": timestamp}, "elements": list(elements)}
+
+
+def test_from_files_the_parts_of_a_city_are_merged_into_one_report_without_duplicate_ways(tmp_path):
+    sample = read_response(SAMPLE)
+    duplicate_of_9 = sample["elements"][0]
+    another_allenby = way(12, "אלנבי", "tertiary", [(32.072, 34.772), (32.073, 34.773)])
+    raw = split_dir(tmp_path, second_part(duplicate_of_9, another_allenby))
+    doc, report = document_from_files(SAMPLE_LOCATIONS, {}, raw, parts=TWO_PARTS)
+    assert [line["osm_way"] for line in doc["streets"]["tel_aviv"]["אלנבי"]] == [9, 12]  # 9 once
+    assert sum("tel_aviv:" in line for line in report) == 1  # one report for the city
+    assert any("NOT FOUND דיזנגוף" in line and "כיכר דיזנגוף" in line for line in report)
+
+
+def test_from_files_a_way_that_differs_between_parts_is_an_error(tmp_path):
+    changed_9 = way(9, "אלנבי", "residential", [(32.07, 34.77), (32.0715, 34.7715)])
+    raw = split_dir(tmp_path, second_part(changed_9))
+    with pytest.raises(ValueError, match="9"):
+        document_from_files(SAMPLE_LOCATIONS, {}, raw, parts=TWO_PARTS)
+
+
+def test_from_files_every_query_of_a_split_city_is_recorded_in_order(tmp_path):
+    raw = split_dir(tmp_path, second_part())
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, raw, parts=TWO_PARTS)
+    assert doc["queries"] == {"tel_aviv": ["QUERY 1 AS RUN\n", "QUERY 2 AS RUN\n"]}
+
+
+def test_from_files_a_missing_part_names_its_file(tmp_path):
+    raw = split_dir(tmp_path, second_part())
+    (raw / "overpass_tel_aviv_2.json").unlink()
+    with pytest.raises(FileNotFoundError, match="overpass_tel_aviv_2.json"):
+        document_from_files(SAMPLE_LOCATIONS, {}, raw, parts=TWO_PARTS)
+
+
+def test_from_files_the_date_is_the_earliest_across_the_parts(tmp_path):
+    raw = split_dir(tmp_path, second_part(timestamp="2026-12-06T22:00:00Z"))
+    doc, _ = document_from_files(SAMPLE_LOCATIONS, {}, raw, parts=TWO_PARTS)
+    assert doc["fetched_at"] == "2026-12-06"
+
+
+def test_from_network_a_split_city_sends_one_query_per_part_and_records_both():
+    sent = []
+
+    def fake_fetch(query: str) -> dict:
+        sent.append(query)
+        return read_response(SAMPLE)  # the same ways twice: merged without duplicates
+
+    doc, _ = document_from_network(SAMPLE_LOCATIONS, {}, fake_fetch, parts=TWO_PARTS)
+    name = CITY_OSM_NAMES["tel_aviv"]
+    expected = [build_query(name, ["אלנבי"], {}), build_query(name, ["דיזנגוף"], {})]
+    assert sent == expected
+    assert doc["queries"] == {"tel_aviv": expected}
+    assert [line["osm_way"] for line in doc["streets"]["tel_aviv"]["אלנבי"]] == [9]
 
 
 # --- the approved aliases ---

@@ -19,6 +19,7 @@ Data © OpenStreetMap contributors, under the Open Database License (ODbL) 1.0.
 """
 
 import json
+import math
 import re
 import sys
 import urllib.parse
@@ -50,6 +51,10 @@ SOURCE_FILES = (
 # Our street name -> its name in OSM, where they differ beyond normalize_name. Approved by the author
 # on 2026-12-07 after the first report. "מבוא נגבה" is a different street and is not an alias.
 APPROVED_ALIASES = {"ramat_gan": {"נגבה": "דרך נגבה", "אהרון קציר": "שדרות אהרון קציר"}}
+
+# Cities whose streets are split into several queries, in the order of locations.json. Tel Aviv in
+# one query hung or failed in overpass-turbo (2026-12-07). The parts are merged before matching.
+QUERY_PARTS = {"tel_aviv": 2}
 
 # Raw responses saved by hand from overpass-turbo, and the queries that were run (--from-files). Not in git.
 RAW_DIR = Path(__file__).parent / "osm_raw"
@@ -134,32 +139,76 @@ def _streets_of(neighborhoods: dict) -> list[str]:
     return [street for names in neighborhoods.values() for street in names]
 
 
-def _query_for(city: str, neighborhoods: dict, aliases: dict) -> str:
-    return build_query(CITY_OSM_NAMES[city], _streets_of(neighborhoods), aliases.get(city, {}))
+def street_parts(streets: list[str], count: int) -> list[list[str]]:
+    """The streets cut in order into `count` parts of nearly equal size. No street dropped or repeated."""
+    size = math.ceil(len(streets) / count)
+    parts = [streets[i * size : (i + 1) * size] for i in range(count)]
+    if any(not part for part in parts):
+        raise ValueError(f"cannot split {len(streets)} streets into {count} non-empty parts")
+    return parts
+
+
+def _queries_for(city: str, neighborhoods: dict, aliases: dict, parts: dict) -> list[str]:
+    streets = street_parts(_streets_of(neighborhoods), parts.get(city, 1))
+    return [build_query(CITY_OSM_NAMES[city], part, aliases.get(city, {})) for part in streets]
+
+
+def _numbered(raw_dir: Path, prefix: str, city: str, suffix: str, count: int) -> list[Path]:
+    """One file keeps the plain name (overpass_givatayim.json); several are numbered (overpass_tel_aviv_1.json)."""
+    if count == 1:
+        return [raw_dir / f"{prefix}_{city}{suffix}"]
+    return [raw_dir / f"{prefix}_{city}_{k}{suffix}" for k in range(1, count + 1)]
 
 
 def response_file(city: str, raw_dir: Path = RAW_DIR) -> Path:
     return raw_dir / f"overpass_{city}.json"
 
 
-def query_file(city: str, raw_dir: Path = RAW_DIR) -> Path:
-    return raw_dir / f"query_{city}.overpassql"
+def response_files(city: str, raw_dir: Path = RAW_DIR, parts: dict = QUERY_PARTS) -> list[Path]:
+    return _numbered(raw_dir, "overpass", city, ".json", parts.get(city, 1))
 
 
-def write_query_files(locations: dict, aliases: dict, raw_dir: Path = RAW_DIR, overwrite: bool = False) -> list[Path]:
-    """The exact queries build_query makes, one file per city, to paste into overpass-turbo.
+def query_files(city: str, raw_dir: Path = RAW_DIR, parts: dict = QUERY_PARTS) -> list[Path]:
+    return _numbered(raw_dir, "query", city, ".overpassql", parts.get(city, 1))
+
+
+def write_query_files(
+    locations: dict, aliases: dict, raw_dir: Path = RAW_DIR, overwrite: bool = False, parts: dict = QUERY_PARTS
+) -> list[Path]:
+    """The exact queries build_query makes, one file per query, to paste into overpass-turbo.
 
     A saved query is the record of what was run for its response, so an existing file is never
     overwritten unless asked. If any file exists, nothing is written.
     """
-    paths = [query_file(city, raw_dir) for city in locations]
-    existing = [path for path in paths if path.exists()]
+    pairs = [
+        (path, query)
+        for city, neighborhoods in locations.items()
+        for path, query in zip(query_files(city, raw_dir, parts), _queries_for(city, neighborhoods, aliases, parts))
+    ]
+    existing = [path for path, _ in pairs if path.exists()]
     if existing and not overwrite:
         raise FileExistsError(f"query files exist and are the record of what was run: {existing}; use --overwrite")
     raw_dir.mkdir(exist_ok=True)
-    for path, (city, neighborhoods) in zip(paths, locations.items()):
-        path.write_text(_query_for(city, neighborhoods, aliases), encoding="utf-8", newline="\n")
-    return paths
+    for path, query in pairs:
+        path.write_text(query, encoding="utf-8", newline="\n")
+    return [path for path, _ in pairs]
+
+
+def merge_responses(responses: list[dict]) -> dict:
+    """The responses of one city's parts as one: each element once, the earliest data timestamp.
+
+    The same way in two parts must be identical; if it is not (e.g. the parts were run at different
+    times and the way was edited in between), that is an error, not a silent choice.
+    """
+    elements: dict[tuple, dict] = {}
+    for response in responses:
+        for element in response["elements"]:
+            key = (element.get("type"), element.get("id"))
+            if key in elements and elements[key] != element:
+                raise ValueError(f"{key[0]} {key[1]} differs between the parts of one city; run the parts again")
+            elements.setdefault(key, element)
+    timestamp = min(response["osm3s"]["timestamp_osm_base"] for response in responses)
+    return {"osm3s": {"timestamp_osm_base": timestamp}, "elements": list(elements.values())}
 
 
 def read_response(path: Path) -> dict:
@@ -184,23 +233,29 @@ def _fetch(query: str) -> dict:
         return json.loads(reply.read().decode("utf-8"))
 
 
-def document_from_network(locations: dict, aliases: dict, fetch=None) -> tuple[dict, list[str]]:
-    """Network mode: build each query, send it, record the query that was sent."""
+def document_from_network(locations: dict, aliases: dict, fetch=None, parts: dict = QUERY_PARTS) -> tuple[dict, list[str]]:
+    """Network mode: build each query, send it, record every query that was sent."""
     fetch = fetch or _fetch
-    queries = {city: _query_for(city, hoods, aliases) for city, hoods in locations.items()}
-    responses = {city: fetch(query) for city, query in queries.items()}
+    queries = {city: _queries_for(city, hoods, aliases, parts) for city, hoods in locations.items()}
+    responses = {city: merge_responses([fetch(query) for query in city_queries]) for city, city_queries in queries.items()}
     return build_document(locations, responses, aliases, queries=queries, source=SOURCE_NETWORK)
 
 
-def document_from_files(locations: dict, aliases: dict, raw_dir: Path = RAW_DIR) -> tuple[dict, list[str]]:
+def document_from_files(
+    locations: dict, aliases: dict, raw_dir: Path = RAW_DIR, parts: dict = QUERY_PARTS
+) -> tuple[dict, list[str]]:
     """Files mode: the responses saved from overpass-turbo, and the query files as they were run."""
-    responses = {city: read_response(response_file(city, raw_dir)) for city in locations}
+    responses = {
+        city: merge_responses([read_response(path) for path in response_files(city, raw_dir, parts)])
+        for city in locations
+    }
     queries = {}
     for city in locations:
-        path = query_file(city, raw_dir)
-        if not path.exists():
-            raise FileNotFoundError(f"{path} is missing: the query that was run must be recorded with its response")
-        queries[city] = path.read_text(encoding="utf-8")
+        queries[city] = []
+        for path in query_files(city, raw_dir, parts):
+            if not path.exists():
+                raise FileNotFoundError(f"{path} is missing: the query that was run must be recorded with its response")
+            queries[city].append(path.read_text(encoding="utf-8"))
     return build_document(locations, responses, aliases, queries=queries, source=SOURCE_FILES)
 
 
