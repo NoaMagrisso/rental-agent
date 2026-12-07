@@ -66,8 +66,10 @@ class Features(BaseModel):
 
     elevator: YesNoUnknown
     storage: YesNoUnknown
-    mamad: YesNoUnknown  # protected room inside the apartment
-    building_shelter: YesNoUnknown  # shared shelter in the building; not the same as mamad
+    # Three levels of protection, each its own fact. A listing may state one and say nothing about another.
+    mamad: YesNoUnknown  # protected room inside the apartment, for this apartment only
+    mamak: YesNoUnknown  # protected space on the floor, shared by the apartments on that floor
+    building_shelter: YesNoUnknown  # shared shelter for the whole building, usually not on the apartment's floor
     air_conditioning: YesNoUnknown
     bars: YesNoUnknown  # window bars
     accessible: YesNoUnknown

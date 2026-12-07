@@ -86,6 +86,24 @@ def test_a_feature_that_is_left_out_is_rejected():
         Features(**values)
 
 
+@pytest.mark.parametrize("value", ["yes", "no", "unknown"])
+def test_mamak_has_three_possible_values(value):
+    assert make_features(mamak=value).mamak == value
+
+
+@pytest.mark.parametrize("bad_value", [True, False, None])
+def test_mamak_is_not_a_bool(bad_value):
+    with pytest.raises(ValidationError):
+        make_features(mamak=bad_value)
+
+
+def test_mamak_that_is_left_out_is_rejected():
+    values = make_features().model_dump()
+    del values["mamak"]
+    with pytest.raises(ValidationError):
+        Features(**values)
+
+
 def test_every_feature_is_three_valued():
     # Guards against a feature added later as a plain bool.
     for name, field in Features.model_fields.items():
