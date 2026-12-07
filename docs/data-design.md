@@ -314,13 +314,13 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
 | Listing skeleton and answer sheet (`generator.py`) | Built, unit-tested (step 1.2c), in memory only. No corpus saved yet |
 | Text noise function and its parameters file (`text_noise.py`, `data/text_noise.md`) | Built, unit-tested on fixed sentences (step 1.2d). Not yet run on a model-written text |
-| Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Not yet wired into the generator |
-| 454 unit tests | Pass, no model calls |
-| Generator: a point for each listing, saving the corpus | Planned (steps 1.2e-3 and 1.2e-4) |
+| Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Wired into the generator (step 1.2e-3): each listing gets a point along its street, from its own rng, rounded to 6 decimals |
+| 460 unit tests | Pass, no model calls |
+| Generator: saving the corpus | Planned (step 1.2e-4) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
-`lat` and `lon` are required in `Location`. They will come from a point drawn along the street's OSM center lines (`data/street_geometry.json`), not from `data/locations.json`; the generator is wired to it in step 1.2e-3. Known limitations: a street's length is the sum of all its OSM ways, so a street drawn as two carriageways counts twice; and the point is drawn along the whole street, also where a long street leaves the listing's neighborhood.
+`lat` and `lon` are required in `Location`. They come from a point drawn along the street's OSM center lines (`data/street_geometry.json`), not from `data/locations.json` (step 1.2e-3). The point has its own rng per listing (`seed:index:point`), so it never moves any other drawn fact. Known limitations: a street's length is the sum of all its OSM ways, so a street drawn as two carriageways counts twice; and the point is drawn along the whole street, also where a long street leaves the listing's neighborhood.
 
 ---
 
@@ -334,7 +334,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | 1.2b | Pure price function: returns the price and its breakdown | Done |
 | 1.2c | Listing skeleton (the true facts) and answer record | Done |
 | 1.2d | Text noise function: returns the text and a list of changes | Done |
-| 1.2e | Coordinates, then the first run that saves listings and answer sheet | In progress: street geometry done (1.2e-1, 1.2e-2); the point in the generator and the corpus are planned |
+| 1.2e | Coordinates, then the first run that saves listings and answer sheet | In progress: street geometry and the point in the generator done (1.2e-1 to 1.2e-3); saving the corpus is planned |
 
 ### 6.2 Pipeline
 
@@ -377,7 +377,7 @@ In step 1.2, the skeleton holds the truth: every feature is yes or no and every 
 | Every number can be recomputed from the answer record | Rent from the price breakdown, coefficients from the true features, arnona and vaad from their recorded position in the range |
 | Every listing is valid | Passes `Listing` and the location check against the real files; its JSON round-trips unchanged |
 | Each share in the file holds where it applies | Conditional rates on 2,000 seeded listings (e.g. mamak among apartments without a mamad), within 4 standard errors set before the run; every group has at least 200 listings |
-| No listing can be saved with made-up coordinates | The real point function raises until step 1.2e; tests pass a fake one |
+| No listing can be saved with made-up coordinates | The real point function (`load_street_points`) draws the point along the street's OSM lines and raises for a street it has no lines for; only the rule tests pass a fake one |
 | The text is visibly not written yet | `owner_description` holds a fixed marker, `[text stage not run]` |
 
 What it does not guarantee: that the assumptions themselves are realistic (they are our decisions), or that a single seed shows the exact distribution.

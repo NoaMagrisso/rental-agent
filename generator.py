@@ -3,7 +3,8 @@
 Plain code, no model calls. Every number comes from a data file:
 - data/locations.json: cities, neighborhoods, streets;
 - data/price_source.md: rent ranges, arnona and vaad ranges, coefficients, rounding, price row by street;
-- data/generator_assumptions.md: everything else (our own decisions).
+- data/generator_assumptions.md: everything else (our own decisions);
+- data/street_geometry.json: the street lines a point is drawn on (OpenStreetMap, ODbL).
 
 Each listing has its own random generator, seeded from (seed, index), so one listing can be
 rebuilt alone and does not depend on the listings before it. The order of the draws below is
@@ -13,6 +14,7 @@ In this step the skeleton holds the truth: every feature is yes or no, every num
 "What is written where", price outliers, the model's text and the text noise are later layers.
 """
 
+import json
 import random
 from dataclasses import dataclass
 from datetime import timedelta
@@ -49,19 +51,35 @@ from schemas import (
     Publication,
     Terms,
 )
+from streets import check_street_geometry, point_on_street
 
-DATA = Path(__file__).parent / "data"
+DATA =Path(__file__).parent / "data"
 
 # owner_description is required and not empty. Until the text stage runs, it holds this marker,
 # which must never reach a measurement (a test for that comes with the text stage).
 TEXT_NOT_WRITTEN = "[text stage not run]"
 
-PointFor = Callable[[City, str, str], tuple[float, float]]
+# (city, neighborhood, street, rng) -> (lat, lon). The rng is the listing's own point rng, so the
+# point never moves any other draw of the listing.
+PointFor = Callable[[City, str, str, random.Random], tuple[float, float]]
+
+POINT_DECIMALS = 6  # about 0.1 m, the precision of the points in data/street_geometry.json
 
 
-def point_not_available(city: City, neighborhood: str, street: str) -> tuple[float, float]:
-    """The real point function. Coordinates come in step 1.2e; until then no corpus can be built with made-up points."""
-    raise RuntimeError("coordinates are added in step 1.2e; pass a point function explicitly in tests")
+def load_street_points(data: Path = DATA) -> PointFor:
+    """The real point function: a point drawn along the street's OSM lines, from the checked geometry file.
+
+    The neighborhood is not used: the point is drawn along the whole street (decision (i), step 1.2e),
+    also where a long street leaves the listing's neighborhood.
+    """
+    locations = json.loads((data / "locations.json").read_text(encoding="utf-8"))
+    geometry = check_street_geometry((data / "street_geometry.json").read_text(encoding="utf-8"), locations)
+
+    def point_for(city: City, neighborhood: str, street: str, rng: random.Random) -> tuple[float, float]:
+        lat, lon = point_on_street(geometry, city, street, rng)
+        return round(lat, POINT_DECIMALS), round(lon, POINT_DECIMALS)
+
+    return point_for
 
 
 @dataclass
@@ -280,7 +298,7 @@ def build_listing(index: int, seed: int, sources: Sources, point_for: PointFor) 
         rng=rng,
     )
 
-    lat, lon = point_for(city, neighborhood, street)
+    lat, lon = point_for(city, neighborhood, street, random.Random(f"{seed}:{index}:point"))
 
     truth = Truth(
         publication=Publication(created_at=created_at, status=status, advertiser_type=advertiser),

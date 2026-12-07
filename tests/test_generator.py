@@ -7,12 +7,14 @@ What each group proves:
 - validity: every listing passes the Listing schema and the location check on the real files;
 - conditional rates: each share in the assumptions file holds among the listings it applies to.
 
-The point function is a fake here. The real one raises until step 1.2e.
+The point function is a fake in the rule tests, so they do not depend on the geometry file. The
+point tests use the real one (load_street_points), on data/street_geometry.json.
 """
 
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 from collections import defaultdict
@@ -29,8 +31,9 @@ from generator import (
     build_corpus,
     build_listing,
     load_sources,
-    point_not_available,
+    load_street_points,
 )
+from streets import AREA_BOUNDS, EARTH_RADIUS_M, load_street_geometry
 from locations import check_location
 from pricing import BUILDING_SHELTER, MAMAD, MAMAK, NO_ELEVATOR_FLOOR_3_4, round_half_up
 from schemas import Listing
@@ -40,7 +43,7 @@ SEED = 2026
 FAKE_POINT = (32.0, 34.8)
 
 
-def fake_point(city, neighborhood, street):
+def fake_point(city, neighborhood, street, rng):
     return FAKE_POINT
 
 
@@ -86,7 +89,8 @@ def test_a_listing_built_alone_equals_the_same_listing_in_a_corpus(sources):
 def test_a_listing_does_not_depend_on_the_hash_seed():
     code = (
         "from generator import build_listing, load_sources;"
-        "listing, record = build_listing(7, 2026, load_sources(), lambda c, n, s: (32.0, 34.8));"
+        "from generator import load_street_points;"
+        "listing, record = build_listing(7, 2026, load_sources(), load_street_points());"
         "print(listing.model_dump_json() + record.model_dump_json())"
     )
     outputs = []
@@ -106,13 +110,117 @@ def test_the_text_is_marked_as_not_written_yet(corpus):
     assert all(listing.owner_description == TEXT_NOT_WRITTEN for listing, _ in corpus)
 
 
-def test_the_real_point_function_refuses_until_step_1_2e(sources):
-    with pytest.raises(RuntimeError, match="1.2e"):
-        build_listing(1, SEED, sources, point_not_available)
-
-
 def test_the_point_comes_from_the_point_function(corpus):
     assert all((listing.location.lat, listing.location.lon) == FAKE_POINT for listing, _ in corpus)
+
+
+# --- the point (step 1.2e-3) ---
+
+POINT_SEED = 2126
+POINT_COUNT = 200
+
+
+def without_point(listing, record) -> tuple[dict, dict]:
+    listing_data, record_data = listing.model_dump(), record.model_dump()
+    for data in (listing_data["location"], record_data["truth"]["location"]):
+        del data["lat"], data["lon"]
+    return listing_data, record_data
+
+
+def test_the_point_changes_no_other_fact(sources):
+    # The point has its own rng: swapping the point function leaves every other draw as it was.
+    def another_point(city, neighborhood, street, rng):
+        rng.random()
+        return (32.1, 34.79)
+
+    for index in (1, 2, 3, 50):
+        assert without_point(*build_listing(index, SEED, sources, fake_point)) == without_point(
+            *build_listing(index, SEED, sources, another_point)
+        )
+
+
+def test_the_point_function_gets_the_listing_point_rng(sources):
+    received = []
+
+    def recording_point(city, neighborhood, street, rng):
+        received.append(rng.random())
+        return FAKE_POINT
+
+    build_listing(7, SEED, sources, recording_point)
+    assert received == [random.Random(f"{SEED}:7:point").random()]
+
+
+@pytest.fixture(scope="module")
+def real_points():
+    return load_street_points()
+
+
+@pytest.fixture(scope="module")
+def point_corpus(sources, real_points):
+    return build_corpus(POINT_SEED, POINT_COUNT, sources, real_points)
+
+
+@pytest.fixture(scope="module")
+def geometry():
+    return load_street_geometry((ROOT / "data" / "street_geometry.json").read_text(encoding="utf-8"))
+
+
+def test_the_same_seed_and_index_give_the_same_real_point(sources, real_points):
+    first = build_listing(9, POINT_SEED, sources, real_points)[0].location
+    second = build_listing(9, POINT_SEED, sources, real_points)[0].location
+    assert (first.lat, first.lon) == (second.lat, second.lon)
+
+
+def _distance_to_segment_m(point, a, b) -> float:
+    """Planar distance from a point to a segment, in the same local projection as streets.py."""
+    lat0 = math.radians((a[0] + b[0]) / 2)
+
+    def xy(p):
+        return (math.radians(p[1]) * math.cos(lat0) * EARTH_RADIUS_M, math.radians(p[0]) * EARTH_RADIUS_M)
+
+    (px, py), (ax, ay), (bx, by) = xy(point), xy(a), xy(b)
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+# Derived from the rounding to 6 decimals: half a millionth of a degree is up to about 5.5 cm of
+# latitude and 4.7 cm of longitude here, about 7 cm together. 0.1 m covers that and nothing more.
+ON_STREET_M = 0.1
+
+
+def test_every_real_point_lies_on_its_street_and_inside_the_area(point_corpus, geometry):
+    (lat_min, lat_max), (lon_min, lon_max) = AREA_BOUNDS["lat"], AREA_BOUNDS["lon"]
+    for listing, _ in point_corpus:
+        place = listing.location
+        point = (place.lat, place.lon)
+        lines = geometry[(place.city, place.street)]
+        distance = min(_distance_to_segment_m(point, a, b) for line in lines for a, b in zip(line, line[1:]))
+        assert distance < ON_STREET_M, (listing.listing_id, place.city, place.street, point, distance)
+        assert lat_min <= place.lat <= lat_max and lon_min <= place.lon <= lon_max
+
+
+def test_two_listings_on_the_same_street_get_different_points(point_corpus):
+    by_street = defaultdict(set)
+    for listing, _ in point_corpus:
+        by_street[(listing.location.city, listing.location.street)].add((listing.location.lat, listing.location.lon))
+    shared = {street: points for street, points in by_street.items() if len(points) > 1}
+    assert shared  # 200 listings on 73 streets: some streets repeat
+    counts = defaultdict(int)
+    for listing, _ in point_corpus:
+        counts[(listing.location.city, listing.location.street)] += 1
+    assert all(len(by_street[street]) == counts[street] for street in by_street)
+
+
+def test_real_points_are_rounded_to_six_decimals(point_corpus):
+    for listing, _ in point_corpus:
+        assert listing.location.lat == round(listing.location.lat, 6)
+        assert listing.location.lon == round(listing.location.lon, 6)
+
+
+def test_the_real_point_function_names_a_street_it_has_no_lines_for(real_points):
+    with pytest.raises(ValueError, match="tel_aviv.*רחוב שלא קיים"):
+        real_points("tel_aviv", "שכונה", "רחוב שלא קיים", random.Random(1))
 
 
 # --- rules, on every listing of the corpus ---
