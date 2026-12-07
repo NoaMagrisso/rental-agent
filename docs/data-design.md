@@ -312,7 +312,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | `Listing` schema and location check | Built, unit-tested |
 | Reference data: locations, prices, skeleton assumptions | Written. Locations and prices come from model-generated summaries that were not verified against primary sources |
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
-| 220 unit tests | Pass, no model calls |
+| 254 unit tests | Pass, no model calls |
 | Generator: skeleton, text noise, coordinates | Planned (steps 1.2c–1.2e) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |

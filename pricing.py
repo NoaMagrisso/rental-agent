@@ -162,6 +162,111 @@ def parse_rounding(text: str) -> int:
     raise ValueError(f"no {ROUNDING_ROW!r} row found in section 4")
 
 
+# --- section 2: arnona and vaad ---
+
+
+class IntRange(NamedTuple):
+    """A monthly amount range in ILS, both ends included."""
+
+    low: int
+    high: int
+
+
+MonthlyCosts = dict[City, dict[str, dict[str, IntRange]]]  # city -> neighborhood -> {"arnona", "vaad"} -> range
+
+COSTS_HEADER = ["עיר", "שכונה", "ארנונה חודשית מוערכת", "ועד בית / ניהול חודשי"]
+# "650 – 950": en dash with spaces. A "+" after the top ("1,800+") is read as the top.
+_COST_CELL = re.compile(rf"^{_NUMBER} – {_NUMBER}\+?$")
+
+
+def parse_monthly_costs(text: str) -> MonthlyCosts:
+    """Section 2 of the price source: arnona and vaad ranges by city and neighborhood."""
+    costs: MonthlyCosts = {}
+    header_seen = False
+    for line in md_tables.section(text, 2):
+        if not line.startswith("|"):
+            continue
+        cells = md_tables.cells(line)
+        if md_tables.is_separator(cells):
+            continue
+        if not header_seen:
+            if cells != COSTS_HEADER:
+                raise ValueError(f"unexpected header in section 2: {cells}")
+            header_seen = True
+            continue
+        if len(cells) != len(COSTS_HEADER):
+            raise ValueError(f"row {cells[:2]} in section 2: expected {len(COSTS_HEADER)} cells, got {len(cells)}")
+        city_name, neighborhood = cells[0], cells[1]
+        city = _city(city_name, "section 2")
+        if neighborhood in costs.get(city, {}):
+            raise ValueError(f"neighborhood {neighborhood!r} appears twice in section 2 for {city!r}")
+        row = {}
+        for name, cell in (("arnona", cells[2]), ("vaad", cells[3])):
+            match = _COST_CELL.match(cell)
+            if match is None:
+                raise ValueError(f"neighborhood {neighborhood!r} in {city!r}: cannot read {name} {cell!r}")
+            low, high = (int(group.replace(",", "")) for group in match.groups())
+            if low > high:
+                raise ValueError(f"neighborhood {neighborhood!r} in {city!r}: {name} low is above high")
+            row[name] = IntRange(low, high)
+        costs.setdefault(city, {})[neighborhood] = row
+    return costs
+
+
+# --- section 4: price row by street ---
+
+PriceRowsByStreet = dict[tuple[City, str], str]  # (city, street) -> row name in section 1
+
+ROWS_BY_STREET_HEADER = ["City", "Street", "Price row"]
+
+
+def parse_price_rows_by_street(text: str) -> PriceRowsByStreet:
+    """The 'price row by street' table in section 4. The city is part of the key."""
+    rows: PriceRowsByStreet = {}
+    in_table = False
+    for line in md_tables.section(text, 4):
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        cells = md_tables.cells(line)
+        if cells == ROWS_BY_STREET_HEADER:
+            in_table = True
+            continue
+        if not in_table or md_tables.is_separator(cells):
+            continue
+        if len(cells) != len(ROWS_BY_STREET_HEADER):
+            raise ValueError(f"row {cells} in the price row by street table: expected 3 cells")
+        city, street, price_row = _city(cells[0], "the price row by street table"), cells[1], cells[2]
+        if (city, street) in rows:
+            raise ValueError(f"street {street!r} in {city!r} is mapped twice")
+        rows[(city, street)] = price_row
+    return rows
+
+
+def price_row_for(
+    city: City, neighborhood: str, street: str, rent_table: RentTable, rows_by_street: PriceRowsByStreet
+) -> str:
+    """The section 1 row that prices this street: its mapped row if listed, otherwise its neighborhood's row."""
+    if (city, street) in rows_by_street:
+        row = rows_by_street[(city, street)]
+        if row not in rent_table.get(city, {}):
+            raise ValueError(f"street {street!r} in {city!r} is mapped to {row!r}, which is not a row in section 1")
+        return row
+    if neighborhood in rent_table.get(city, {}):
+        return neighborhood
+    raise ValueError(
+        f"street {street!r} in {neighborhood!r}, {city!r}: the neighborhood has no row in section 1 "
+        "and the street is not in the price row by street table"
+    )
+
+
+def _city(name: str, where: str) -> City:
+    try:
+        return _CITY.validate_python(name)
+    except ValidationError:
+        raise ValueError(f"city {name!r} in {where} is not in the V1 area") from None
+
+
 # --- the price ---
 
 # The coefficient names as written in data/price_source.md, section 4. A test checks they are all there.

@@ -18,14 +18,21 @@ from pricing import (
     MAMAD,
     MAMAK,
     NO_ELEVATOR_FLOOR_3_4,
+    IntRange,
     RentRange,
     parse_coefficients,
+    parse_monthly_costs,
+    parse_price_rows_by_street,
     parse_rent_cell,
     parse_rent_table,
     parse_rounding,
     price_listing,
+    price_row_for,
     round_half_up,
 )
+from locations import load_locations
+
+LOCATIONS = Path(__file__).parent.parent / "data" / "locations.json"
 
 PRICE_SOURCE = Path(__file__).parent.parent / "data" / "price_source.md"
 
@@ -378,6 +385,123 @@ def test_the_final_price_can_be_recomputed_from_the_breakdown():
         for value in result.coefficients.values():
             factor *= 1 + Fraction(str(value))
         assert round_half_up(result.base * factor, 50) == result.final
+
+
+# --- section 2: arnona and vaad ---
+
+COSTS_HEADER = "| עיר | שכונה | ארנונה חודשית מוערכת | ועד בית / ניהול חודשי |"
+
+
+def costs_section(*rows: str) -> str:
+    return "\n".join(["## 2. Arnona and vaad", "", COSTS_HEADER, "|---|---|---|---|", *rows, "", "## 3. Next"])
+
+
+def test_arnona_and_vaad_ranges_are_read():
+    costs = parse_monthly_costs(costs_section("| tel_aviv | שכונה א | 650 – 950 | 800 – 1,800+ |"))
+    assert costs["tel_aviv"]["שכונה א"] == {"arnona": IntRange(650, 950), "vaad": IntRange(800, 1800)}
+
+
+def test_a_cost_cell_that_cannot_be_read_is_rejected_with_its_neighborhood():
+    with pytest.raises(ValueError, match="שכונה א"):
+        parse_monthly_costs(costs_section("| tel_aviv | שכונה א | about 700 | 800 – 1,800 |"))
+
+
+def test_a_cost_row_for_a_city_outside_the_area_is_rejected():
+    with pytest.raises(ValueError, match="jerusalem"):
+        parse_monthly_costs(costs_section("| jerusalem | שכונה א | 650 – 950 | 800 – 1,800 |"))
+
+
+def test_the_real_section_2_has_27_rows():
+    costs = parse_monthly_costs(PRICE_SOURCE.read_text(encoding="utf-8"))
+    assert {city: len(rows) for city, rows in costs.items()} == {"tel_aviv": 12, "givatayim": 6, "ramat_gan": 9}
+    assert costs["ramat_gan"]["מתחם הבורסה"]["vaad"] == IntRange(800, 1800)  # written "800 – 1,800+"
+
+
+# --- price row by street ---
+
+ROWS_HEADER = "| City | Street | Price row |"
+
+
+def rows_section(*rows: str) -> str:
+    return "\n".join(["## 4. Rules", "", ROWS_HEADER, "|---|---|---|", *rows, ""])
+
+
+def test_the_real_price_rows_by_street():
+    rows = parse_price_rows_by_street(PRICE_SOURCE.read_text(encoding="utf-8"))
+    assert rows == {
+        ("tel_aviv", "עליית הנוער"): "נחלת יצחק (ותיק)",
+        ("tel_aviv", "תוצרת הארץ"): "נחלת יצחק (מגדלים)",
+    }
+
+
+def test_a_street_mapped_twice_in_one_city_is_rejected():
+    with pytest.raises(ValueError, match="רחוב 1"):
+        parse_price_rows_by_street(rows_section("| tel_aviv | רחוב 1 | שורה א |", "| tel_aviv | רחוב 1 | שורה ב |"))
+
+
+def test_a_mapping_for_a_city_outside_the_area_is_rejected():
+    with pytest.raises(ValueError, match="jerusalem"):
+        parse_price_rows_by_street(rows_section("| jerusalem | רחוב 1 | שורה א |"))
+
+
+RENT_TABLE = {
+    "tel_aviv": {"שכונה א": {}, "שורה ותיקה": {}, "שורה חדשה": {}},
+    "ramat_gan": {"שכונה ג": {}},
+}
+ROWS_BY_STREET = {
+    ("tel_aviv", "רחוב ישן"): "שורה ותיקה",
+    ("tel_aviv", "רחוב חדש"): "שורה חדשה",
+    ("tel_aviv", "הרצל"): "שורה חדשה",
+}
+
+
+def test_a_regular_street_is_priced_by_its_neighborhood():
+    assert price_row_for("tel_aviv", "שכונה א", "רחוב 1", RENT_TABLE, ROWS_BY_STREET) == "שכונה א"
+
+
+def test_a_mapped_street_is_priced_by_its_row():
+    assert price_row_for("tel_aviv", "שכונה ב", "רחוב ישן", RENT_TABLE, ROWS_BY_STREET) == "שורה ותיקה"
+
+
+def test_a_mapping_applies_even_in_a_neighborhood_that_has_its_own_row():
+    assert price_row_for("tel_aviv", "שכונה א", "רחוב חדש", RENT_TABLE, ROWS_BY_STREET) == "שורה חדשה"
+
+
+def test_the_same_street_name_in_two_cities_is_mapped_by_city():
+    # "הרצל" is mapped in Tel Aviv only. In Ramat Gan it follows its own neighborhood.
+    assert price_row_for("tel_aviv", "שכונה א", "הרצל", RENT_TABLE, ROWS_BY_STREET) == "שורה חדשה"
+    assert price_row_for("ramat_gan", "שכונה ג", "הרצל", RENT_TABLE, ROWS_BY_STREET) == "שכונה ג"
+
+
+def test_an_unmapped_street_in_a_neighborhood_without_a_row_is_rejected():
+    with pytest.raises(ValueError, match="רחוב 9"):
+        price_row_for("tel_aviv", "שכונה ב", "רחוב 9", RENT_TABLE, ROWS_BY_STREET)
+
+
+def test_a_mapping_to_a_row_that_does_not_exist_is_rejected():
+    rows = {("tel_aviv", "רחוב 1"): "שורה שאינה"}
+    with pytest.raises(ValueError, match="שורה שאינה"):
+        price_row_for("tel_aviv", "שכונה א", "רחוב 1", RENT_TABLE, rows)
+
+
+# --- the real files agree with each other ---
+
+
+def test_every_street_in_the_locations_file_has_a_price_row():
+    text = PRICE_SOURCE.read_text(encoding="utf-8")
+    rent_table, rows_by_street = parse_rent_table(text), parse_price_rows_by_street(text)
+    for city, neighborhoods in load_locations(LOCATIONS).items():
+        for neighborhood, streets in neighborhoods.items():
+            for street in streets:
+                row = price_row_for(city, neighborhood, street, rent_table, rows_by_street)
+                assert row in rent_table[city]
+
+
+def test_every_neighborhood_in_the_locations_file_has_arnona_and_vaad():
+    costs = parse_monthly_costs(PRICE_SOURCE.read_text(encoding="utf-8"))
+    for city, neighborhoods in load_locations(LOCATIONS).items():
+        for neighborhood in neighborhoods:
+            assert neighborhood in costs[city], (city, neighborhood)
 
 
 def test_the_breakdown_records_every_stage():

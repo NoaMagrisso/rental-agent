@@ -64,7 +64,9 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model; a change here is a change to the model's input), and `Listing` with its parts (only what the owner gave). |
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
-| `pricing.py` | Reads `data/price_source.md`: the rent table (section 1) and the coefficients (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". |
+| `pricing.py` | Reads `data/price_source.md`: the rent table (section 1), arnona and vaad (section 2), the coefficients, rounding and price row by street (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". Also `price_listing`: one price with its breakdown. |
+| `assumptions.py` | Reads `data/generator_assumptions.md`. Every row must be a parameter the code reads or a rule implemented in code (`RULES_IN_CODE`); checked at load time. |
+| `tests/test_assumptions.py` | Unit tests for `assumptions.py`, including a load of the real file. |
 | `md_tables.py` | Small helpers for the markdown tables in `data/*.md`: a numbered section, the cells of a row, the separator row. Shared by the readers. |
 | `tests/test_pricing.py` | Unit tests for `pricing.py`, including a read of the real price source. |
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
