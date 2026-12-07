@@ -142,6 +142,13 @@ These are our own decisions, not part of the source. Each line says where its nu
 |---|---|---|
 | price rounding, ILS | 50 | Author decision (2026-12-07): a price like 7,343 does not look like a real listing |
 
+Price row by street (decided 2026-12-07). A street listed here is priced by this row of section 1; any other street is priced by the row named after its neighborhood. A street in a neighborhood with no row of its own, and not listed here, is an error. The city is part of the key, because the same street name exists in more than one city.
+
+| City | Street | Price row |
+|---|---|---|
+| tel_aviv | עליית הנוער | נחלת יצחק (ותיק) |
+| tel_aviv | תוצרת הארץ | נחלת יצחק (מגדלים) |
+
 Further rules:
 
 - Only the highest protection tier counts: an apartment with a mamad in a building with a shelter gets +16%, not both.
@@ -157,7 +164,7 @@ Further rules:
 Notes on how this file fits the rest of the project:
 
 - Section 1 replaces the rent columns of the earlier tables (the neighborhood table, the street table and the four-group table). What stays from the earlier file is arnona and vaad (section 2, because the new table does not include them), the coefficients (section 3) and the rules (this section).
-- Nachalat Yitzhak appears as two rows, old and towers, while `data/locations.json` has one neighborhood with two streets. Decided (2026-12-07): the row is chosen by street, עליית הנוער to "נחלת יצחק (ותיק)" and תוצרת הארץ to "נחלת יצחק (מגדלים)". So no 1-room listing is produced on תוצרת הארץ. Section 1 also lists streets that are not in `data/locations.json` (עמק הברכה, יוסף זימן, נחלת יצחק).
+- Nachalat Yitzhak appears as two rows, old and towers, while `data/locations.json` has one neighborhood with two streets. Decided (2026-12-07): the row is chosen by street, עליית הנוער to "נחלת יצחק (ותיק)" and תוצרת הארץ to "נחלת יצחק (מגדלים)", as listed in the "price row by street" table above. Both streets of the neighborhood in `data/locations.json` are listed. So no 1-room listing is produced on תוצרת הארץ. Section 1 also lists streets that are not in `data/locations.json` (עמק הברכה, יוסף זימן, נחלת יצחק).
 - Shinkin in Givatayim: in `data/locations.json` the street שינקין belongs to Borochov (by the "first row" rule), while section 1 has a separate Shinkin row that includes that street. Decided (2026-12-07): kept as it is. The price follows the neighborhood in `data/locations.json`, so the street שינקין is priced by the Borochov row. The location file is not changed for the price file; neither is verified.
 - Dashes and "rare supply": there are no studio listings in רמת חן, מרום נווה, קריית קריניצי and Nachalat Yitzhak (towers), and no 5+ room listings in כרם התימנים and פלורנטין. The generator does not produce them.
 - Area and price: the source gives a price per sqm, which would allow tying `area_sqm` to the price. It gives only one example (about 75 sqm for 3 rooms), so this is not part of the first version.

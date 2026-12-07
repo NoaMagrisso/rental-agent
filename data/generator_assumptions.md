@@ -21,12 +21,16 @@ About 44% of the listings are in Tel Aviv (12 of 27 neighborhoods).
 
 ## 2. Rooms
 
+The room groups are those of `data/price_source.md`, section 1: 1–1.5, 2–2.5, 3–3.5, 4–4.5 and 5+.
+
 | Item | Value |
 |---|---|
-| room group | uniform over the groups that have a price in the neighborhood's row in `data/price_source.md`, section 1 |
-| whole number of rooms | 70% |
-| half number of rooms | 30% |
-| rooms in the 5+ group | 5, 5.5 or 6, uniform |
+| room group | uniform over the groups that have a price in the listing's price row (`data/price_source.md`, section 1) |
+| rooms, groups 1–4: whole (1, 2, 3, 4) | 70% |
+| rooms, groups 1–4: half (1.5, 2.5, 3.5, 4.5) | 30% |
+| rooms, group 5+ | 5, 5.5 or 6, uniform |
+
+The source's 5+ group has no upper limit; 6 is our decision.
 
 ## 3. Property type
 
