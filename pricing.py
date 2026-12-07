@@ -17,6 +17,7 @@ from typing import NamedTuple, Optional
 
 from pydantic import TypeAdapter, ValidationError
 
+import md_tables
 from schemas import City
 
 
@@ -77,7 +78,7 @@ def parse_rent_table(text: str) -> RentTable:
     city: Optional[City] = None
     header_seen = False
 
-    for line in _section(text, 1):
+    for line in md_tables.section(text, 1):
         if line.startswith("### "):
             name = line[4:].strip()
             try:
@@ -92,8 +93,8 @@ def parse_rent_table(text: str) -> RentTable:
         if city is None:
             raise ValueError("a table in section 1 has no city heading above it")
 
-        cells = _cells(line)
-        if _is_separator(cells):
+        cells = md_tables.cells(line)
+        if md_tables.is_separator(cells):
             continue
         if not header_seen:
             if cells != RENT_HEADER:
@@ -122,18 +123,18 @@ def parse_coefficients(text: str) -> dict[str, float]:
     coefficients: dict[str, float] = {}
     in_table = False
 
-    for line in _section(text, 4):
+    for line in md_tables.section(text, 4):
         if not line.startswith("|"):
             if in_table:
                 break  # only the first table
             continue
-        cells = _cells(line)
+        cells = md_tables.cells(line)
         if not in_table:
             if cells[:2] != ["Item", "Value"]:
                 raise ValueError(f"unexpected header for the coefficients in section 4: {cells}")
             in_table = True
             continue
-        if _is_separator(cells):
+        if md_tables.is_separator(cells):
             continue
 
         item, value = cells[0], cells[1]
@@ -150,10 +151,10 @@ def parse_coefficients(text: str) -> dict[str, float]:
 
 def parse_rounding(text: str) -> int:
     """The rounding value in section 4: the row 'price rounding, ILS' in its own table."""
-    for line in _section(text, 4):
+    for line in md_tables.section(text, 4):
         if not line.startswith("|"):
             continue
-        cells = _cells(line)
+        cells = md_tables.cells(line)
         if cells[0] == ROUNDING_ROW:
             if len(cells) < 2 or not cells[1].isdigit() or int(cells[1]) < 1:
                 raise ValueError(f"cannot read price rounding {cells[1:2]} as a positive whole number")
@@ -230,20 +231,3 @@ def price_listing(
 
     return PriceBreakdown(drawn=drawn, base=base, coefficients=applied, final=final)
 
-
-def _section(text: str, number: int) -> list[str]:
-    """The lines of '## <number>.' up to the next '## ' heading, stripped."""
-    lines = [line.strip() for line in text.splitlines()]
-    start = next((i for i, line in enumerate(lines) if line.startswith(f"## {number}.")), None)
-    if start is None:
-        raise ValueError(f"section {number} not found")
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    return lines[start + 1 : end]
-
-
-def _cells(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip("|").split("|")]
-
-
-def _is_separator(cells: list[str]) -> bool:
-    return all(set(cell) <= {"-", ":"} and cell for cell in cells)

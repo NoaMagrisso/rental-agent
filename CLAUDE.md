@@ -65,6 +65,7 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
 | `pricing.py` | Reads `data/price_source.md`: the rent table (section 1) and the coefficients (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". |
+| `md_tables.py` | Small helpers for the markdown tables in `data/*.md`: a numbered section, the cells of a row, the separator row. Shared by the readers. |
 | `tests/test_pricing.py` | Unit tests for `pricing.py`, including a read of the real price source. |
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
 | `tests/test_schemas.py` | Unit tests for `schemas.py`. |
