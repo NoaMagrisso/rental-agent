@@ -14,6 +14,7 @@ from schemas import (
     FieldCosts,
     Location,
     Publication,
+    Terms,
     YesNoUnknown,
 )
 
@@ -305,6 +306,52 @@ def test_entry_field_that_is_left_out_is_rejected(field):
     del values[field]
     with pytest.raises(ValidationError):
         Entry(**values)
+
+
+# --- terms ---
+
+
+THREE_VALUED_TERMS = ["pets_allowed", "roommates_allowed", "long_term"]
+
+
+def make_terms(**overrides) -> Terms:
+    """Nothing stated. Each test changes only what it is about."""
+    values = {name: "unknown" for name in THREE_VALUED_TERMS}
+    values["furnished"] = "unknown"
+    values.update(overrides)
+    return Terms(**values)
+
+
+@pytest.mark.parametrize("field", THREE_VALUED_TERMS)
+def test_terms_are_three_valued(field):
+    assert Terms.model_fields[field].annotation is YesNoUnknown
+
+
+@pytest.mark.parametrize("field", THREE_VALUED_TERMS)
+def test_terms_are_not_bools(field):
+    # "Not stated" must not be readable as "not allowed".
+    with pytest.raises(ValidationError):
+        make_terms(**{field: False})
+
+
+@pytest.mark.parametrize("value", ["unfurnished", "partly", "fully", "unknown"])
+def test_furnished_values_are_accepted(value):
+    assert make_terms(furnished=value).furnished == value
+
+
+@pytest.mark.parametrize("bad_value", ["yes", True, None])
+def test_furnished_is_not_yes_or_no(bad_value):
+    # "Partly furnished" is its own state, so a yes/no answer is rejected.
+    with pytest.raises(ValidationError):
+        make_terms(furnished=bad_value)
+
+
+@pytest.mark.parametrize("field", THREE_VALUED_TERMS + ["furnished"])
+def test_terms_field_that_is_left_out_is_rejected(field):
+    values = make_terms().model_dump()
+    del values[field]
+    with pytest.raises(ValidationError):
+        Terms(**values)
 
 
 # --- apartment details: counts ---

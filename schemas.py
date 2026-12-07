@@ -116,6 +116,16 @@ class Entry(BaseModel):
     entry_flexible: YesNoUnknown
 
 
+class Terms(BaseModel):
+    """Who may live there and on what terms. Pets and roommates are common hard requirements."""
+
+    pets_allowed: YesNoUnknown
+    roommates_allowed: YesNoUnknown
+    long_term: YesNoUnknown  # long-term rental
+    # Four states, not yes/no: "partly" is common and is not the same as "fully".
+    furnished: Literal["unfurnished", "partly", "fully", "unknown"]
+
+
 class ApartmentDetails(BaseModel):
     """The apartment itself, as filled in the structured fields of a listing."""
 
