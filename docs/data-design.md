@@ -30,23 +30,75 @@ classDiagram
         listing_id: str
         owner_description: str
     }
-    class Publication
-    class Location
-    class ApartmentDetails
-    class Features
-    class Entry
-    class Terms
-    class FieldCosts
+    class Publication {
+        created_at: date
+        status: Literal
+        advertiser_type: Literal
+    }
+    class Location {
+        city: City
+        neighborhood: str
+        street: str
+        lat: float
+        lon: float
+    }
+    class ApartmentDetails {
+        property_type: Literal
+        condition: Literal
+        rooms: float
+        area_sqm: int
+        built_area_sqm: int
+        floor: int
+        total_floors: int
+        balcony_sqm: Optional~int~
+        toilets: Optional~int~
+        showers: Optional~int~
+        balconies: Optional~int~
+        parking_spots: Optional~int~
+    }
+    class Features {
+        elevator: YesNoUnknown
+        storage: YesNoUnknown
+        mamad: YesNoUnknown
+        mamak: YesNoUnknown
+        building_shelter: YesNoUnknown
+        air_conditioning: YesNoUnknown
+        bars: YesNoUnknown
+        accessible: YesNoUnknown
+        sun_boiler: YesNoUnknown
+        kosher_kitchen: YesNoUnknown
+        master_suite: YesNoUnknown
+    }
+    class Entry {
+        entry_date: Optional~date~
+        entry_flexible: YesNoUnknown
+    }
+    class Terms {
+        pets_allowed: YesNoUnknown
+        roommates_allowed: YesNoUnknown
+        long_term: YesNoUnknown
+        furnished: Literal
+    }
+    class FieldCosts {
+        rent_monthly: int
+        vaad: CostItem
+        arnona: CostItem
+        broker_fee: CostItem
+        parking: CostItem
+    }
     class CostItem {
-        status
-        amount
-        period_months
-        months_of_rent
-        wording
+        status: Literal
+        amount: Optional~int~
+        period_months: Optional~int~
+        months_of_rent: Optional~float~
+        wording: Optional~str~
     }
     class Costs {
-        rent_monthly
-        evidence
+        rent_monthly: Optional~int~
+        vaad: CostItem
+        arnona: CostItem
+        broker_fee: CostItem
+        evidence: str
     }
 
     Listing *-- Publication
@@ -59,7 +111,7 @@ classDiagram
     FieldCosts *-- "4" CostItem : vaad, arnona, broker_fee, parking
     Costs *-- "3" CostItem : vaad, arnona, broker_fee
 
-    note for Costs "Not part of Listing.\nExtracted by the model from owner_description."
+    note for Costs "Not part of Listing: extracted by the model from owner_description"
 ```
 
 ### 2.1 Representation rules
@@ -85,6 +137,73 @@ classDiagram
 | **Terms** | `pets_allowed`, `roommates_allowed`, `long_term` (all `YesNoUnknown`), `furnished` (`unfurnished` / `partly` / `fully` / `unknown`) | "Partly furnished" is not "furnished". |
 | **FieldCosts** | `rent_monthly` (int), `vaad`, `arnona`, `broker_fee`, `parking` (each a `CostItem`) | A cost field the owner left empty is `status: "unknown"`. |
 | **CostItem** | `status` (`included` / `extra` / `none` / `unknown`), `amount`, `period_months` (1–12), `months_of_rent`, `wording` | One shape for every cost. `period_months` divides (400 for 2 months = 200 a month); `months_of_rent` multiplies (1 = one month of rent). Two fields, because one number with two opposite meanings would be a bug waiting to happen. |
+
+### 2.3 Example
+
+**Example** only: a made-up listing, not generated and not part of any data file. It validates against `Listing` and its location passes the check against `data/locations.json`. The coordinates are illustrative, not from a checked source. Several values are deliberately `"unknown"` or `null`, to show the representation rules: the owner did not say whether there is storage or a mamak, whether the entry date is flexible, or what the arnona is.
+
+```json
+{
+  "listing_id": "example-001",
+  "owner_description": "דירת 3 חדרים שמורה ומוארת בקומה 2, קרוב לבורוכוב. מקלט בבניין. ועד בית 250 ש\"ח. כניסה בינואר.",
+  "publication": {
+    "created_at": "2026-12-01",
+    "status": "active",
+    "advertiser_type": "private"
+  },
+  "location": {
+    "city": "givatayim",
+    "neighborhood": "בורוכוב",
+    "street": "כצנלסון",
+    "lat": 32.07,
+    "lon": 34.81
+  },
+  "details": {
+    "property_type": "apartment",
+    "condition": "maintained",
+    "rooms": 3.0,
+    "area_sqm": 72,
+    "built_area_sqm": 72,
+    "floor": 2,
+    "total_floors": 4,
+    "balcony_sqm": 6,
+    "toilets": 1,
+    "showers": 1,
+    "balconies": 1,
+    "parking_spots": 0
+  },
+  "features": {
+    "elevator": "no",
+    "storage": "unknown",
+    "mamad": "no",
+    "mamak": "unknown",
+    "building_shelter": "yes",
+    "air_conditioning": "yes",
+    "bars": "unknown",
+    "accessible": "no",
+    "sun_boiler": "yes",
+    "kosher_kitchen": "unknown",
+    "master_suite": "no"
+  },
+  "entry": {
+    "entry_date": "2027-01-15",
+    "entry_flexible": "unknown"
+  },
+  "terms": {
+    "pets_allowed": "unknown",
+    "roommates_allowed": "yes",
+    "long_term": "yes",
+    "furnished": "partly"
+  },
+  "field_costs": {
+    "rent_monthly": 7150,
+    "vaad": {"status": "extra", "amount": 250, "period_months": 1, "months_of_rent": null, "wording": null},
+    "arnona": {"status": "unknown", "amount": null, "period_months": null, "months_of_rent": null, "wording": null},
+    "broker_fee": {"status": "none", "amount": null, "period_months": null, "months_of_rent": null, "wording": null},
+    "parking": {"status": "none", "amount": null, "period_months": null, "months_of_rent": null, "wording": null}
+  }
+}
+```
 
 ---
 
