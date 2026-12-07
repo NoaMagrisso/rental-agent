@@ -1,0 +1,15 @@
+{
+  "seed": 2126,
+  "count": 200,
+  "generator_version": 1,
+  "data_files": {
+    "locations.json": "40188ce54e38c39fc072d62a4fc03be793d369432da38e2a1efa90f93cd510ad",
+    "price_source.md": "1bf09437d72aa99ef8889f63f756c4b9facdee645972855b3b982e0998d97cce",
+    "generator_assumptions.md": "f0516603f27d6db739b33b5613c42533a52759be308a958298d128a4324b4286",
+    "street_geometry.json": "ab9cb371b392f5b6a4eafb95b2bd95bbfa792bf4319ae23f708e88ff78077204"
+  },
+  "corpus_files": {
+    "listings.json": "02c4dbae814ae56cf68360ac0732bedcfb5b8375b3dd02b6cad8355ac0024a04",
+    "answers.json": "003d47ff19e8e00fb43c81dbe2368604c64c7db05d9f2a1d009ac1988c4f1e20"
+  }
+}

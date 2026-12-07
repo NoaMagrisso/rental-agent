@@ -315,7 +315,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Listing skeleton and answer sheet (`generator.py`) | Built, unit-tested (step 1.2c), in memory only. No corpus saved yet |
 | Text noise function and its parameters file (`text_noise.py`, `data/text_noise.md`) | Built, unit-tested on fixed sentences (step 1.2d). Not yet run on a model-written text |
 | Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Wired into the generator (step 1.2e-3): each listing gets a point along its street, from its own rng, rounded to 6 decimals |
-| Saving a corpus (`generate_corpus.py`) | Built, unit-tested on temporary directories (step 1.2e-4): `listings.json`, `answers.json`, `manifest.json`, byte-identical for the same inputs. The first real run (seed 2126, 200 listings) has not been made yet |
+| Saving a corpus (`generate_corpus.py`) | Built, unit-tested on temporary directories (step 1.2e-4): `listings.json`, `answers.json`, `manifest.json`, byte-identical for the same inputs. First run saved in `corpus/seed-2126/` (200 listings: Tel Aviv 91, Ramat Gan 57, Givatayim 52), byte-identical on a second run. Skeleton only: no listing text yet |
 | 479 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
