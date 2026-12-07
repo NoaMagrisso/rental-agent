@@ -311,9 +311,9 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Cost rules (`costs.py`, `COST_RULES`) | Built, unit-tested |
 | `Listing` schema and location check | Built, unit-tested |
 | Reference data: locations, prices, skeleton assumptions | Written. Locations and prices come from model-generated summaries that were not verified against primary sources |
-| Price-source parser (`pricing.py`) | Built, unit-tested (step 1.2a) |
-| 181 unit tests | Pass, no model calls |
-| Generator: price function, skeleton, text noise, coordinates | Planned (steps 1.2b–1.2e) |
+| Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
+| 220 unit tests | Pass, no model calls |
+| Generator: skeleton, text noise, coordinates | Planned (steps 1.2c–1.2e) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
@@ -328,7 +328,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Sub-step | What | Status |
 |---|---|---|
 | 1.2a | Parser for `price_source.md`: rent table and coefficients | Done |
-| 1.2b | Pure price function: returns the price and its breakdown | Planned |
+| 1.2b | Pure price function: returns the price and its breakdown | Done |
 | 1.2c | Listing skeleton (the true facts) | Planned |
 | 1.2d | Text noise function: returns the text and a list of changes | Planned |
 | 1.2e | Coordinates, then the first run that saves listings and answer sheet | Planned |
@@ -373,7 +373,8 @@ In step 1.2, the skeleton holds the truth: every feature is yes or no and every 
 | Clip | To the cell's range | section 4 |
 | Coefficients | mamad +16%, mamak +8%, shelter +4% (only the highest counts); no elevator on floor 3–4: -14% | section 4 (+16% and -14% are the middle of the source's range; +8% and +4% are our assumptions) |
 | Order | Draw, clip, coefficients, round. A final price may fall outside the source range, on purpose | decision |
-| Rounding | To 50 | section 4 |
+| Combining coefficients | Multiplied, not added: a mamad and no elevator on floor 3 give 1.16 × 0.86 | decision (the source does not say) |
+| Rounding | To the nearest 50; exactly halfway goes up. Exact arithmetic: the base in whole shekels, coefficients as fractions | section 4 |
 | Not produced | `"—"` and rare-supply cells; no elevator on floor 5 or higher | section 4 |
 | Coefficients use | The true facts, not what is written in the fields | decision |
 

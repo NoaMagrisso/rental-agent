@@ -149,6 +149,8 @@ Further rules:
 - Rent: drawn from the range of the neighborhood and the room group in section 1. Noise: the range is about the average plus or minus 2 standard deviations, so sigma is a quarter of the range, and the generated price is clipped to the range. No separate standard deviation is requested from the source.
 - Order (decided 2026-12-07): draw, then clip to the range, then apply the coefficients, then round. Coefficients applied before clipping would be erased at the top of the range. So a final price may fall outside the source range, on purpose.
 - The coefficients are computed from the apartment's true facts, not from what is written in the listing's fields.
+- Combining coefficients (decided 2026-12-07; the source does not say): they are multiplied, not added. A mamad and no elevator on floor 3 give 1.16 × 0.86. Each coefficient is a relative effect on the price of an otherwise identical apartment.
+- Rounding (decided 2026-12-07): to the nearest multiple of the rounding value; a price exactly halfway goes up (7,325 becomes 7,350).
 - No elevator on floor 5 or higher: not produced (decided 2026-12-07). The source gives a number only for floors 3-4.
 - A dash or "rare supply" in section 1 means the generator does not produce that combination of neighborhood and room group.
 
