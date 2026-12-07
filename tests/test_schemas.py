@@ -1,9 +1,11 @@
 """Unit tests for the shared data structures. No model calls, no files, no network."""
 
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
-from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, YesNoUnknown
+from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, Publication, YesNoUnknown
 
 
 def cost_names(model) -> set[str]:
@@ -158,6 +160,53 @@ def test_balcony_area_that_is_left_out_is_rejected():
     del values["balcony_sqm"]
     with pytest.raises(ValidationError):
         ApartmentDetails(**values)
+
+
+# --- publication ---
+
+
+def make_publication(**overrides) -> Publication:
+    """An active listing posted by a private owner. Each test changes only what it is about."""
+    values = {"created_at": "2026-12-01", "status": "active", "advertiser_type": "private"}
+    values.update(overrides)
+    return Publication(**values)
+
+
+def test_publication_date_is_read_as_a_date():
+    assert make_publication(created_at="2026-12-01").created_at == date(2026, 12, 1)
+
+
+def test_an_impossible_publication_date_is_rejected():
+    with pytest.raises(ValidationError):
+        make_publication(created_at="2026-13-01")
+
+
+@pytest.mark.parametrize("status", ["active", "archived"])
+def test_listing_status_values_are_accepted(status):
+    assert make_publication(status=status).status == status
+
+
+@pytest.mark.parametrize("advertiser_type", ["private", "broker_office"])
+def test_advertiser_type_values_are_accepted(advertiser_type):
+    assert make_publication(advertiser_type=advertiser_type).advertiser_type == advertiser_type
+
+
+@pytest.mark.parametrize("field, bad_value", [("status", "deleted"), ("advertiser_type", "unknown")])
+def test_values_outside_the_lists_are_rejected(field, bad_value):
+    # advertiser_type has no "unknown": the generator always knows who posted the listing.
+    with pytest.raises(ValidationError):
+        make_publication(**{field: bad_value})
+
+
+@pytest.mark.parametrize("field", ["created_at", "status", "advertiser_type"])
+def test_publication_field_that_is_left_out_is_rejected(field):
+    values = make_publication().model_dump()
+    del values[field]
+    with pytest.raises(ValidationError):
+        Publication(**values)
+
+
+# --- apartment details: counts ---
 
 
 COUNT_FIELDS = ["toilets", "showers", "balconies", "parking_spots"]

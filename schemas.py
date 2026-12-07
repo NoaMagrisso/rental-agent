@@ -1,5 +1,6 @@
 """Data structures shared across the project."""
 
+from datetime import date
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -73,6 +74,19 @@ class Features(BaseModel):
     sun_boiler: YesNoUnknown
     kosher_kitchen: YesNoUnknown
     master_suite: YesNoUnknown
+
+
+class Publication(BaseModel):
+    """Who posted the listing, when, and whether it is still searchable.
+
+    listing_id is not here: it identifies the whole listing, so it will sit on Listing itself.
+    """
+
+    created_at: date
+    status: Literal["active", "archived"]  # only active listings enter the search
+    # Who posted the listing. Separate from broker_fee: a broker office may still charge the renter nothing.
+    # No "unknown": in the synthetic data the generator always knows who posted.
+    advertiser_type: Literal["private", "broker_office"]
 
 
 class ApartmentDetails(BaseModel):
