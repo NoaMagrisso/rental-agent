@@ -54,3 +54,22 @@ class FieldCosts(BaseModel):
     arnona: CostItem
     broker_fee: CostItem
     parking: CostItem
+
+
+# "unknown" is not "no": an owner who did not write whether there is an elevator did not say there is none.
+YesNoUnknown = Literal["yes", "no", "unknown"]
+
+
+class Features(BaseModel):
+    """Yes/no features of an apartment, as filled in the structured fields of a listing."""
+
+    elevator: YesNoUnknown
+    storage: YesNoUnknown
+    mamad: YesNoUnknown  # protected room inside the apartment
+    building_shelter: YesNoUnknown  # shared shelter in the building; not the same as mamad
+    air_conditioning: YesNoUnknown
+    bars: YesNoUnknown  # window bars
+    accessible: YesNoUnknown
+    sun_boiler: YesNoUnknown
+    kosher_kitchen: YesNoUnknown
+    master_suite: YesNoUnknown
