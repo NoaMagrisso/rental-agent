@@ -53,7 +53,11 @@ from schemas import (
 )
 from streets import check_street_geometry, point_on_street
 
-DATA =Path(__file__).parent / "data"
+DATA = Path(__file__).parent / "data"
+
+# Bump by hand whenever a change can change a listing for the same seed: the order of the draws,
+# a rule, an rng. Saved corpora record it in their manifest.
+GENERATOR_VERSION = 1
 
 # owner_description is required and not empty. Until the text stage runs, it holds this marker,
 # which must never reach a measurement (a test for that comes with the text stage).

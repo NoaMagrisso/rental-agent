@@ -48,6 +48,7 @@ Windows, PowerShell, virtual environment in `.venv`.
 python -m pytest                       unit tests, no model calls
 python step0_hebrew_test.py            Hebrew extraction test, uses the cache when possible
 python step0_hebrew_test.py --fresh    same test, every listing is sent to the model again
+python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/seed-2126/, no model, no network
 ```
 
 - `python fetch_streets.py` goes to the network (Overpass API). Never run it without Noa's explicit approval for that run.
@@ -56,6 +57,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 - Before running the model test after a schema change, check that the Google SDK accepts the schema. It supports `ge` and `le` on numbers, not `gt` or `lt`.
 - Every model run is saved under `results/` and those files are committed. `cache/` is not in git.
 - Bump `PROMPT_VERSION` by hand whenever `PROMPT_TEMPLATE` changes.
+- Bump `GENERATOR_VERSION` (in `generator.py`) by hand whenever a change can change a listing for the same seed: the order of the draws, a rule, an rng.
+- `generate_corpus.py` refuses to write into a corpus directory that holds files. Use `--overwrite` only with Noa's approval: a saved corpus is a committed, measured state.
 
 ## Files
 
@@ -68,6 +71,8 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `pricing.py` | Reads `data/price_source.md`: the rent table (section 1), arnona and vaad (section 2), the coefficients, rounding and price row by street (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". Also `price_listing`: one price with its breakdown. |
 | `generator.py` | The listing skeleton: true facts, price and answer record for each listing, from the data files. One `rng` per listing, seeded from (seed, index), and a separate one for its point (`:point`). `load_street_points` is the real point function: a point along the street's OSM lines, rounded to 6 decimals. Never calls the model. |
 | `tests/test_generator.py` | Unit tests for `generator.py`: reproducibility, rules on 500 listings, answer sheet, validity, conditional rates on 2,000 listings (all with a fake point), and the real point on 200 listings. |
+| `generate_corpus.py` | Saves a corpus: `listings.json` (only what the model sees), `answers.json` (only test code reads it) and `manifest.json` (seed, count, `GENERATOR_VERSION`, sha256 of the data files and the corpus files after CRLF-to-LF, no date). Byte-identical for the same inputs. Never calls the model. |
+| `tests/test_generate_corpus.py` | Unit tests for `generate_corpus.py`, on temporary directories: byte-identical reruns, no answer-sheet key in `listings.json`, the manifest, the format, refusal to overwrite. |
 | `text_noise.py` | Noise in a listing text: typos and abbreviations, every change recorded (`NoiseChange`). Never calls the model. Numbers, protected words and short words are not touched. Also reads `data/text_noise.md` (`load_noise_params`). |
 | `streets.py` | Reads `data/street_geometry.json` (street center lines from OpenStreetMap, ODbL), normalizes names for matching, draws a point uniformly by length along a street. `check_street_geometry` checks the file against `data/locations.json`, the area box `AREA_BOUNDS` and the attribution. No network. |
 | `fetch_streets.py` | One-off script: fetches the street lines from the Overpass API. The only file that goes to the network, only in `main()`. Run only with Noa's explicit approval. |
