@@ -1,14 +1,31 @@
-"""Unit tests for reading data/price_source.md. No model calls, no network.
+"""Unit tests for pricing.py: reading data/price_source.md, and the price function. No model calls, no network.
 
-Most tests use a short markdown text written inline, each broken in its own way.
-One test reads the real file, so a cell there that cannot be parsed fails pytest.
+Most parsing tests use a short markdown text written inline, each broken in its own way.
+Some tests read the real file, so a cell there that cannot be parsed fails pytest.
+
+Most price tests use FixedRng, which returns a chosen draw, so every rule can be checked exactly.
+Only the tests of the draw itself use a seeded random.Random.
 """
 
+import random
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
-from pricing import RentRange, parse_coefficients, parse_rent_cell, parse_rent_table
+from pricing import (
+    BUILDING_SHELTER,
+    MAMAD,
+    MAMAK,
+    NO_ELEVATOR_FLOOR_3_4,
+    RentRange,
+    parse_coefficients,
+    parse_rent_cell,
+    parse_rent_table,
+    parse_rounding,
+    price_listing,
+    round_half_up,
+)
 
 PRICE_SOURCE = Path(__file__).parent.parent / "data" / "price_source.md"
 
@@ -159,3 +176,214 @@ def test_the_real_coefficients_are_parsed():
         "shared building shelter": 0.04,
         "no elevator, floor 3-4": -0.14,
     }
+
+
+def test_every_coefficient_name_the_price_function_uses_is_in_the_real_file():
+    # A coefficient renamed in the file must fail here, not go missing from prices silently.
+    coefficients = parse_coefficients(PRICE_SOURCE.read_text(encoding="utf-8"))
+    for name in (MAMAD, MAMAK, BUILDING_SHELTER, NO_ELEVATOR_FLOOR_3_4):
+        assert name in coefficients
+
+
+# --- rounding ---
+
+
+def test_the_real_rounding_is_50():
+    assert parse_rounding(PRICE_SOURCE.read_text(encoding="utf-8")) == 50
+
+
+def test_a_missing_rounding_row_is_rejected():
+    with pytest.raises(ValueError, match="rounding"):
+        parse_rounding(COEFFICIENTS)
+
+
+def test_a_rounding_that_is_not_a_whole_number_is_rejected():
+    text = COEFFICIENTS + "\n\n| Item | Value | Where it comes from |\n|---|---|---|\n| price rounding, ILS | about 50 | x |\n"
+    with pytest.raises(ValueError, match="rounding"):
+        parse_rounding(text)
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [(7324, 7300), (7376, 7400), (7350, 7350), (7325, 7350), (7374, 7350), (7375, 7400)],
+)
+def test_round_half_up_to_50(amount, expected):
+    assert round_half_up(Fraction(amount), 50) == expected
+
+
+def test_a_fraction_just_below_halfway_rounds_down():
+    assert round_half_up(Fraction(732499, 100), 50) == 7300
+
+
+# --- the price function ---
+
+RENT = RentRange(low=6000, high=8000, mean=7000)
+COEFS = {MAMAD: 0.16, MAMAK: 0.08, BUILDING_SHELTER: 0.04, NO_ELEVATOR_FLOOR_3_4: -0.14}
+
+
+class FixedRng:
+    """Stands in for random.Random: returns a chosen draw and records what it was asked for."""
+
+    def __init__(self, draw: float):
+        self.draw = draw
+        self.calls: list[tuple[float, float]] = []
+
+    def gauss(self, mu: float, sigma: float) -> float:
+        self.calls.append((mu, sigma))
+        return self.draw
+
+
+def price(draw=7000.0, rent=RENT, mamad=False, mamak=False, building_shelter=False, elevator=True, floor=1, rng=None):
+    return price_listing(
+        rent,
+        mamad=mamad,
+        mamak=mamak,
+        building_shelter=building_shelter,
+        elevator=elevator,
+        floor=floor,
+        coefficients=COEFS,
+        rounding=50,
+        rng=rng or FixedRng(draw),
+    )
+
+
+# draw and clip
+
+
+def test_the_same_seed_gives_the_same_price():
+    first = price(rng=random.Random(42))
+    second = price(rng=random.Random(42))
+    assert first == second
+
+
+def test_the_draw_uses_the_cell_average_and_a_quarter_of_the_range_as_sigma():
+    rng = FixedRng(7000.0)
+    price(rng=rng)
+    assert rng.calls == [(7000, 500)]  # (8000 - 6000) / 4
+
+
+def test_a_draw_above_the_range_is_clipped_to_the_top():
+    assert price(draw=9500.0).base == 8000
+
+
+def test_a_draw_below_the_range_is_clipped_to_the_bottom():
+    assert price(draw=4100.0).base == 6000
+
+
+def test_the_base_is_in_whole_shekels():
+    assert price(draw=7123.9).base == 7123
+
+
+# Set before running: clipping moves the mean of the draws, and 1000 draws have sampling error.
+# sigma is 500 here; the sampling error alone is about 16. 100 leaves room for both.
+MEAN_TOLERANCE = 100
+
+
+def test_many_draws_stay_in_the_range_and_center_on_the_average():
+    rng = random.Random(7)
+    bases = [price(rng=rng).base for _ in range(1000)]
+    assert all(RENT.low <= base <= RENT.high for base in bases)
+    assert abs(sum(bases) / len(bases) - RENT.mean) <= MEAN_TOLERANCE
+
+
+def test_a_cell_that_is_not_produced_is_rejected():
+    with pytest.raises(ValueError, match="not produced"):
+        price(rent=None)
+
+
+# coefficients
+
+
+def test_no_protection_and_an_elevator_means_no_coefficient():
+    result = price()
+    assert result.coefficients == {}
+    assert result.final == 7000
+
+
+@pytest.mark.parametrize(
+    "facts, name, final",
+    [
+        ({"mamad": True}, MAMAD, 8100),  # 7000 * 1.16 = 8120
+        ({"mamak": True}, MAMAK, 7550),  # 7000 * 1.08 = 7560
+        ({"building_shelter": True}, BUILDING_SHELTER, 7300),  # 7000 * 1.04 = 7280
+    ],
+)
+def test_one_protection_level(facts, name, final):
+    result = price(**facts)
+    assert result.coefficients == {name: COEFS[name]}
+    assert result.final == final
+
+
+@pytest.mark.parametrize(
+    "facts, name",
+    [
+        ({"mamad": True, "building_shelter": True}, MAMAD),
+        ({"mamak": True, "building_shelter": True}, MAMAK),
+        ({"mamad": True, "mamak": True, "building_shelter": True}, MAMAD),
+    ],
+)
+def test_only_the_highest_protection_counts(facts, name):
+    assert price(**facts).coefficients == {name: COEFS[name]}
+
+
+@pytest.mark.parametrize("floor", [3, 4])
+def test_no_elevator_on_floor_3_or_4_lowers_the_price(floor):
+    result = price(elevator=False, floor=floor)
+    assert result.coefficients == {NO_ELEVATOR_FLOOR_3_4: -0.14}
+    assert result.final == 6000  # 7000 * 0.86 = 6020
+
+
+@pytest.mark.parametrize("floor", [-1, 0, 1, 2])
+def test_no_elevator_below_floor_3_has_no_coefficient(floor):
+    assert price(elevator=False, floor=floor).coefficients == {}
+
+
+def test_an_elevator_on_floor_3_has_no_coefficient():
+    assert price(elevator=True, floor=3).coefficients == {}
+
+
+@pytest.mark.parametrize("floor", [5, 8])
+def test_no_elevator_on_floor_5_or_higher_is_rejected(floor):
+    with pytest.raises(ValueError, match="elevator"):
+        price(elevator=False, floor=floor)
+
+
+def test_two_coefficients_are_multiplied():
+    result = price(mamad=True, elevator=False, floor=3)
+    assert result.coefficients == {MAMAD: 0.16, NO_ELEVATOR_FLOOR_3_4: -0.14}
+    assert result.final == 7000  # 7000 * 1.16 * 0.86 = 6983.2; added it would be 7140
+
+
+def test_coefficients_are_applied_after_clipping():
+    result = price(draw=9500.0, mamad=True)
+    assert result.base == 8000
+    assert result.final == 9300  # 8000 * 1.16 = 9280: above the range, on purpose
+
+
+# rounding and the breakdown
+
+
+def test_the_final_price_is_always_a_multiple_of_50():
+    rng = random.Random(11)
+    for i in range(1000):
+        result = price(rng=rng, mamad=i % 2 == 0, building_shelter=i % 3 == 0, elevator=i % 5 != 0, floor=i % 5)
+        assert result.final % 50 == 0
+
+
+def test_the_final_price_can_be_recomputed_from_the_breakdown():
+    rng = random.Random(3)
+    for i in range(200):
+        result = price(rng=rng, mamak=i % 2 == 0, elevator=i % 3 != 0, floor=3)
+        factor = Fraction(1)
+        for value in result.coefficients.values():
+            factor *= 1 + Fraction(str(value))
+        assert round_half_up(result.base * factor, 50) == result.final
+
+
+def test_the_breakdown_records_every_stage():
+    result = price(draw=7123.9, mamad=True)
+    assert result.drawn == 7123.9
+    assert result.base == 7123
+    assert result.coefficients == {MAMAD: 0.16}
+    assert result.final == 8250  # 7123 * 1.16 = 8262.68
+    assert result.outlier_type is None

@@ -8,7 +8,11 @@ Only the two structures the generator needs are read: the rent tables in section
 the first table in section 4. This is not a general markdown parser.
 """
 
+import math
+import random
 import re
+from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import NamedTuple, Optional
 
 from pydantic import TypeAdapter, ValidationError
@@ -142,6 +146,89 @@ def parse_coefficients(text: str) -> dict[str, float]:
     if not coefficients:
         raise ValueError("no coefficients found in section 4")
     return coefficients
+
+
+def parse_rounding(text: str) -> int:
+    """The rounding value in section 4: the row 'price rounding, ILS' in its own table."""
+    for line in _section(text, 4):
+        if not line.startswith("|"):
+            continue
+        cells = _cells(line)
+        if cells[0] == ROUNDING_ROW:
+            if len(cells) < 2 or not cells[1].isdigit() or int(cells[1]) < 1:
+                raise ValueError(f"cannot read price rounding {cells[1:2]} as a positive whole number")
+            return int(cells[1])
+    raise ValueError(f"no {ROUNDING_ROW!r} row found in section 4")
+
+
+# --- the price ---
+
+# The coefficient names as written in data/price_source.md, section 4. A test checks they are all there.
+MAMAD = "mamad"
+MAMAK = "mamak (floor-level protected space)"
+BUILDING_SHELTER = "shared building shelter"
+NO_ELEVATOR_FLOOR_3_4 = "no elevator, floor 3-4"
+
+ROUNDING_ROW = "price rounding, ILS"
+
+
+@dataclass
+class PriceBreakdown:
+    """Every stage of one price, so the final price can be recomputed and explained."""
+
+    drawn: float  # the raw normal draw
+    base: int  # clipped to the cell's range, in whole shekels
+    coefficients: dict[str, float]  # applied coefficients by their name in the price source
+    final: int  # base times every (1 + coefficient), rounded
+    outlier_type: Optional[str] = field(default=None)  # a later layer; always None in step 1.2
+
+
+def round_half_up(amount: Fraction, step: int) -> int:
+    """Round to the nearest multiple of step; exactly halfway goes up. Exact: no float, no round()."""
+    return math.floor((2 * amount + step) / (2 * step)) * step
+
+
+def price_listing(
+    rent: Optional[RentRange],
+    *,
+    mamad: bool,
+    mamak: bool,
+    building_shelter: bool,
+    elevator: bool,
+    floor: int,
+    coefficients: dict[str, float],
+    rounding: int,
+    rng: random.Random,
+) -> PriceBreakdown:
+    """The monthly rent of one apartment, from its true facts.
+
+    Order: draw, clip to the range, apply the coefficients, round (price_source.md, section 4).
+    The facts are the truth, so they are plain bools: there is no "unknown" here.
+    """
+    if rent is None:
+        raise ValueError("this neighborhood and room group is not produced")
+    if not elevator and floor >= 5:
+        raise ValueError(f"no elevator on floor {floor} is not produced: the source covers only floors 3-4")
+
+    drawn = rng.gauss(rent.mean, (rent.high - rent.low) / 4)
+    base = int(min(max(drawn, rent.low), rent.high))
+
+    applied: dict[str, float] = {}
+    # Only the highest protection level counts.
+    for has_it, name in ((mamad, MAMAD), (mamak, MAMAK), (building_shelter, BUILDING_SHELTER)):
+        if has_it:
+            applied[name] = coefficients[name]
+            break
+    if not elevator and floor in (3, 4):
+        applied[NO_ELEVATOR_FLOOR_3_4] = coefficients[NO_ELEVATOR_FLOOR_3_4]
+
+    # Multiplied, not added. Fractions keep the arithmetic exact, so a halfway price is never misread.
+    factor = Fraction(1)
+    for value in applied.values():
+        factor *= 1 + Fraction(str(value))
+    final = round_half_up(base * factor, rounding)
+
+    return PriceBreakdown(drawn=drawn, base=base, coefficients=applied, final=final)
 
 
 def _section(text: str, number: int) -> list[str]:
