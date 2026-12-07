@@ -61,14 +61,20 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | File | Role |
 |---|---|
 | `llm_client.py` | The only file that talks to the model SDK. Retry, cache, rate limit. Knows nothing about apartments. |
-| `schemas.py` | Shared data structures: `CostItem`, `Costs`. |
+| `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model; a change here is a change to the model's input), and `Listing` with its parts (only what the owner gave). |
 | `costs.py` | Deterministic cost rules. Never calls the model. |
+| `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
+| `tests/test_schemas.py` | Unit tests for `schemas.py`. |
+| `tests/test_locations.py`, `tests/locations_sample.json` | Unit tests for `locations.py`, with a small made-up locations file. |
 | `step0_hebrew_test.py` | Runs the extraction on the test listings, compares to the answer sheet, saves the run. |
 | `step0_hello_model.py` | First experiment: one sample listing. |
 | `data/hebrew_test_listings.json` | The listings. The only thing the model sees. |
 | `data/hebrew_test_expected.json` | The answer sheet. Only the test code reads it. |
+| `data/locations.json` | Cities, neighborhoods and streets for the generator: city -> neighborhood -> streets. Every street belongs to one neighborhood. |
+| `data/price_source.md` | Price source for the generator. Model-generated, not verified; section 5 holds the approved pricing rules. |
 | `docs/build-log.md` | The build log. |
+| `docs/design-requirements.md` | The design and requirements document. Section 7.1 is partly out of date; the build log lists what changed. |
 
 ## The build log
 
