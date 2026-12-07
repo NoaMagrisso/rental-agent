@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, Publication, YesNoUnknown
+from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, Location, Publication, YesNoUnknown
 
 
 def cost_names(model) -> set[str]:
@@ -204,6 +204,58 @@ def test_publication_field_that_is_left_out_is_rejected(field):
     del values[field]
     with pytest.raises(ValidationError):
         Publication(**values)
+
+
+# --- location ---
+
+
+def make_location(**overrides) -> Location:
+    """A point in Ramat Gan. Each test changes only what it is about."""
+    values = {"city": "ramat_gan", "neighborhood": "מרכז העיר", "street": "ביאליק", "lat": 32.08, "lon": 34.81}
+    values.update(overrides)
+    return Location(**values)
+
+
+@pytest.mark.parametrize("city", ["tel_aviv", "ramat_gan", "givatayim"])
+def test_the_three_cities_are_accepted(city):
+    assert make_location(city=city).city == city
+
+
+def test_a_city_outside_the_area_is_rejected():
+    with pytest.raises(ValidationError):
+        make_location(city="jerusalem")
+
+
+def test_neighborhood_is_free_text():
+    # Free text until the neighborhood list is ready.
+    assert make_location(neighborhood="כל שם").neighborhood == "כל שם"
+
+
+@pytest.mark.parametrize("field", ["neighborhood", "street"])
+def test_an_empty_name_is_rejected(field):
+    # An empty string would be "not stated" in disguise.
+    with pytest.raises(ValidationError):
+        make_location(**{field: ""})
+
+
+@pytest.mark.parametrize("field, value", [("lat", -90), ("lat", 90), ("lon", -180), ("lon", 180)])
+def test_coordinates_at_the_edge_of_the_globe_are_accepted(field, value):
+    # Only the universal ranges are checked; there is no geographic box around the area.
+    assert getattr(make_location(**{field: value}), field) == value
+
+
+@pytest.mark.parametrize("field, value", [("lat", -90.1), ("lat", 90.1), ("lon", -180.1), ("lon", 180.1)])
+def test_coordinates_outside_the_globe_are_rejected(field, value):
+    with pytest.raises(ValidationError):
+        make_location(**{field: value})
+
+
+@pytest.mark.parametrize("field", ["city", "neighborhood", "street", "lat", "lon"])
+def test_location_field_that_is_left_out_is_rejected(field):
+    values = make_location().model_dump()
+    del values[field]
+    with pytest.raises(ValidationError):
+        Location(**values)
 
 
 # --- apartment details: counts ---

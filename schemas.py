@@ -89,6 +89,23 @@ class Publication(BaseModel):
     advertiser_type: Literal["private", "broker_office"]
 
 
+City = Literal["tel_aviv", "ramat_gan", "givatayim"]  # the V1 area
+
+
+class Location(BaseModel):
+    """Where the apartment is. Real names and a real point; the map and the V2 layers rest on them.
+
+    Whether the neighborhood and street exist is checked against the locations file, in locations.py.
+    """
+
+    city: City
+    neighborhood: str = Field(min_length=1)  # free text until the neighborhood list is ready
+    street: str = Field(min_length=1)
+    # Only the universal coordinate ranges. No geographic box: there is no checked source for one yet.
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
 class ApartmentDetails(BaseModel):
     """The apartment itself, as filled in the structured fields of a listing."""
 
