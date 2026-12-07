@@ -30,6 +30,7 @@ This is a portfolio project in an early stage. The agent itself does not exist y
 - **All listings are synthetic.** Nothing is scraped from any website.
 - **The price and location files are unverified estimates.** `data/price_source.md` (rent by neighborhood and room count) and `data/locations.json` (neighborhoods and streets) come from model-generated summaries and were not checked against primary sources. They exist only to make the synthetic listings plausible; they are not market data.
 - `data/generator_assumptions.md` holds our own assumptions for the generator (area, floors, features). Also not market data.
+- **Street geometry is from OpenStreetMap.** `data/street_geometry.json` holds the center lines of our streets. © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. The data is from 2026-12-07; it was fetched by hand in overpass-turbo. The queries and the approved name aliases are recorded inside the file.
 
 ## Documents
 
