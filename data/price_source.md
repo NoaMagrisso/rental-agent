@@ -129,7 +129,7 @@ As written in the source, for two apartments on the same street and of the same 
 
 ---
 
-## 5. Proposed rules for the generator (pending the author's approval)
+## 5. Rules for the generator (approved by the author, 2026-12-07)
 
 These are our own decisions, not part of the source. Each line says where its number comes from.
 
