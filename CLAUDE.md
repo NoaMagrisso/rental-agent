@@ -1,0 +1,83 @@
+# rental-agent: working rules
+
+An apartment-search agent for rentals in the Tel Aviv area. It is a portfolio project: the owner, Noa, must be able to explain every decision in a job interview. Working code that she cannot explain is a failure.
+
+The history of what was built and why is in `docs/build-log.md`. Read it at the start of a session before proposing anything.
+
+## How we work
+
+- Chat with Noa in Hebrew. Keep technical terms in English (prompt, schema, cache, retry).
+- Code, comments, file names and commit messages are in English.
+- Small steps. One change at a time, then stop.
+- Before each step, say what you are about to do, why, and one alternative you rejected.
+- After each step, ask one short check question about what was just done.
+- Simplest solution first. No abstraction, option or dependency that today's step does not need.
+- When Noa pushes back with a reason, weigh the reason. Do not defend a previous answer for its own sake.
+- When you made the mistake, say so plainly.
+
+## Git
+
+- Noa runs every `git commit` and `git push` herself. Never commit or push.
+- Propose a Conventional Commit message (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`) and the exact `git add` command.
+- Add files by name. Never `git add .` or `git add -A`.
+- One commit is one measured state: code together with the results file it produced.
+- Before proposing a commit, run `git status` and check that `.env` is not listed.
+
+## Hard constraints
+
+- Budget is zero. No payment method is connected to any service. Never add a paid service, a paid tier, or anything that can create a charge.
+- The API key lives only in `.env`. Never print it, copy it, or put it in code, logs, docs or git.
+- No scraping of listings from other websites. All listings are synthetic.
+- Do not use code, names or interfaces from any of Noa's past workplaces.
+
+## Engineering principles
+
+- What must be correct is done in code, with unit tests. What needs language understanding is done by the LLM.
+- The model reports only what the listing says. Every assumption lives in code (`COST_RULES` in `costs.py`), has a test, and is shown to the renter as an estimate.
+- Unknown stays unknown. Never guess, in code or in a prompt.
+- Do not put examples from the test listings into a prompt. Prompt rules are general.
+- A change to the schema is a change to the model's input. Measure it like a prompt change.
+- Change one thing between two model runs, so a change in the score has one possible cause.
+- One run proves little. A systematic error (same wrong answer every run) is fixed with guidance to the model. An unstable error (changes between runs) is measured over several runs before any wording is touched.
+- A mismatch is not always the model's error. Read it against the listing text before changing the prompt or the answer sheet.
+
+## Running things
+
+Windows, PowerShell, virtual environment in `.venv`.
+
+```
+python -m pytest                       unit tests, no model calls
+python step0_hebrew_test.py            Hebrew extraction test, uses the cache when possible
+python step0_hebrew_test.py --fresh    same test, every listing is sent to the model again
+```
+
+- The free tier allows 15 requests per minute and 500 per day. One test run is 10 model calls. Ask before running the model test more than once.
+- A 503 from the provider is a temporary overload, not a bug. The client retries up to 5 times.
+- Before running the model test after a schema change, check that the Google SDK accepts the schema. It supports `ge` and `le` on numbers, not `gt` or `lt`.
+- Every model run is saved under `results/` and those files are committed. `cache/` is not in git.
+- Bump `PROMPT_VERSION` by hand whenever `PROMPT_TEMPLATE` changes.
+
+## Files
+
+| File | Role |
+|---|---|
+| `llm_client.py` | The only file that talks to the model SDK. Retry, cache, rate limit. Knows nothing about apartments. |
+| `schemas.py` | Shared data structures: `CostItem`, `Costs`. |
+| `costs.py` | Deterministic cost rules. Never calls the model. |
+| `tests/test_costs.py` | Unit tests for `costs.py`. |
+| `step0_hebrew_test.py` | Runs the extraction on the test listings, compares to the answer sheet, saves the run. |
+| `step0_hello_model.py` | First experiment: one sample listing. |
+| `data/hebrew_test_listings.json` | The listings. The only thing the model sees. |
+| `data/hebrew_test_expected.json` | The answer sheet. Only the test code reads it. |
+| `docs/build-log.md` | The build log. |
+
+## The build log
+
+`docs/build-log.md` is the single source of what was built. Update it after every closed step, as part of the step.
+
+- It is written in Hebrew, in Noa's first person, right to left. Keep the existing right-to-left marks around lines and table cells.
+- For each step: what was done, why, what was rejected, what came out, what was learned, and the limits that have to be said out loud.
+- Record every real model run in the runs table: when, what changed since the previous run, the score, the mismatches.
+- No invented numbers. Write only results that were actually produced. When a result was not seen, say that it was not seen.
+- Keep the status table, the files table, the planned list and the interview lines up to date.
+- Open questions and decisions waiting for Noa are listed there. Do not decide them for her.
