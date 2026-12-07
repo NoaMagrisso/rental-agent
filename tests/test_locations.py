@@ -55,6 +55,25 @@ def test_a_city_missing_from_the_file_is_rejected(known):
         check_location(location("givatayim", "שכונה א", "רחוב 1"), known)
 
 
+def write_locations(tmp_path, data) -> Path:
+    path = tmp_path / "locations.json"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_a_street_under_two_neighborhoods_of_one_city_is_rejected(tmp_path):
+    # Every street belongs to one neighborhood: a definition for the synthetic data.
+    path = write_locations(tmp_path, {"tel_aviv": {"שכונה א": ["רחוב 1"], "שכונה ב": ["רחוב 1"]}})
+    with pytest.raises(ValueError, match="רחוב 1"):
+        load_locations(path)
+
+
+def test_the_same_street_name_in_two_cities_is_allowed(tmp_path):
+    # Two cities may each have their own street with the same name.
+    path = write_locations(tmp_path, {"tel_aviv": {"שכונה א": ["רחוב 1"]}, "ramat_gan": {"שכונה ג": ["רחוב 1"]}})
+    assert load_locations(path)["ramat_gan"]["שכונה ג"] == ["רחוב 1"]
+
+
 def test_a_file_with_a_city_outside_the_area_is_rejected(tmp_path):
     bad_file = tmp_path / "locations.json"
     bad_file.write_text(json.dumps({"jerusalem": {"שכונה א": ["רחוב 1"]}}), encoding="utf-8")
