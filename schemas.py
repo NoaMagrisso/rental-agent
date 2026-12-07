@@ -10,7 +10,7 @@ class CostItem(BaseModel):
 
     status: Literal["included", "extra", "none", "unknown"] = Field(
         description=(
-            "included = already inside the rent. "
+            "included = the listing names this specific cost as included, or says the price includes everything. "
             "extra = paid on top of the rent. "
             "none = the listing says explicitly that this cost does not exist. "
             "unknown = not mentioned, or not clear."
@@ -21,9 +21,13 @@ class CostItem(BaseModel):
         None, ge=1, le=12,
         description="Number of months the amount covers, only if the listing states it: 1 = monthly, 2 = bi-monthly. Null if not stated.",
     )
+    months_of_rent: Optional[float] = Field(
+        None, ge=0.1, le=12,
+        description="Only when the listing states this cost as a multiple of the monthly rent instead of an amount: 1 = one month of rent, 0.5 = half a month. Null otherwise.",
+    )
     wording: Optional[str] = Field(
         None,
-        description="The listing's own Hebrew words about the size of this cost when no number is written, for example 'סמלי'. Null otherwise.",
+        description="The listing's own Hebrew words describing how much this cost is, when no number is written: a vague size or a formula. Null otherwise.",
     )
 
 
