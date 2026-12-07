@@ -143,10 +143,13 @@ Condition does not affect the price in V1.
 | parking, when there is a spot: included | 50% |
 | parking, when there is a spot: extra | 50% |
 | parking amount when extra, ILS per month (source: price_source, section 3) | 700–1300 |
-| arnona | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded to 10 |
-| vaad | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded to 10. "1,800+" is read as 1,800 |
+| arnona | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded as in the row below |
+| vaad | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded as in the row below. "1,800+" is read as 1,800 |
+| cost amounts rounding, ILS (arnona, vaad, parking) | 10 |
 
 The parking range in the source is written for Tel Aviv and part of Givatayim; for Ramat Gan it may be too high.
+
+The source does not say what places an apartment within the arnona or vaad range. The amount is drawn uniformly in the range, independent of area, elevator or building type. In reality arnona is charged by area.
 
 ## 11. Advertiser and broker fee
 

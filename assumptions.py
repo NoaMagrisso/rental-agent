@@ -19,8 +19,8 @@ from typing import Literal, Union
 import md_tables
 
 Key = tuple[str, str, str]  # (table, row, column)
-Kind = Literal["share", "range", "date"]
-Value = Union[Fraction, tuple[int, int], date]
+Kind = Literal["share", "range", "int", "date"]
+Value = Union[Fraction, tuple[int, int], int, date]
 
 
 def item(row: str) -> Key:
@@ -89,6 +89,7 @@ PARAMETERS: dict[Key, Kind] = {
     **{item(row): "share" for row in _SINGLE_SHARES},
     **{item(row): "range" for row in _RANGES},
     **{("rooms", rooms, "built_area_sqm"): "range" for rooms in AREA_ROOMS},
+    item("cost amounts rounding, ILS (arnona, vaad, parking)"): "int",
     item("reference date"): "date",
 }
 
@@ -177,6 +178,10 @@ def _parse(kind: Kind, raw: str, key: Key) -> Value:
         if match is None or int(match.group(1)) > int(match.group(2)):
             raise ValueError(f"row {_name(key)}: cannot read {raw!r} as a range low–high")
         return (int(match.group(1)), int(match.group(2)))
+    if kind == "int":
+        if not raw.isdigit() or int(raw) < 1:
+            raise ValueError(f"row {_name(key)}: cannot read {raw!r} as a positive whole number")
+        return int(raw)
     try:
         return date.fromisoformat(raw)
     except ValueError:

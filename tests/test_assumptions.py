@@ -49,6 +49,17 @@ def test_a_range_that_cannot_be_read_is_rejected_with_its_row(raw):
         load(text(f"| total_floors | {raw} |"), parameters={item("total_floors"): "range"})
 
 
+def test_a_whole_number_is_read():
+    values = load(text("| rounding | 10 |"), parameters={item("rounding"): "int"})
+    assert values[item("rounding")] == 10
+
+
+@pytest.mark.parametrize("raw", ["0", "10.5", "about 10"])
+def test_a_whole_number_that_cannot_be_read_is_rejected_with_its_row(raw):
+    with pytest.raises(ValueError, match="rounding"):
+        load(text(f"| rounding | {raw} |"), parameters={item("rounding"): "int"})
+
+
 def test_a_date_is_read():
     values = load(text("| reference date | 2026-12-07 |"), parameters={item("reference date"): "date"})
     assert values[item("reference date")] == date(2026, 12, 7)
@@ -130,3 +141,4 @@ def test_some_real_values():
     assert values[("rooms", "3", "built_area_sqm")] == (65, 82)
     assert values[("property_type", "studio_or_loft", "share, 2 rooms and up")] == 0
     assert values[item("reference date")] == date(2026, 12, 7)
+    assert values[item("cost amounts rounding, ILS (arnona, vaad, parking)")] == 10
