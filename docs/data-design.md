@@ -313,8 +313,9 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Reference data: locations, prices, skeleton assumptions | Written. Locations and prices come from model-generated summaries that were not verified against primary sources |
 | Price-source parser and price function (`pricing.py`) | Built, unit-tested (steps 1.2a and 1.2b). Not yet run on a corpus |
 | Listing skeleton and answer sheet (`generator.py`) | Built, unit-tested (step 1.2c), in memory only. No corpus saved yet |
-| 290 unit tests | Pass, no model calls |
-| Generator: text noise, coordinates, saving the corpus | Planned (steps 1.2d–1.2e) |
+| Text noise function and its parameters file (`text_noise.py`, `data/text_noise.md`) | Built, unit-tested on fixed sentences (step 1.2d). Not yet run on a model-written text |
+| 361 unit tests | Pass, no model calls |
+| Generator: coordinates, saving the corpus | Planned (step 1.2e) |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
@@ -331,12 +332,12 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | 1.2a | Parser for `price_source.md`: rent table and coefficients | Done |
 | 1.2b | Pure price function: returns the price and its breakdown | Done |
 | 1.2c | Listing skeleton (the true facts) and answer record | Done |
-| 1.2d | Text noise function: returns the text and a list of changes | Planned |
+| 1.2d | Text noise function: returns the text and a list of changes | Done |
 | 1.2e | Coordinates, then the first run that saves listings and answer sheet | Planned |
 
 ### 6.2 Pipeline
 
-Solid: in the approved plan for step 1.2. Dashed: not built yet: coordinates (1.2e) and the later layers outside step 1.2.
+Solid: in the approved plan for step 1.2. Dashed: not built yet: coordinates (1.2e) and the later layers outside step 1.2. The noise function is built (1.2d), but it stays dashed here: it runs only on a text the model wrote, and the text stage is not built.
 
 ```mermaid
 flowchart TD
@@ -397,6 +398,20 @@ What it does not guarantee: that the assumptions themselves are realistic (they 
 
 The arnona slope is flatter than in reality: in a 650–950 range, an 85 sqm apartment pays about 20% more than a 28 sqm one, where a per-sqm tariff would charge about three times as much. That is the price of staying inside the source's neighborhood range.
 
+### 6.3a Text noise (step 1.2d)
+
+`add_noise(text, rng, params)` returns the noisy text and a list of changes. Each change holds its kind (substitute, delete, double, abbreviation), the whole word before and after, and the position where the new word starts in the noisy text. The parameters are in `data/text_noise.md`, all our decisions with no source.
+
+| Rule | Value |
+|---|---|
+| Typo rate | 3% per eligible word: one letter replaced, deleted or doubled, never the last letter, never into a final letter |
+| Abbreviations | 50% per occurrence, from a closed list: חדרים → חד', קומה → ק', ש"ח → שח |
+| Never touched | A word that touches a digit; a protected word, alone or after up to two prefix letters; a word shorter than 3 letters; no typo in a word with a geresh or gershayim |
+| Protected words | Cost, negation, inclusion, period and advertiser words, taken from the ten hand-written test listings (a unit test checks each one appears there), plus three forms added by decision |
+| rng | Its own per listing, `Random(f"{seed}:{index}:noise")`, so a change in the skeleton does not move the noise |
+
+What the tests guarantee: undoing the recorded changes, last first, gives back the original text exactly (on 200 seeds), so nothing changes that is not recorded. What they do not: the protected list covers the wordings seen in the test listings, not necessarily what the model will write; and a substitution can create a different real word (חדרים → גדרים).
+
 ### 6.4 Decisions and what was rejected
 
 | Decision | Rejected |
@@ -410,6 +425,9 @@ The arnona slope is flatter than in reality: in a 650–950 range, an 85 sqm apa
 | No towers: buildings of 2–8 floors | Taller buildings in tower areas |
 | Broker fee: one month of rent, without VAT | One month plus VAT (whether VAT enters the total is still open) |
 | Noise never touches numbers or cost words | Letting noise hit them as hard cases (possible later, as a separate change) |
+| Noise planted in code after the model writes, every change recorded | Asking the model to write with typos (nobody could tell what it changed) |
+| Random non-final letter for a substitution | Hebrew keyboard neighbors (more realistic, but one more assumption with no source) |
+| Noise parameters in their own file with their own reader | A section in `generator_assumptions.md` (its reader does not read a table of word pairs) |
 | Coordinates in step 1.2e, no download without the author's approval | A temporary made-up point in the real file |
 | Outliers and "what is written where" deferred | Everything in step 1.2 |
 

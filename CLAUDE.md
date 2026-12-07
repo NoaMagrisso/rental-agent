@@ -67,8 +67,10 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `pricing.py` | Reads `data/price_source.md`: the rent table (section 1), arnona and vaad (section 2), the coefficients, rounding and price row by street (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". Also `price_listing`: one price with its breakdown. |
 | `generator.py` | The listing skeleton: true facts, price and answer record for each listing, from the data files. One `rng` per listing, seeded from (seed, index). Never calls the model. |
 | `tests/test_generator.py` | Unit tests for `generator.py`: reproducibility, rules on 500 listings, answer sheet, validity, conditional rates on 2,000 listings. |
-| `text_noise.py` | Noise in a listing text: typos and abbreviations, every change recorded (`NoiseChange`). Never calls the model. Numbers, protected words and short words are not touched. |
-| `tests/test_text_noise.py` | Unit tests for `text_noise.py`, on fixed made-up sentences. |
+| `text_noise.py` | Noise in a listing text: typos and abbreviations, every change recorded (`NoiseChange`). Never calls the model. Numbers, protected words and short words are not touched. Also reads `data/text_noise.md` (`load_noise_params`). |
+| `tests/test_text_noise.py` | Unit tests for `add_noise`, on fixed made-up sentences. |
+| `tests/test_text_noise_params.py` | Unit tests for reading `data/text_noise.md`, including a check that every protected word marked "test listings" appears in the test listings. |
+| `data/text_noise.md` | Noise parameters: rates, abbreviations, protected words with their source. Our decisions, no source. |
 | `assumptions.py` | Reads `data/generator_assumptions.md`. Every row must be a parameter the code reads or a rule implemented in code (`RULES_IN_CODE`); checked at load time. |
 | `tests/test_assumptions.py` | Unit tests for `assumptions.py`, including a load of the real file. |
 | `md_tables.py` | Small helpers for the markdown tables in `data/*.md`: a numbered section, the cells of a row, the separator row. Shared by the readers. |

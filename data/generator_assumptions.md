@@ -149,6 +149,8 @@ Condition does not affect the price in V1.
 | vaad: noise around the position, ± part of the used range | 10% |
 | cost amounts rounding, ILS (arnona, vaad, parking) | 10 |
 
+The parking amount is the total for all the listing's parking spots, not an amount per spot. Our decision (2026-12-07).
+
 The parking range in the source is written for Tel Aviv and part of Givatayim; for Ramat Gan it may be too high.
 
 The source does not say what places an apartment within the arnona or vaad range. Tying arnona to area and vaad to the building is our decision. The formulas are linear; the equal weights of floors and elevator, the 50% used part and the 10% noise are arbitrary. The upper ends of the vaad ranges look like towers with a management company, which V1 does not produce; hence only the lower half is used. The arnona slope is flatter than in reality: in the 650–950 range, an 85 sqm apartment pays about 20% more than a 28 sqm one, where a per-sqm tariff would charge about three times as much. That is the price of staying inside the neighborhood's range.
