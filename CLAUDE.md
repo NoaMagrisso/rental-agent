@@ -77,6 +77,7 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 | `data/price_source.md` | Price source for the generator. Model-generated, not verified; section 4 holds the approved pricing rules. |
 | `data/generator_assumptions.md` | Our own assumptions for the listing skeleton (area, floors, features, dates). Not market data. |
 | `docs/build-log.md` | The build log. |
+| `docs/data-design.md` | The data architecture in English, for a first-time reader: the listing structure, the decisions, the data pipeline and the generator design. Keep it in step with the build log when a step closes. |
 | `docs/design-requirements.md` | The design and requirements document. Section 7.1 is partly out of date; the build log lists what changed. |
 
 ## The build log
