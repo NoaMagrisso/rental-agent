@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from schemas import CostItem, Costs, Features, FieldCosts, YesNoUnknown
+from schemas import ApartmentDetails, CostItem, Costs, Features, FieldCosts, YesNoUnknown
 
 
 def cost_names(model) -> set[str]:
@@ -77,3 +77,62 @@ def test_every_feature_is_three_valued():
     # Guards against a feature added later as a plain bool.
     for name, field in Features.model_fields.items():
         assert field.annotation is YesNoUnknown, name
+
+
+# --- apartment details ---
+
+
+def make_details(**overrides) -> ApartmentDetails:
+    """A plain 3-room apartment. Each test changes only what it is about."""
+    values = {
+        "property_type": "apartment",
+        "condition": "maintained",
+        "rooms": 3,
+        "area_sqm": 75,
+        "built_area_sqm": 75,
+        "floor": 2,
+        "total_floors": 4,
+    }
+    values.update(overrides)
+    return ApartmentDetails(**values)
+
+
+@pytest.mark.parametrize("rooms", [1, 2.5, 3, 4.5])
+def test_rooms_in_half_steps_are_accepted(rooms):
+    assert make_details(rooms=rooms).rooms == rooms
+
+
+@pytest.mark.parametrize("bad_rooms", [2.3, 0.5, 0, 11])
+def test_rooms_outside_half_steps_or_range_are_rejected(bad_rooms):
+    with pytest.raises(ValidationError):
+        make_details(rooms=bad_rooms)
+
+
+def test_an_unlisted_property_type_is_rejected():
+    # Private houses and sublets are outside V1.
+    with pytest.raises(ValidationError):
+        make_details(property_type="private_house")
+
+
+def test_condition_can_be_unknown():
+    assert make_details(condition="unknown").condition == "unknown"
+
+
+@pytest.mark.parametrize("field", ["area_sqm", "built_area_sqm"])
+def test_area_in_half_square_meters_is_rejected(field):
+    # Areas are whole square meters; only rooms come in half steps.
+    with pytest.raises(ValidationError):
+        make_details(**{field: 72.5})
+
+
+@pytest.mark.parametrize("field", ["area_sqm", "built_area_sqm"])
+def test_area_given_as_a_whole_float_is_stored_as_an_int(field):
+    # Pydantic's default (lax) mode turns 72.0 into 72. Kept on purpose: the value is the same whole number.
+    value = getattr(make_details(**{field: 72.0}), field)
+    assert value == 72
+    assert type(value) is int
+
+
+@pytest.mark.parametrize("floor", [-1, 0])
+def test_basement_and_ground_floors_are_accepted(floor):
+    assert make_details(floor=floor).floor == floor

@@ -73,3 +73,18 @@ class Features(BaseModel):
     sun_boiler: YesNoUnknown
     kosher_kitchen: YesNoUnknown
     master_suite: YesNoUnknown
+
+
+class ApartmentDetails(BaseModel):
+    """The apartment itself, as filled in the structured fields of a listing."""
+
+    # Private houses and sublets are outside V1.
+    property_type: Literal[
+        "apartment", "garden_apartment", "roof_or_penthouse", "duplex", "studio_or_loft", "basement", "housing_unit"
+    ]
+    condition: Literal["new_from_builder", "new_lived_in", "renovated", "maintained", "needs_renovation", "unknown"]
+    rooms: float = Field(ge=1, le=10, multiple_of=0.5)  # half steps, so 2.5 rooms is valid
+    area_sqm: int = Field(ge=1)
+    built_area_sqm: int = Field(ge=1)  # in a garden or roof apartment, the difference is the garden or the roof
+    floor: int = Field(ge=-1)  # -1 = basement, 0 = ground floor
+    total_floors: int = Field(ge=1)
