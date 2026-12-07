@@ -54,7 +54,7 @@ SOURCE_FILES = (
 # Our street name -> the full list of its names in OSM, where they differ beyond normalize_name.
 # The list replaces our name: if our own name is still accepted, it is written in the list. Every
 # entry was approved by the author, with the source it was checked against. Not aliases:
-# "מבוא נגבה" and "סמטת נורדאו" (other streets), "כיכר איינשטיין" (a square), "ויטל חיים" (not approved yet).
+# "מבוא נגבה" and "סמטת נורדאו" (other streets), "כיכר איינשטיין" (a square), "מאוריציו ויטלה" (another street).
 APPROVED_ALIASES = {
     "givatayim": {
         # Checked in the author's diagnostic query (osm_raw/diagnostic_givatayim.overpassql), 2026-12-08.
@@ -80,6 +80,9 @@ APPROVED_ALIASES = {
         "שדרות בן-גוריון": ["שדרות דוד בן גוריון"],
         "לה גוארדיה": ["לה גווארדיה"],
         "דרך השלום": ["השלום"],
+        # Checked in osm_raw/overpass_tel_aviv.json, 2026-12-08: 3 ways, 247 m, touching the Florentin
+        # lines (its center 22 m from them). "מאוריציו ויטלה" is another street, about 5 km north.
+        "ויטל": ["ויטל חיים"],
     },
 }
 

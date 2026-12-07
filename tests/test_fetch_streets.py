@@ -432,7 +432,7 @@ def test_from_network_a_split_city_sends_one_query_per_part_and_records_both():
 
 def test_the_aliases_are_exactly_the_approved_ones():
     # Approved 2026-12-07 and 2026-12-08. Not aliases: "מבוא נגבה" and "סמטת נורדאו" (other streets),
-    # "כיכר איינשטיין" (a square), "ויטל חיים" (not approved yet).
+    # "כיכר איינשטיין" (a square), "מאוריציו ויטלה" (another street).
     assert APPROVED_ALIASES == {
         "givatayim": {"דרך יצחק רבין": ["יצחק רבין"]},
         "ramat_gan": {
@@ -450,12 +450,23 @@ def test_the_aliases_are_exactly_the_approved_ones():
             "שדרות בן-גוריון": ["שדרות דוד בן גוריון"],
             "לה גוארדיה": ["לה גווארדיה"],
             "דרך השלום": ["השלום"],
+            "ויטל": ["ויטל חיים"],
         },
     }
 
 
-def test_vital_has_no_alias_until_approved():
-    assert "ויטל" not in APPROVED_ALIASES.get("tel_aviv", {})
+def test_vital_is_found_through_its_approved_alias_with_geometry():
+    # Approved 2026-12-08: "ויטל חיים" touches the Florentin lines; "מאוריציו ויטלה" is about 5 km away.
+    assert APPROVED_ALIASES["tel_aviv"]["ויטל"] == ["ויטל חיים"]
+    response = {
+        "elements": [
+            way(1, "ויטל חיים", "residential", [(32.0559, 34.7677), (32.0561, 34.7679)]),
+            way(2, "מאוריציו ויטלה", "residential", [(32.1017, 34.7909), (32.1018, 34.7911)]),
+        ]
+    }
+    lines, unmatched = parse_overpass(response, ["ויטל"], APPROVED_ALIASES["tel_aviv"])
+    assert [line["osm_way"] for line in lines["ויטל"]] == [1]
+    assert unmatched == {}
 
 
 def test_every_alias_is_a_list_of_names_for_a_street_of_its_city_in_locations():
