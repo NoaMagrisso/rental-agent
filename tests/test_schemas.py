@@ -92,6 +92,7 @@ def make_details(**overrides) -> ApartmentDetails:
         "built_area_sqm": 75,
         "floor": 2,
         "total_floors": 4,
+        "balcony_sqm": None,
     }
     values.update(overrides)
     return ApartmentDetails(**values)
@@ -131,6 +132,28 @@ def test_area_given_as_a_whole_float_is_stored_as_an_int(field):
     value = getattr(make_details(**{field: 72.0}), field)
     assert value == 72
     assert type(value) is int
+
+
+def test_no_balcony_and_balcony_not_stated_are_different():
+    # 0 = the listing says there is no balcony; None = the listing does not say.
+    no_balcony = make_details(balcony_sqm=0).balcony_sqm
+    not_stated = make_details(balcony_sqm=None).balcony_sqm
+    assert no_balcony == 0
+    assert not_stated is None
+    assert no_balcony != not_stated
+
+
+def test_negative_balcony_area_is_rejected():
+    with pytest.raises(ValidationError):
+        make_details(balcony_sqm=-1)
+
+
+def test_balcony_area_that_is_left_out_is_rejected():
+    # "Not stated" is written as None on purpose; a field that is forgotten is not filled in silently.
+    values = make_details().model_dump()
+    del values["balcony_sqm"]
+    with pytest.raises(ValidationError):
+        ApartmentDetails(**values)
 
 
 @pytest.mark.parametrize("floor", [-1, 0])
