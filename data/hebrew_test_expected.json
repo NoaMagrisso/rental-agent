@@ -1,82 +1,62 @@
 {
   "L01": {
     "rent_monthly": 8200,
-    "vaad_included": "yes",
-    "vaad_monthly": null,
-    "arnona_amount": 400,
-    "arnona_period_months": 2,
-    "broker_fee": "no"
+    "vaad":       {"status": "included", "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "extra",    "amount": 400,  "period_months": 2,    "wording": null},
+    "broker_fee": {"status": "none",     "amount": null, "period_months": null, "wording": null}
   },
   "L02": {
     "rent_monthly": 6900,
-    "vaad_included": "no",
-    "vaad_monthly": 250,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "no"
+    "vaad":       {"status": "extra",    "amount": 250,  "period_months": null, "wording": null},
+    "arnona":     {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "none",     "amount": null, "period_months": null, "wording": null}
   },
   "L03": {
     "rent_monthly": 11500,
-    "vaad_included": "no",
-    "vaad_monthly": null,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "unknown"
+    "vaad":       {"status": "extra",    "amount": null, "period_months": null, "wording": "סמלי"},
+    "arnona":     {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "unknown",  "amount": null, "period_months": null, "wording": null}
   },
   "L04": {
     "rent_monthly": 7400,
-    "vaad_included": "unknown",
-    "vaad_monthly": null,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "unknown"
+    "vaad":       {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "unknown",  "amount": null, "period_months": null, "wording": null}
   },
   "L05": {
     "rent_monthly": 5200,
-    "vaad_included": "yes",
-    "vaad_monthly": null,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "unknown"
+    "vaad":       {"status": "included", "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "included", "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "unknown",  "amount": null, "period_months": null, "wording": null}
   },
   "L06": {
     "rent_monthly": 12000,
-    "vaad_included": "no",
-    "vaad_monthly": 180,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "yes"
+    "vaad":       {"status": "extra",    "amount": 180,  "period_months": null, "wording": null},
+    "arnona":     {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "extra",    "amount": null, "period_months": null, "wording": "חודש שכירות"}
   },
   "L07": {
     "rent_monthly": 7800,
-    "vaad_included": "yes",
-    "vaad_monthly": null,
-    "arnona_amount": 350,
-    "arnona_period_months": 1,
-    "broker_fee": "no"
+    "vaad":       {"status": "included", "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "extra",    "amount": 350,  "period_months": 1,    "wording": null},
+    "broker_fee": {"status": "none",     "amount": null, "period_months": null, "wording": null}
   },
   "L08": {
     "rent_monthly": 9500,
-    "vaad_included": "no",
-    "vaad_monthly": null,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "unknown"
+    "vaad":       {"status": "extra",    "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "extra",    "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "unknown",  "amount": null, "period_months": null, "wording": null}
   },
   "L09": {
     "rent_monthly": 7000,
-    "vaad_included": "unknown",
-    "vaad_monthly": null,
-    "arnona_amount": 520,
-    "arnona_period_months": 2,
-    "broker_fee": "no"
+    "vaad":       {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "extra",    "amount": 520,  "period_months": 2,    "wording": null},
+    "broker_fee": {"status": "none",     "amount": null, "period_months": null, "wording": null}
   },
   "L10": {
     "rent_monthly": 8600,
-    "vaad_included": "unknown",
-    "vaad_monthly": null,
-    "arnona_amount": null,
-    "arnona_period_months": null,
-    "broker_fee": "yes"
+    "vaad":       {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "arnona":     {"status": "unknown",  "amount": null, "period_months": null, "wording": null},
+    "broker_fee": {"status": "extra",    "amount": null, "period_months": null, "wording": null}
   }
 }

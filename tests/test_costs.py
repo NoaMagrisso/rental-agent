@@ -2,35 +2,191 @@
 
 import pytest
 
-from costs import arnona_per_month
+import costs as c
+from costs import monthly_amount, total_monthly_cost
+from schemas import CostItem, Costs
 
 
-def test_bimonthly_arnona_is_halved():
-    assert arnona_per_month(amount=400, period_months=2) == 200
+def item(status: str = "unknown", amount=None, period_months=None, wording=None) -> CostItem:
+    return CostItem(status=status, amount=amount, period_months=period_months, wording=wording)
 
 
-def test_monthly_arnona_stays_the_same():
-    assert arnona_per_month(amount=350, period_months=1) == 350
+def make_costs(**overrides) -> Costs:
+    """A plain listing: rent 8,000, no broker fee, nothing else known. Each test changes only what it is about."""
+    values = {
+        "rent_monthly": 8000,
+        "vaad": item("unknown"),
+        "arnona": item("unknown"),
+        "broker_fee": item("none"),
+        "evidence": "",
+    }
+    values.update(overrides)
+    return Costs(**values)
 
 
-def test_yearly_arnona_is_divided_by_twelve():
-    assert arnona_per_month(amount=4800, period_months=12) == 400
+# --- monthly_amount ---
 
 
-def test_no_arnona_in_listing_gives_none():
-    assert arnona_per_month(amount=None, period_months=None) is None
+def test_bimonthly_amount_is_halved():
+    assert monthly_amount(amount=400, period_months=2) == 200
+
+
+def test_monthly_amount_stays_the_same():
+    assert monthly_amount(amount=350, period_months=1) == 350
+
+
+def test_yearly_amount_is_divided_by_twelve():
+    assert monthly_amount(amount=4800, period_months=12) == 400
+
+
+def test_no_amount_and_no_period_gives_none():
+    assert monthly_amount(amount=None, period_months=None) is None
 
 
 def test_amount_without_period_is_not_guessed():
-    # "ארנונה 400" with no period: we do not assume monthly or bi-monthly.
-    assert arnona_per_month(amount=400, period_months=None) is None
+    assert monthly_amount(amount=400, period_months=None) is None
 
 
 def test_period_without_amount_gives_none():
-    assert arnona_per_month(amount=None, period_months=2) is None
+    assert monthly_amount(amount=None, period_months=2) is None
 
 
 @pytest.mark.parametrize("bad_period", [0, -1])
 def test_period_below_one_month_is_rejected(bad_period):
     with pytest.raises(ValueError):
-        arnona_per_month(amount=400, period_months=bad_period)
+        monthly_amount(amount=400, period_months=bad_period)
+
+
+# --- vaad ---
+
+
+def test_vaad_included_adds_nothing():
+    result = total_monthly_cost(make_costs(rent_monthly=8200, vaad=item("included")))
+    assert result.total == 8200
+    assert result.lines["vaad"].note == c.NOTE_INCLUDED
+
+
+def test_vaad_extra_with_amount_is_added():
+    result = total_monthly_cost(make_costs(rent_monthly=6900, vaad=item("extra", amount=250)))
+    assert result.total == 7150
+    assert result.lines["vaad"].added_to_total == 250
+    assert result.lines["vaad"].note == c.NOTE_ADDED
+
+
+def test_vaad_amount_without_period_is_treated_as_monthly():
+    # A vaad amount with no period is monthly by convention; the assumption lives in COST_RULES.
+    result = total_monthly_cost(make_costs(vaad=item("extra", amount=180)))
+    assert result.lines["vaad"].monthly == 180
+
+
+def test_vaad_with_a_written_period_uses_it():
+    result = total_monthly_cost(make_costs(vaad=item("extra", amount=600, period_months=2)))
+    assert result.lines["vaad"].monthly == 300
+    assert result.total == 8300
+
+
+def test_symbolic_vaad_adds_nothing_and_keeps_the_wording():
+    # "ועד סמלי": there is a vaad on top of the rent, but no number to add.
+    result = total_monthly_cost(make_costs(rent_monthly=11500, vaad=item("extra", wording="סמלי")))
+    assert result.total == 11500
+    assert result.lines["vaad"].note == c.NOTE_AMOUNT_MISSING
+    assert result.lines["vaad"].wording == "סמלי"
+
+
+def test_vaad_unknown_adds_nothing_but_is_noted():
+    result = total_monthly_cost(make_costs(vaad=item("unknown")))
+    assert result.total == 8000
+    assert result.lines["vaad"].note == c.NOTE_UNKNOWN
+
+
+# --- broker fee ---
+
+
+def test_broker_fee_without_amount_is_one_month_rent_spread_over_twelve_months():
+    result = total_monthly_cost(make_costs(rent_monthly=8400, broker_fee=item("extra")))
+    assert result.lines["broker_fee"].monthly == 700
+    assert result.total == 9100
+    assert result.lines["broker_fee"].note == c.NOTE_ADDED_ESTIMATED
+
+
+def test_broker_fee_with_a_written_amount_uses_it_instead_of_the_assumption():
+    result = total_monthly_cost(make_costs(rent_monthly=8400, broker_fee=item("extra", amount=6000)))
+    assert result.lines["broker_fee"].monthly == 500
+    assert result.total == 8900
+    assert result.lines["broker_fee"].note == c.NOTE_ADDED
+
+
+def test_no_broker_fee_adds_nothing():
+    result = total_monthly_cost(make_costs(broker_fee=item("none")))
+    assert result.total == 8000
+    assert result.lines["broker_fee"].note == c.NOTE_NONE
+
+
+def test_unknown_broker_fee_adds_nothing_but_is_noted():
+    result = total_monthly_cost(make_costs(broker_fee=item("unknown")))
+    assert result.total == 8000
+    assert result.lines["broker_fee"].note == c.NOTE_UNKNOWN
+
+
+# --- arnona ---
+
+
+def test_arnona_is_reported_but_not_in_total_by_default():
+    result = total_monthly_cost(make_costs(arnona=item("extra", amount=400, period_months=2)))
+    assert result.total == 8000
+    assert result.lines["arnona"].monthly == 200
+    assert result.lines["arnona"].note == c.NOTE_SHOWN_SEPARATELY
+
+
+def test_arnona_is_added_when_the_budget_includes_it():
+    listing = make_costs(arnona=item("extra", amount=400, period_months=2))
+    result = total_monthly_cost(listing, also_include=("arnona",))
+    assert result.total == 8200
+    assert result.lines["arnona"].note == c.NOTE_ADDED
+
+
+def test_arnona_amount_without_period_is_not_guessed():
+    # Arnona is often billed bi-monthly, so "ארנונה 400" alone is not assumed to be monthly.
+    result = total_monthly_cost(make_costs(arnona=item("extra", amount=400)), also_include=("arnona",))
+    assert result.total == 8000
+    assert result.lines["arnona"].monthly is None
+    assert result.lines["arnona"].note == c.NOTE_AMOUNT_MISSING
+
+
+def test_unknown_arnona_is_never_added_even_when_requested():
+    result = total_monthly_cost(make_costs(), also_include=("arnona",))
+    assert result.total == 8000
+    assert result.lines["arnona"].note == c.NOTE_UNKNOWN
+
+
+# --- everything together, and edge cases ---
+
+
+def test_all_parts_add_up():
+    listing = make_costs(
+        rent_monthly=12000,
+        vaad=item("extra", amount=180),
+        arnona=item("extra", amount=600, period_months=2),
+        broker_fee=item("extra"),
+    )
+    result = total_monthly_cost(listing, also_include=("arnona",))
+    # 12000 rent + 180 vaad + 1000 broker (12000 / 12) + 300 arnona (600 / 2)
+    assert result.total == 13480
+
+
+def test_missing_rent_gives_no_total():
+    result = total_monthly_cost(make_costs(rent_monthly=None, broker_fee=item("extra")))
+    assert result.total is None
+    # Without rent there is nothing to estimate the broker fee from.
+    assert result.lines["broker_fee"].note == c.NOTE_AMOUNT_MISSING
+
+
+def test_unknown_cost_name_is_rejected():
+    with pytest.raises(ValueError):
+        total_monthly_cost(make_costs(), also_include=("parking",))
+
+
+def test_every_cost_in_the_rules_exists_in_the_schema():
+    # Guards the "two lines to add a cost" promise: a rule without a schema field would crash at runtime.
+    for name in c.COST_RULES:
+        assert name in Costs.model_fields

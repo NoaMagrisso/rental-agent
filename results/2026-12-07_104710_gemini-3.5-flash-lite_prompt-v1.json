@@ -1,0 +1,367 @@
+{
+  "run_at": "2026-12-07T10:47:10",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "v1",
+  "prompt_template": "Extract the costs from this Hebrew rental listing. If something is not written, answer 'unknown' or null. Do not guess.\n\nListing:\n{listing_text}",
+  "schema": {
+    "$defs": {
+      "CostItem": {
+        "description": "One cost that may come on top of the rent. Unknown stays unknown, never guessed.",
+        "properties": {
+          "status": {
+            "description": "included = already inside the rent. extra = paid on top of the rent. none = the listing says explicitly that this cost does not exist. unknown = not mentioned, or not clear.",
+            "enum": [
+              "included",
+              "extra",
+              "none",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amount in ILS exactly as written. Null if no number is written.",
+            "title": "Amount"
+          },
+          "period_months": {
+            "anyOf": [
+              {
+                "maximum": 12,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Number of months the amount covers, only if the listing states it: 1 = monthly, 2 = bi-monthly. Null if not stated.",
+            "title": "Period Months"
+          },
+          "wording": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The listing's own Hebrew words about the size of this cost when no number is written, for example 'סמלי'. Null otherwise.",
+            "title": "Wording"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CostItem",
+        "type": "object"
+      }
+    },
+    "description": "Costs found in the listing text.",
+    "properties": {
+      "rent_monthly": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Rent in ILS per month",
+        "title": "Rent Monthly"
+      },
+      "vaad": {
+        "$ref": "#/$defs/CostItem",
+        "description": "Building maintenance fee (vaad bayit)"
+      },
+      "arnona": {
+        "$ref": "#/$defs/CostItem",
+        "description": "Municipal tax (arnona)"
+      },
+      "broker_fee": {
+        "$ref": "#/$defs/CostItem",
+        "description": "Broker fee (dmei tivuch) paid by the renter"
+      },
+      "evidence": {
+        "description": "Short Hebrew quote the answer relies on",
+        "title": "Evidence",
+        "type": "string"
+      }
+    },
+    "required": [
+      "vaad",
+      "arnona",
+      "broker_fee",
+      "evidence"
+    ],
+    "title": "Costs",
+    "type": "object"
+  },
+  "listings_file": "data/hebrew_test_listings.json",
+  "listings_count": 10,
+  "compared_fields": [
+    "rent_monthly",
+    "vaad.status",
+    "vaad.amount",
+    "vaad.period_months",
+    "arnona.status",
+    "arnona.amount",
+    "arnona.period_months",
+    "broker_fee.status",
+    "broker_fee.amount",
+    "broker_fee.period_months"
+  ],
+  "wording_fields": [
+    "vaad.wording",
+    "arnona.wording",
+    "broker_fee.wording"
+  ],
+  "correct_fields": 99,
+  "total_fields": 102,
+  "api_calls": 10,
+  "cache_hits": 0,
+  "mismatches": {
+    "L06": [
+      "broker_fee.wording: expected text containing 'חודש שכירות', got None"
+    ],
+    "L10": [
+      "vaad.status: expected 'unknown', got 'included'",
+      "arnona.status: expected 'unknown', got 'included'"
+    ]
+  },
+  "outputs": {
+    "L01": {
+      "rent_monthly": 8200,
+      "vaad": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "extra",
+        "amount": 400,
+        "period_months": 2,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "none",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "8,200 ש\"ח כולל ועד בית. ארנונה 400 לחודשיים. ללא תיווך!!"
+    },
+    "L02": {
+      "rent_monthly": 6900,
+      "vaad": {
+        "status": "extra",
+        "amount": 250,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "none",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "6,900 לחודש, לא כולל ועד בית (250 ש\"ח). מפרטי."
+    },
+    "L03": {
+      "rent_monthly": 11500,
+      "vaad": {
+        "status": "extra",
+        "amount": null,
+        "period_months": null,
+        "wording": "סמלי"
+      },
+      "arnona": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "11,500 ש\"ח. ועד סמלי"
+    },
+    "L04": {
+      "rent_monthly": 7400,
+      "vaad": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "7,400 שח"
+    },
+    "L05": {
+      "rent_monthly": 5200,
+      "vaad": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "5,200 כולל הכל"
+    },
+    "L06": {
+      "rent_monthly": 12000,
+      "vaad": {
+        "status": "extra",
+        "amount": 180,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "extra",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "12,000 ש\"ח. ועד בית 180. דמי תיווך חודש שכירות + מע\"מ."
+    },
+    "L07": {
+      "rent_monthly": 7800,
+      "vaad": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "extra",
+        "amount": 350,
+        "period_months": 1,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "none",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "7800 שח, ועד בייט כלול במחיר, בלי תיוך, ארנונה בערך 350 לחודש"
+    },
+    "L08": {
+      "rent_monthly": 9500,
+      "vaad": {
+        "status": "extra",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "extra",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "המחיר אינו כולל ארנונה וועד"
+    },
+    "L09": {
+      "rent_monthly": 7000,
+      "vaad": {
+        "status": "unknown",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "extra",
+        "amount": 520,
+        "period_months": 2,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "none",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "7,000 ש\"ח. ללא עמלת תיווך לשוכר! ארנונה דו חודשית 520"
+    },
+    "L10": {
+      "rent_monthly": 8600,
+      "vaad": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "arnona": {
+        "status": "included",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "broker_fee": {
+        "status": "extra",
+        "amount": null,
+        "period_months": null,
+        "wording": null
+      },
+      "evidence": "שכ\"ד 8,600. חשבונות כלולים. תיווך."
+    }
+  }
+}

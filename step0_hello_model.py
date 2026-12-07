@@ -7,13 +7,14 @@ Run:
     python step0_hello_model.py
 """
 
-from schemas import Costs
 from llm_client import generate_structured
+from schemas import Costs
 
 LISTING = (
     "דירת 3 חדרים מוארת ושקטה ברמת גן, קומה 2 עם מעלית. "
     "8,200 ש\"ח כולל ועד בית. ארנונה 400 לחודשיים. ללא תיווך!!"
 )
+
 
 PROMPT = (
     "Extract the costs from this Hebrew rental listing. "

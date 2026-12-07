@@ -32,11 +32,27 @@ PROMPT_TEMPLATE = (
     "Listing:\n{listing_text}"
 )
 
-COMPARED_FIELDS = ["rent_monthly", "vaad_included", "vaad_monthly", "arnona_amount", "arnona_period_months", "broker_fee"]
+COST_NAMES = ["vaad", "arnona", "broker_fee"]
+
+# Compared exactly. A dotted name means a field inside a cost, e.g. "vaad.status".
+COMPARED_FIELDS = ["rent_monthly"] + [
+    f"{cost}.{part}" for cost in COST_NAMES for part in ("status", "amount", "period_months")
+]
+# "wording" is free text, so it is not compared exactly. It is checked only where the
+# answer sheet expects one, and passes when the expected words appear in the model's answer.
+WORDING_FIELDS = [f"{cost}.wording" for cost in COST_NAMES]
 
 
 def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def get_field(record: dict, dotted_name: str):
+    """Read "vaad.status" from {"vaad": {"status": ...}}."""
+    value = record
+    for key in dotted_name.split("."):
+        value = value[key]
+    return value
 
 
 def build_prompt(listing_text: str) -> str:
@@ -70,11 +86,22 @@ def main() -> None:
 
         mismatches = []
         for field in COMPARED_FIELDS:
+            want, have = get_field(expected[listing_id], field), get_field(got, field)
             total_fields += 1
-            if got[field] == expected[listing_id][field]:
+            if have == want:
                 correct_fields += 1
             else:
-                mismatches.append(f"{field}: expected {expected[listing_id][field]!r}, got {got[field]!r}")
+                mismatches.append(f"{field}: expected {want!r}, got {have!r}")
+
+        for field in WORDING_FIELDS:
+            want, have = get_field(expected[listing_id], field), get_field(got, field)
+            if want is None:
+                continue
+            total_fields += 1
+            if have is not None and want in have:
+                correct_fields += 1
+            else:
+                mismatches.append(f"{field}: expected text containing {want!r}, got {have!r}")
 
         status = "OK" if not mismatches else "MISMATCH"
         print(f"{listing_id}  {status}")
@@ -92,6 +119,7 @@ def main() -> None:
         "listings_file": LISTINGS_FILE.as_posix(),
         "listings_count": len(listings),
         "compared_fields": COMPARED_FIELDS,
+        "wording_fields": WORDING_FIELDS,
         "correct_fields": correct_fields,
         "total_fields": total_fields,
         "api_calls": stats["api_calls"],

@@ -1,10 +1,58 @@
-"""Deterministic cost rules. Everything here is plain code covered by unit tests."""
+"""Deterministic cost rules. Everything here is plain code covered by unit tests.
 
+Every cost has the same shape (schemas.CostItem). What differs between costs
+lives in one table, COST_RULES, so adding a cost means adding a row, not new logic.
+"""
+
+from dataclasses import dataclass
 from typing import Optional
 
+from schemas import CostItem, Costs
 
-def arnona_per_month(amount: Optional[int], period_months: Optional[int]) -> Optional[float]:
-    """Convert an arnona amount to a monthly figure.
+LEASE_MONTHS = 12  # a one-time cost is spread over a 12-month lease
+
+# in_total:               counted against the renter's ceiling by default
+# one_time:               paid once and spread over the lease, instead of every month
+# default_period_months:  used when the listing gives an amount without a period (None = do not assume)
+# default_months_of_rent: used when a one-time cost has no amount (None = do not assume)
+COST_RULES = {
+    "vaad":       {"in_total": True,  "one_time": False, "default_period_months": 1,    "default_months_of_rent": None},
+    "arnona":     {"in_total": False, "one_time": False, "default_period_months": None, "default_months_of_rent": None},
+    "broker_fee": {"in_total": True,  "one_time": True,  "default_period_months": None, "default_months_of_rent": 1},
+}
+
+# Notes attached to each cost line. The agent turns them into Hebrew sentences for the renter.
+NOTE_INCLUDED = "included_in_rent"
+NOTE_NONE = "no_such_cost"
+NOTE_UNKNOWN = "unknown"
+NOTE_ADDED = "added_to_total"
+NOTE_ADDED_ESTIMATED = "added_to_total_estimated"
+NOTE_AMOUNT_MISSING = "extra_but_amount_missing"
+NOTE_SHOWN_SEPARATELY = "shown_separately"
+
+
+@dataclass
+class CostLine:
+    """What happened with one cost."""
+
+    status: str
+    monthly: Optional[float]  # monthly figure when it is known, even if it is not part of the total
+    added_to_total: float
+    note: str
+    wording: Optional[str]  # the listing's own words, e.g. "סמלי"
+
+
+@dataclass
+class CostBreakdown:
+    """The monthly cost of a listing, split into its parts."""
+
+    total: Optional[float]  # what is compared with the renter's ceiling; None if the rent is unknown
+    rent: Optional[int]
+    lines: dict[str, CostLine]
+
+
+def monthly_amount(amount: Optional[int], period_months: Optional[int]) -> Optional[float]:
+    """Convert an amount that covers several months to a monthly figure.
 
     Returns None when the amount or its period is unknown: an unknown
     value stays unknown and is never guessed.
@@ -14,3 +62,51 @@ def arnona_per_month(amount: Optional[int], period_months: Optional[int]) -> Opt
     if period_months < 1:
         raise ValueError(f"period_months must be at least 1, got {period_months}")
     return amount / period_months
+
+
+def _monthly_and_estimated(item: CostItem, rule: dict, rent: Optional[int]) -> tuple[Optional[float], bool]:
+    """Monthly figure of an extra cost, and whether it rests on an assumption instead of a written amount."""
+    if rule["one_time"]:
+        if item.amount is not None:
+            return item.amount / LEASE_MONTHS, False
+        if rule["default_months_of_rent"] is not None and rent is not None:
+            return rent * rule["default_months_of_rent"] / LEASE_MONTHS, True
+        return None, False
+    period = item.period_months if item.period_months is not None else rule["default_period_months"]
+    return monthly_amount(item.amount, period), False
+
+
+def _cost_line(item: CostItem, rule: dict, rent: Optional[int], in_total: bool) -> CostLine:
+    simple_notes = {"included": NOTE_INCLUDED, "none": NOTE_NONE, "unknown": NOTE_UNKNOWN}
+    if item.status in simple_notes:
+        return CostLine(item.status, None, 0.0, simple_notes[item.status], item.wording)
+
+    monthly, estimated = _monthly_and_estimated(item, rule, rent)
+    if monthly is None:
+        return CostLine(item.status, None, 0.0, NOTE_AMOUNT_MISSING, item.wording)
+    if not in_total:
+        return CostLine(item.status, monthly, 0.0, NOTE_SHOWN_SEPARATELY, item.wording)
+    note = NOTE_ADDED_ESTIMATED if estimated else NOTE_ADDED
+    return CostLine(item.status, monthly, monthly, note, item.wording)
+
+
+def total_monthly_cost(costs: Costs, also_include: tuple[str, ...] = ()) -> CostBreakdown:
+    """Compute the monthly cost that is compared with the renter's ceiling.
+
+    also_include names costs that are outside the total by default but that this
+    renter's budget does cover, for example ("arnona",).
+    """
+    for name in also_include:
+        if name not in COST_RULES:
+            raise ValueError(f"unknown cost name: {name}")
+
+    lines = {}
+    for name, rule in COST_RULES.items():
+        in_total = rule["in_total"] or name in also_include
+        lines[name] = _cost_line(getattr(costs, name), rule, costs.rent_monthly, in_total)
+
+    if costs.rent_monthly is None:
+        return CostBreakdown(total=None, rent=None, lines=lines)
+
+    total = costs.rent_monthly + sum(line.added_to_total for line in lines.values())
+    return CostBreakdown(total=total, rent=costs.rent_monthly, lines=lines)
