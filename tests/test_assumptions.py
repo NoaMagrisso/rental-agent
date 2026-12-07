@@ -142,3 +142,5 @@ def test_some_real_values():
     assert values[("property_type", "studio_or_loft", "share, 2 rooms and up")] == 0
     assert values[item("reference date")] == date(2026, 12, 7)
     assert values[item("cost amounts rounding, ILS (arnona, vaad, parking)")] == 10
+    assert values[item("vaad: part of the neighborhood's range used, no towers in V1")] == Fraction(1, 2)
+    assert values[item("vaad: noise around the position, ± part of the used range")] == Fraction(1, 10)

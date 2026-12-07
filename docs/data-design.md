@@ -377,6 +377,10 @@ In step 1.2, the skeleton holds the truth: every feature is yes or no and every 
 | Rounding | To the nearest 50; exactly halfway goes up. Exact arithmetic: the base in whole shekels, coefficients as fractions | section 4 |
 | Not produced | `"—"` and rare-supply cells; no elevator on floor 5 or higher | section 4 |
 | Coefficients use | The true facts, not what is written in the fields | decision |
+| Arnona | Placed in the neighborhood's range by built area, linearly between the smallest and largest built areas of the corpus. No noise. Rounded to 10 | range: `price_source.md`, section 2; placement: our decision, no source |
+| Vaad | Placed by building: the average of the floor count's position in its range and the elevator (1 or 0), moved by ±10% noise. Only the lower 50% of the neighborhood's range is used, because its upper end looks like towers, which V1 does not produce. Rounded to 10 | range: `price_source.md`, section 2; placement, 50% and 10%: our decision, no source |
+
+The arnona slope is flatter than in reality: in a 650–950 range, an 85 sqm apartment pays about 20% more than a 28 sqm one, where a per-sqm tariff would charge about three times as much. That is the price of staying inside the source's neighborhood range.
 
 ### 6.4 Decisions and what was rejected
 

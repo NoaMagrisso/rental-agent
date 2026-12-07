@@ -72,6 +72,8 @@ _SINGLE_SHARES = [
     "pets_allowed yes",
     "roommates_allowed yes",
     "long_term yes",
+    "vaad: part of the neighborhood's range used, no towers in V1",
+    "vaad: noise around the position, ± part of the used range",
 ]
 
 _RANGES = [

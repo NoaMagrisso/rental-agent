@@ -143,13 +143,15 @@ Condition does not affect the price in V1.
 | parking, when there is a spot: included | 50% |
 | parking, when there is a spot: extra | 50% |
 | parking amount when extra, ILS per month (source: price_source, section 3) | 700–1300 |
-| arnona | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded as in the row below |
-| vaad | extra; monthly amount uniform in the neighborhood's range (source: price_source, section 2), rounded as in the row below. "1,800+" is read as 1,800 |
+| arnona | extra, monthly. Our decision, no source (2026-12-07): placed in the neighborhood's range (source: price_source, section 2) by built area. t = (built_area_sqm − smallest) / (largest − smallest), with the smallest and largest built areas of section 4; amount = low + t × (high − low). No noise. Rounded as in the last row |
+| vaad | extra, monthly. Our decision, no source (2026-12-07): placed in the neighborhood's range (source: price_source, section 2) by building. t = ((total_floors − lowest) / (highest − lowest) + elevator) / 2, with the total_floors range of section 5 and elevator 1 or 0. t moves by the noise below and is clipped to 0–1; amount = low + t × used part × (high − low). Rounded as in the last row. "1,800+" is read as 1,800 |
+| vaad: part of the neighborhood's range used, no towers in V1 | 50% |
+| vaad: noise around the position, ± part of the used range | 10% |
 | cost amounts rounding, ILS (arnona, vaad, parking) | 10 |
 
 The parking range in the source is written for Tel Aviv and part of Givatayim; for Ramat Gan it may be too high.
 
-The source does not say what places an apartment within the arnona or vaad range. The amount is drawn uniformly in the range, independent of area, elevator or building type. In reality arnona is charged by area.
+The source does not say what places an apartment within the arnona or vaad range. Tying arnona to area and vaad to the building is our decision. The formulas are linear; the equal weights of floors and elevator, the 50% used part and the 10% noise are arbitrary. The upper ends of the vaad ranges look like towers with a management company, which V1 does not produce; hence only the lower half is used. The arnona slope is flatter than in reality: in the 650–950 range, an 85 sqm apartment pays about 20% more than a 28 sqm one, where a per-sqm tariff would charge about three times as much. That is the price of staying inside the neighborhood's range.
 
 ## 11. Advertiser and broker fee
 
