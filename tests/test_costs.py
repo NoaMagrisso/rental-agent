@@ -7,8 +7,10 @@ from costs import monthly_amount, total_monthly_cost
 from schemas import CostItem, Costs
 
 
-def item(status: str = "unknown", amount=None, period_months=None, wording=None) -> CostItem:
-    return CostItem(status=status, amount=amount, period_months=period_months, wording=wording)
+def item(status: str = "unknown", amount=None, period_months=None, months_of_rent=None, wording=None) -> CostItem:
+    return CostItem(
+        status=status, amount=amount, period_months=period_months, months_of_rent=months_of_rent, wording=wording
+    )
 
 
 def make_costs(**overrides) -> Costs:
@@ -116,6 +118,25 @@ def test_broker_fee_with_a_written_amount_uses_it_instead_of_the_assumption():
     assert result.lines["broker_fee"].note == c.NOTE_ADDED
 
 
+def test_broker_fee_stated_as_one_month_of_rent_is_not_an_estimate():
+    # "דמי תיווך חודש שכירות": the listing says it, so nothing is assumed.
+    result = total_monthly_cost(make_costs(rent_monthly=8400, broker_fee=item("extra", months_of_rent=1)))
+    assert result.lines["broker_fee"].monthly == 700
+    assert result.total == 9100
+    assert result.lines["broker_fee"].note == c.NOTE_ADDED
+
+
+def test_broker_fee_of_half_a_month_of_rent():
+    result = total_monthly_cost(make_costs(rent_monthly=8400, broker_fee=item("extra", months_of_rent=0.5)))
+    assert result.lines["broker_fee"].monthly == 350
+    assert result.total == 8750
+
+
+def test_a_written_amount_wins_over_a_multiple_of_rent():
+    listing = make_costs(rent_monthly=8400, broker_fee=item("extra", amount=6000, months_of_rent=1))
+    assert total_monthly_cost(listing).lines["broker_fee"].monthly == 500
+
+
 def test_no_broker_fee_adds_nothing():
     result = total_monthly_cost(make_costs(broker_fee=item("none")))
     assert result.total == 8000
@@ -177,7 +198,7 @@ def test_all_parts_add_up():
 def test_missing_rent_gives_no_total():
     result = total_monthly_cost(make_costs(rent_monthly=None, broker_fee=item("extra")))
     assert result.total is None
-    # Without rent there is nothing to estimate the broker fee from.
+    # Without rent there is nothing to compute the broker fee from.
     assert result.lines["broker_fee"].note == c.NOTE_AMOUNT_MISSING
 
 

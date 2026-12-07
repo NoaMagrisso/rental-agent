@@ -14,7 +14,7 @@ LEASE_MONTHS = 12  # a one-time cost is spread over a 12-month lease
 # in_total:               counted against the renter's ceiling by default
 # one_time:               paid once and spread over the lease, instead of every month
 # default_period_months:  used when the listing gives an amount without a period (None = do not assume)
-# default_months_of_rent: used when a one-time cost has no amount (None = do not assume)
+# default_months_of_rent: used when the listing gives neither an amount nor a multiple of the rent (None = do not assume)
 COST_RULES = {
     "vaad":       {"in_total": True,  "one_time": False, "default_period_months": 1,    "default_months_of_rent": None},
     "arnona":     {"in_total": False, "one_time": False, "default_period_months": None, "default_months_of_rent": None},
@@ -51,7 +51,7 @@ class CostBreakdown:
     lines: dict[str, CostLine]
 
 
-def monthly_amount(amount: Optional[int], period_months: Optional[int]) -> Optional[float]:
+def monthly_amount(amount: Optional[float], period_months: Optional[int]) -> Optional[float]:
     """Convert an amount that covers several months to a monthly figure.
 
     Returns None when the amount or its period is unknown: an unknown
@@ -65,15 +65,24 @@ def monthly_amount(amount: Optional[int], period_months: Optional[int]) -> Optio
 
 
 def _monthly_and_estimated(item: CostItem, rule: dict, rent: Optional[int]) -> tuple[Optional[float], bool]:
-    """Monthly figure of an extra cost, and whether it rests on an assumption instead of a written amount."""
-    if rule["one_time"]:
-        if item.amount is not None:
-            return item.amount / LEASE_MONTHS, False
-        if rule["default_months_of_rent"] is not None and rent is not None:
-            return rent * rule["default_months_of_rent"] / LEASE_MONTHS, True
+    """Monthly figure of an extra cost, and whether it rests on an assumption instead of what the listing says."""
+    # Step 1: the amount. Written as a number, written as a multiple of the rent, or assumed.
+    amount: Optional[float] = item.amount
+    estimated = False
+    if amount is None and rent is not None:
+        if item.months_of_rent is not None:
+            amount = rent * item.months_of_rent
+        elif rule["default_months_of_rent"] is not None:
+            amount = rent * rule["default_months_of_rent"]
+            estimated = True
+    if amount is None:
         return None, False
+
+    # Step 2: spread it over months.
+    if rule["one_time"]:
+        return amount / LEASE_MONTHS, estimated
     period = item.period_months if item.period_months is not None else rule["default_period_months"]
-    return monthly_amount(item.amount, period), False
+    return monthly_amount(amount, period), estimated
 
 
 def _cost_line(item: CostItem, rule: dict, rent: Optional[int], in_total: bool) -> CostLine:
