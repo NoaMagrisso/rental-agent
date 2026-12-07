@@ -93,6 +93,10 @@ def make_details(**overrides) -> ApartmentDetails:
         "floor": 2,
         "total_floors": 4,
         "balcony_sqm": None,
+        "toilets": None,
+        "showers": None,
+        "balconies": None,
+        "parking_spots": None,
     }
     values.update(overrides)
     return ApartmentDetails(**values)
@@ -152,6 +156,33 @@ def test_balcony_area_that_is_left_out_is_rejected():
     # "Not stated" is written as None on purpose; a field that is forgotten is not filled in silently.
     values = make_details().model_dump()
     del values["balcony_sqm"]
+    with pytest.raises(ValidationError):
+        ApartmentDetails(**values)
+
+
+COUNT_FIELDS = ["toilets", "showers", "balconies", "parking_spots"]
+
+
+@pytest.mark.parametrize("field", COUNT_FIELDS)
+def test_zero_and_not_stated_are_different_counts(field):
+    # 0 = the listing says there are none (e.g. no parking); None = the listing does not say.
+    zero = getattr(make_details(**{field: 0}), field)
+    not_stated = getattr(make_details(**{field: None}), field)
+    assert zero == 0
+    assert not_stated is None
+    assert zero != not_stated
+
+
+@pytest.mark.parametrize("field", COUNT_FIELDS)
+def test_negative_count_is_rejected(field):
+    with pytest.raises(ValidationError):
+        make_details(**{field: -1})
+
+
+@pytest.mark.parametrize("field", COUNT_FIELDS)
+def test_count_that_is_left_out_is_rejected(field):
+    values = make_details().model_dump()
+    del values[field]
     with pytest.raises(ValidationError):
         ApartmentDetails(**values)
 

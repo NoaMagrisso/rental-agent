@@ -93,3 +93,10 @@ class ApartmentDetails(BaseModel):
     # The balcony stands alone: it is counted in neither area_sqm nor built_area_sqm, so no rule ties them together.
     # This is how the synthetic data is defined, not a claim about how real listings count area.
     balcony_sqm: Optional[int] = Field(ge=0)
+    # Counts. None = not stated, 0 = none. Required, like balcony_sqm.
+    # No minimum of 1 for toilets or showers: that is a fact about real apartments,
+    # and a listing may still state it wrongly on purpose.
+    toilets: Optional[int] = Field(ge=0)
+    showers: Optional[int] = Field(ge=0)
+    balconies: Optional[int] = Field(ge=0)
+    parking_spots: Optional[int] = Field(ge=0)
