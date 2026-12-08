@@ -57,6 +57,7 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 - Before running the model test after a schema change, check that the Google SDK accepts the schema. It supports `ge` and `le` on numbers, not `gt` or `lt`.
 - Every model run is saved under `results/` and those files are committed. `cache/` is not in git.
 - Bump `PROMPT_VERSION` by hand whenever `PROMPT_TEMPLATE` changes.
+- Bump `WRITER_PROMPT_VERSION` (in `text_stage.py`) by hand whenever the writer instruction changes.
 - Bump `GENERATOR_VERSION` (in `generator.py`) by hand whenever a change can change a listing for the same seed: the order of the draws, a rule, an rng.
 - `generate_corpus.py` refuses to write into a corpus directory that holds files. Use `--overwrite` only with Noa's approval: a saved corpus is a committed, measured state.
 
@@ -83,6 +84,8 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 | `tests/test_text_noise_params.py` | Unit tests for reading `data/text_noise.md`, including a check that every protected word marked "test listings" appears in the test listings. |
 | `text_plan.py` | What is written where (step 1a): reads `data/text_plan.md` (`load_plan_params`) and checks every value. `plan_costs` draws the state of each cost for a listing (own rng `:plan`): what the field shows, what the writer is told (`CostPlan`), and the expected answer (`ExpectedCost`). `mentions` matches a keyword as a whole word. Never calls the model. |
 | `tests/test_text_plan.py` | Unit tests for drawing the states: each state, the conflicting amount, the rates over 2,000 draws. |
+| `text_stage.py` | The text stage, part 2a: the closed list of facts for the writer (`writer_facts`), the instruction (`writer_instruction`, `cost_line`), the check of a written text against the plan (`check_text`, every number must be allowed, the rent is forbidden), and the retry feedback. `WRITER_PROMPT_VERSION`. Never calls the model. |
+| `tests/test_text_stage.py` | Unit tests for `text_stage.py`, on generator records and fixed sentences, including a check that a text following the instruction passes for 200 listings. |
 | `data/text_plan.md` | The seven states of a cost (field against text): rates, the states allowed for each true status, vague wordings, negation wordings with their meaning, keywords, the conflicting-amount rule. Our decisions, no source. No wording is copied from the test listings. |
 | `tests/test_text_plan_params.py` | Unit tests for reading `data/text_plan.md`, including a check that no wording is copied from `data/hebrew_test_listings.json`. |
 | `data/text_noise.md` | Noise parameters: rates, abbreviations, protected words with their source. Our decisions, no source. |

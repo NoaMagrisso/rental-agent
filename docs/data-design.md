@@ -317,7 +317,8 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Wired into the generator (step 1.2e-3): each listing gets a point along its street, from its own rng, rounded to 6 decimals |
 | Saving a corpus (`generate_corpus.py`) | Built, unit-tested on temporary directories (step 1.2e-4): `listings.json`, `answers.json`, `manifest.json`, byte-identical for the same inputs. First run saved in `corpus/seed-2126/` (200 listings: Tel Aviv 91, Ramat Gan 57, Givatayim 52), byte-identical on a second run. Skeleton only: no listing text yet |
 | What is written where, costs (`text_plan.py`, `data/text_plan.md`) | Built, unit-tested (step 1a). Each cost in a listing gets one of seven states (field only, text only, both matching, both conflicting, not mentioned, vague, negation), from its own rng (`seed:index:plan`). The listing's fields show a cost only in the three field states, otherwise `unknown`; the answer sheet keeps the truth and adds the text plan with the expected answer. `GENERATOR_VERSION` 2; the saved corpus is still version 1. Features (1b) and style (1c) are deferred |
-| 567 unit tests | Pass, no model calls |
+| Text stage, part 2a (`text_stage.py`) | Built, unit-tested: the writer's closed list of facts, the instruction built from the text plan, and the check of a written text (keywords, amounts, wordings, and every number must be allowed; the rent is forbidden in the text). Not yet sent to a model |
+| 600 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
