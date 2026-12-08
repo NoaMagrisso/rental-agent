@@ -17,7 +17,7 @@ import os
 import random
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from fractions import Fraction
 from pathlib import Path
 
@@ -25,6 +25,7 @@ import pytest
 
 from assumptions import item
 from generator import (
+    GENERATOR_VERSION,
     TEXT_NOT_WRITTEN,
     AnswerRecord,
     Truth,
@@ -34,9 +35,10 @@ from generator import (
     load_street_points,
 )
 from streets import AREA_BOUNDS, EARTH_RADIUS_M, load_street_geometry
+from text_plan import STATES
 from locations import check_location
 from pricing import BUILDING_SHELTER, MAMAD, MAMAK, NO_ELEVATOR_FLOOR_3_4, round_half_up
-from schemas import Listing
+from schemas import CostItem, Listing
 
 ROOT = Path(__file__).parent.parent
 SEED = 2026
@@ -323,8 +325,8 @@ def test_balconies(corpus):
 
 
 def test_parking_cost_follows_the_parking_spots(corpus):
-    for listing, _ in corpus:
-        parking = listing.field_costs.parking
+    for listing, record in corpus:
+        parking = record.truth.field_costs.parking
         if listing.details.parking_spots == 0:
             assert parking.status == "none"
         elif parking.status == "extra":
@@ -338,7 +340,7 @@ def test_arnona_is_placed_by_built_area(corpus, sources):
     areas = [sources.assumptions[key] for key in sources.assumptions if key[0] == "rooms"]
     smallest, largest = min(low for low, _ in areas), max(high for _, high in areas)
     for listing, record in corpus:
-        p, cost = record.arnona, listing.field_costs.arnona
+        p, cost = record.arnona, record.truth.field_costs.arnona
         low, high = sources.monthly_costs[listing.location.city][listing.location.neighborhood]["arnona"]
         assert (p.low, p.high) == (low, high)
         position = Fraction(listing.details.built_area_sqm - smallest, largest - smallest)
@@ -349,9 +351,9 @@ def test_arnona_is_placed_by_built_area(corpus, sources):
 
 def test_arnona_does_not_go_down_as_the_area_goes_up_within_a_neighborhood(corpus):
     by_neighborhood = defaultdict(list)
-    for listing, _ in corpus:
+    for listing, record in corpus:
         key = (listing.location.city, listing.location.neighborhood)
-        by_neighborhood[key].append((listing.details.built_area_sqm, listing.field_costs.arnona.amount))
+        by_neighborhood[key].append((listing.details.built_area_sqm, record.truth.field_costs.arnona.amount))
     for pairs in by_neighborhood.values():
         amounts = [amount for _, amount in sorted(pairs)]
         assert amounts == sorted(amounts)
@@ -362,7 +364,7 @@ def test_vaad_is_placed_by_building_with_noise_in_the_lower_part_of_the_range(co
     used = a(sources, "vaad: part of the neighborhood's range used, no towers in V1")
     noise = a(sources, "vaad: noise around the position, ± part of the used range")
     for listing, record in corpus:
-        p, cost = record.vaad, listing.field_costs.vaad
+        p, cost = record.vaad, record.truth.field_costs.vaad
         low, high = sources.monthly_costs[listing.location.city][listing.location.neighborhood]["vaad"]
         assert (p.low, p.high) == (low, high) and p.used_part == float(used)
         elevator = 1 if listing.features.elevator == "yes" else 0
@@ -376,8 +378,8 @@ def test_vaad_is_placed_by_building_with_noise_in_the_lower_part_of_the_range(co
 
 
 def test_broker_fee_follows_the_advertiser(corpus):
-    for listing, _ in corpus:
-        fee = listing.field_costs.broker_fee
+    for listing, record in corpus:
+        fee = record.truth.field_costs.broker_fee
         if listing.publication.advertiser_type == "private":
             assert fee.status == "none"
         else:
@@ -392,11 +394,12 @@ def test_dates_are_inside_their_windows(corpus, sources):
 
 
 def test_nothing_in_the_truth_is_unknown(corpus):
-    for listing, _ in corpus:
-        dumped = listing.model_dump_json()
+    # The truth, not the listing: from step 1a a shown cost can be unknown.
+    for _, record in corpus:
+        dumped = record.truth.model_dump_json()
         assert '"unknown"' not in dumped
-        d = listing.details
-        for value in (d.balcony_sqm, d.toilets, d.showers, d.balconies, d.parking_spots, listing.entry.entry_date):
+        d = record.truth.details
+        for value in (d.balcony_sqm, d.toilets, d.showers, d.balconies, d.parking_spots, record.truth.entry.entry_date):
             assert value is not None
 
 
@@ -422,10 +425,62 @@ def test_the_price_coefficients_follow_the_true_features(corpus):
 
 
 def test_the_record_holds_the_truth_of_the_listing(corpus):
+    # Every part but the costs is shown as it is; the costs are shown by the text plan (step 1a).
     for listing, record in corpus:
         assert record.index == int(listing.listing_id[4:])
-        assert record.truth == Truth(**{name: getattr(listing, name) for name in Truth.model_fields})
+        for name in Truth.model_fields:
+            if name != "field_costs":
+                assert getattr(record.truth, name) == getattr(listing, name), name
         assert record.price.outlier_type is None
+
+
+FIELD_STATES = {"field_only", "both_match", "both_conflict"}
+
+
+def test_each_shown_cost_follows_its_state_in_the_text_plan(corpus):
+    for listing, record in corpus:
+        for cost, cost_plan in record.text_plan.costs:
+            shown, true = getattr(listing.field_costs, cost), getattr(record.truth.field_costs, cost)
+            expected = true if cost_plan.state in FIELD_STATES else CostItem(status="unknown")
+            assert shown == expected, (listing.listing_id, cost, cost_plan.state)
+
+
+def test_the_shown_rent_is_always_the_true_rent(corpus):
+    for listing, record in corpus:
+        assert listing.field_costs.rent_monthly == record.truth.field_costs.rent_monthly
+
+
+def test_the_text_plan_has_its_own_rng_and_does_not_move_the_truth(sources, monkeypatch):
+    import generator
+
+    received = []
+    real_plan_costs = generator.plan_costs
+
+    def recording_plan_costs(true_costs, rng, params, rounding):
+        received.append(rng.random())
+        return real_plan_costs(true_costs, random.Random(0), params, rounding)
+
+    _, before = build_listing(7, SEED, sources, fake_point)
+    monkeypatch.setattr(generator, "plan_costs", recording_plan_costs)
+    _, after = build_listing(7, SEED, sources, fake_point)
+    assert received == [random.Random(f"{SEED}:7:plan").random()]
+    assert after.truth == before.truth
+
+
+def test_every_cost_state_has_at_least_15_cases_in_the_first_corpus(sources):
+    # Section 7.3 of the design document: at least 15 examples of each state, over the costs.
+    counts = Counter(
+        cost_plan.state
+        for _, record in build_corpus(2126, 200, sources, fake_point)
+        for _, cost_plan in record.text_plan.costs
+    )
+    short = {state: counts[state] for state in STATES if counts[state] < 15}
+    assert not short, short
+
+
+def test_the_generator_version_is_2():
+    # 1: the first saved corpus (corpus/seed-2126). 2: costs shown by the text plan (step 1a).
+    assert GENERATOR_VERSION == 2
 
 
 def test_the_record_survives_a_json_round_trip(corpus):
@@ -470,9 +525,9 @@ def _rates(sources):
         ("half rooms in groups 1–4", a(sources, "rooms, groups 1–4: half (1.5, 2.5, 3.5, 4.5)"),
          lambda l, r: r.room_group < 5, lambda l, r: l.details.rooms % 1 == 0.5),
         ("one month among broker offices", a(sources, "broker fee, broker_office: one month of rent (months_of_rent 1), VAT not included"),
-         lambda l, r: l.publication.advertiser_type == "broker_office", lambda l, r: l.field_costs.broker_fee.status == "extra"),
+         lambda l, r: l.publication.advertiser_type == "broker_office", lambda l, r: r.truth.field_costs.broker_fee.status == "extra"),
         ("extra among parking", a(sources, "parking, when there is a spot: extra"),
-         lambda l, r: l.details.parking_spots > 0, lambda l, r: l.field_costs.parking.status == "extra"),
+         lambda l, r: l.details.parking_spots > 0, lambda l, r: r.truth.field_costs.parking.status == "extra"),
     ]
 
 

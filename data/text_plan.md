@@ -90,12 +90,16 @@ The meaning is the expected status of the extraction. It must be the true status
 
 ## 5. Keywords
 
-In the states field_only and not_mentioned the text must not contain any keyword of the cost. For vaad only the two-word forms: "ועד" alone is also "ו" + "עד" (until), as in "ועד הגג". "תיווך" alone is not a keyword: a broker office may say "משרד תיווך" without speaking of a fee.
+In the states field_only and not_mentioned the text must not contain any keyword of the cost. A keyword is found only as a whole word: up to two prefix letters before it (ו ה ב ל מ ש כ, the same letters as in `data/text_noise.md`) and no Hebrew letter after it. So "בוועד הבית" is found, and "הוועדה" (a committee) is not.
+
+For vaad, "ועד" alone is not a keyword: it is also "ו" + "עד" (until), as in "ועד הגג". "הוועד" and "וועד" are, written with a double vav they are not "until". "תיווך" alone is not a keyword: a broker office may say "משרד תיווך" without speaking of a fee.
 
 | Cost | Keyword |
 |---|---|
 | vaad | ועד בית |
 | vaad | ועד הבית |
+| vaad | הוועד |
+| vaad | וועד |
 | arnona | ארנונה |
 | parking | חניה |
 | parking | חנייה |
@@ -104,7 +108,7 @@ In the states field_only and not_mentioned the text must not contain any keyword
 
 ## 6. Conflicting amount
 
-The field shows the true amount and the text shows another one. The direction is drawn first, then a factor in its range; the amount is the true amount times the factor, rounded like the cost amounts (`data/generator_assumptions.md`, section 10). If the gap is smaller than the minimum gap, the amount is set to the true amount plus or minus the minimum gap, in the same direction. It is never below the minimum amount. A gap of 20% or more reads as a conflict; 5% would read as rounding.
+The field shows the true amount and the text shows another one. The direction is drawn first, then a factor in its range; the amount is the true amount times the factor, rounded like the cost amounts (`data/generator_assumptions.md`, section 10). If the gap is smaller than the minimum gap, the amount is set to the true amount plus or minus the minimum gap, in the same direction. It is never below the minimum amount. If it would then equal the true amount (a true amount at the minimum, drawn down), it goes up by the minimum gap instead. A gap of 20% or more reads as a conflict; 5% would read as rounding.
 
 | Item | Value |
 |---|---|
@@ -119,5 +123,5 @@ The field shows the true amount and the text shows another one. The direction is
 Limits:
 
 - Few wordings per cost (two or three), so the extraction score on the vague and negation states may be higher than on real listings, where the wordings vary much more.
-- The keyword check catches a literal mention only. The writer could mention a cost in other words (for vaad: "הוועד" alone, or "ועד" alone) and the check would not see it.
+- The keyword check catches a literal mention only. The writer could mention a cost in other words (for vaad: "ועד" alone, or "דמי ניהול") and the check would not see it.
 - No conflict for the broker fee in V1, and arnona is always written for one month in this sub-step.

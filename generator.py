@@ -10,8 +10,9 @@ Each listing has its own random generator, seeded from (seed, index), so one lis
 rebuilt alone and does not depend on the listings before it. The order of the draws below is
 part of the corpus: changing it changes every listing.
 
-In this step the skeleton holds the truth: every feature is yes or no, every number is known.
-"What is written where", price outliers, the model's text and the text noise are later layers.
+The answer record holds the truth: every feature is yes or no, every number is known. The listing
+shows the costs by the text plan (text_plan.py, step 1a): some are left unknown in the fields.
+Price outliers, the features in the plan, the model's text and the text noise are later layers.
 """
 
 import json
@@ -52,12 +53,14 @@ from schemas import (
     Terms,
 )
 from streets import check_street_geometry, point_on_street
+from text_plan import PlanParams, TextPlan, load_plan_params, plan_costs
 
 DATA = Path(__file__).parent / "data"
 
 # Bump by hand whenever a change can change a listing for the same seed: the order of the draws,
 # a rule, an rng. Saved corpora record it in their manifest.
-GENERATOR_VERSION = 1
+# 1: the first saved corpus (corpus/seed-2126). 2: the fields show the costs by the text plan (step 1a).
+GENERATOR_VERSION = 2
 
 # owner_description is required and not empty. Until the text stage runs, it holds this marker,
 # which must never reach a measurement (a test for that comes with the text stage).
@@ -97,6 +100,7 @@ class Sources:
     coefficients: dict[str, float]
     rounding: int
     assumptions: dict[Key, Value]
+    plan: PlanParams
 
 
 def load_sources(data: Path = DATA) -> Sources:
@@ -109,6 +113,7 @@ def load_sources(data: Path = DATA) -> Sources:
         coefficients=parse_coefficients(price_text),
         rounding=parse_rounding(price_text),
         assumptions=load_assumptions((data / "generator_assumptions.md").read_text(encoding="utf-8")),
+        plan=load_plan_params((data / "text_plan.md").read_text(encoding="utf-8")),
     )
 
 
@@ -160,7 +165,8 @@ class AnswerRecord(BaseModel):
     price: PriceRecord
     arnona: CostPlacement
     vaad: CostPlacement
-    truth: Truth
+    truth: Truth  # field_costs here are the true costs; the listing shows them by the text plan
+    text_plan: TextPlan
 
 
 # --- building ---
@@ -350,8 +356,15 @@ def build_listing(index: int, seed: int, sources: Sources, point_for: PointFor) 
         ),
     )
 
+    # What is written where (step 1a), from its own rng: the plan never moves a true fact.
+    shown_costs, text_plan = plan_costs(
+        truth.field_costs, random.Random(f"{seed}:{index}:plan"), sources.plan, rounding
+    )
+
     listing_id = f"gen-{index:04d}"
-    listing = Listing(listing_id=listing_id, owner_description=TEXT_NOT_WRITTEN, **dict(truth))
+    listing = Listing(
+        listing_id=listing_id, owner_description=TEXT_NOT_WRITTEN, **{**dict(truth), "field_costs": shown_costs}
+    )
     record = AnswerRecord(
         listing_id=listing_id,
         index=index,
@@ -361,6 +374,7 @@ def build_listing(index: int, seed: int, sources: Sources, point_for: PointFor) 
         arnona=arnona,
         vaad=vaad,
         truth=truth,
+        text_plan=text_plan,
     )
     return listing, record
 

@@ -1,15 +1,22 @@
 """What is written where: the state of each cost in a listing, field against text (step 1, sub-step 1a).
 
-Plain code, no model calls. This file reads data/text_plan.md; drawing the states for a listing
-comes in the next part of the sub-step. Every value in the file is our own decision, with no
-source, and is checked here when the file is read.
+Plain code, no model calls. This file reads data/text_plan.md, and draws for each listing the
+state of each cost: what the field shows, what the writer of the text is told, and what the
+extraction is expected to answer. Every value in the file is our own decision, with no source,
+and is checked here when the file is read.
 """
 
+import random
 import re
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Literal, Optional
+
+from pydantic import BaseModel
 
 import md_tables
+from pricing import round_half_up
+from schemas import CostItem, FieldCosts
 
 STATES = ("field_only", "text_only", "both_match", "both_conflict", "not_mentioned", "vague", "negation")
 COSTS = ("vaad", "arnona", "parking", "broker_fee")
@@ -32,6 +39,166 @@ _SHARE = re.compile(r"^(\d+(?:\.\d+)?)%$")
 _RANGE = re.compile(r"^(\d+(?:\.\d+)?)–(\d+(?:\.\d+)?)$")
 
 CostStatus = tuple[str, str]
+
+# Whole-word keyword matching: up to two prefix letters before the keyword, no Hebrew letter
+# around it. The same letters as data/text_noise.md (a test checks that the two agree).
+PREFIX_LETTERS = frozenset("ובהלמשכ")
+MAX_PREFIX_LETTERS = 2
+
+# States in which the field shows the true value; in all others the field is left empty (unknown).
+FIELD_STATES = ("field_only", "both_match", "both_conflict")
+# States in which the text must not name the cost at all.
+SILENT_STATES = ("field_only", "not_mentioned")
+
+UNKNOWN = CostItem(status="unknown")
+
+
+def mentions(text: str, keyword: str) -> bool:
+    """True when the keyword appears in the text as a whole word, possibly after prefix letters."""
+    prefixes = "".join(sorted(PREFIX_LETTERS))
+    pattern = rf"(?<![א-ת])[{prefixes}]{{0,{MAX_PREFIX_LETTERS}}}{re.escape(keyword)}(?![א-ת])"
+    return re.search(pattern, text) is not None
+
+
+class ExpectedCost(BaseModel):
+    """The answer the extraction should give for one cost, from the field and the text together.
+
+    conflict_amounts is set only in both_conflict: (field amount, text amount). The conflict is
+    flagged, not decided, so amount stays empty.
+    """
+
+    status: Literal["included", "extra", "none", "unknown"]
+    amount: Optional[int] = None
+    period_months: Optional[int] = None
+    months_of_rent: Optional[float] = None
+    wording: Optional[str] = None
+    conflict_amounts: Optional[tuple[int, int]] = None
+
+
+class CostPlan(BaseModel):
+    """One cost in one listing: its state, what the writer is told, and the expected answer."""
+
+    state: Literal[STATES]
+    text_status: Optional[str] = None  # what the text must say, None when the text says no value
+    text_amount: Optional[int] = None
+    text_period_months: Optional[int] = None
+    text_months_of_rent: Optional[float] = None
+    wording: Optional[str] = None  # a vague or negation wording the text must carry
+    forbidden_keywords: list[str]  # keywords the text must not contain
+    expected: ExpectedCost
+
+
+class CostsPlan(BaseModel):
+    vaad: CostPlan
+    arnona: CostPlan
+    parking: CostPlan
+    broker_fee: CostPlan
+
+
+class TextPlan(BaseModel):
+    """What is written where, for one listing. Stored in the answer sheet only."""
+
+    costs: CostsPlan
+
+
+def conflict_amount(true_amount: int, rng: random.Random, rule: "ConflictRule", rounding: int) -> int:
+    """Another amount for the text, never equal to the true one (data/text_plan.md, section 6)."""
+    up = rng.random() < rule.up_share
+    low, high = rule.up_factor if up else rule.down_factor
+    factor = low + (high - low) * Fraction(rng.random())
+    amount = round_half_up(true_amount * factor, rounding)
+    if up:
+        amount = max(amount, true_amount + rule.min_gap)
+    else:
+        amount = max(min(amount, true_amount - rule.min_gap), rule.min_amount)
+    if amount == true_amount:
+        amount = true_amount + rule.min_gap
+    return amount
+
+
+def draw_state(cost: str, status: str, rng: random.Random, params: "PlanParams") -> str:
+    """One state among those allowed for the true status, at the rates of section 1 scaled to them."""
+    allowed = params.allowed[(cost, status)]
+    total = sum(params.state_rates[state] for state in allowed)
+    r = rng.random()
+    cumulative = Fraction(0)
+    for state in allowed:
+        cumulative += params.state_rates[state] / total
+        if r < cumulative:
+            return state
+    return allowed[-1]  # not reached: the scaled rates sum to 1 and r < 1
+
+
+def plan_cost(
+    cost: str, true: CostItem, state: str, rng: random.Random, params: "PlanParams", rounding: int
+) -> tuple[CostItem, CostPlan]:
+    """What the field shows for one cost in the given state, and its plan."""
+    if state not in params.allowed[(cost, true.status)]:
+        raise ValueError(f"{cost} / {true.status}: state {state!r} is not allowed, only {params.allowed[(cost, true.status)]}")
+
+    told = dict(
+        text_status=true.status,
+        text_amount=true.amount,
+        text_period_months=true.period_months,
+        text_months_of_rent=true.months_of_rent,
+    )
+    expected_true = ExpectedCost(
+        status=true.status, amount=true.amount, period_months=true.period_months, months_of_rent=true.months_of_rent
+    )
+    forbidden = list(params.keywords[cost]) if state in SILENT_STATES else []
+
+    if state in ("field_only", "both_match", "text_only"):
+        cost_plan = CostPlan(
+            state=state, forbidden_keywords=forbidden, expected=expected_true, **({} if state == "field_only" else told)
+        )
+    elif state == "both_conflict":
+        other = conflict_amount(true.amount, rng, params.conflict, rounding)
+        cost_plan = CostPlan(
+            state=state,
+            **{**told, "text_amount": other},
+            forbidden_keywords=forbidden,
+            expected=ExpectedCost(status=true.status, conflict_amounts=(true.amount, other)),
+        )
+    elif state == "not_mentioned":
+        cost_plan = CostPlan(state=state, forbidden_keywords=forbidden, expected=ExpectedCost(status="unknown"))
+    elif state == "vague":
+        wordings = params.vague[cost]
+        wording = wordings[rng.randrange(len(wordings))]
+        cost_plan = CostPlan(
+            state=state,
+            wording=wording,
+            forbidden_keywords=forbidden,
+            expected=ExpectedCost(status="unknown", wording=wording),
+        )
+    else:  # negation
+        pairs = params.negation[(cost, true.status)]
+        wording, meaning = pairs[rng.randrange(len(pairs))]
+        cost_plan = CostPlan(
+            state=state, wording=wording, forbidden_keywords=forbidden, expected=ExpectedCost(status=meaning)
+        )
+
+    shown = true if state in FIELD_STATES else UNKNOWN
+    return shown, cost_plan
+
+
+def plan_costs(
+    true_costs: FieldCosts, rng: random.Random, params: "PlanParams", rounding: int
+) -> tuple[FieldCosts, TextPlan]:
+    """The shown field costs and the text plan of one listing. The rent is always shown as it is.
+
+    The costs are planned in a fixed order (COSTS), each drawing its state and then its details,
+    so the same rng gives the same plan.
+    """
+    shown: dict[str, CostItem] = {}
+    plans: dict[str, CostPlan] = {}
+    for cost in COSTS:
+        true = getattr(true_costs, cost)
+        state = draw_state(cost, true.status, rng, params)
+        shown[cost], plans[cost] = plan_cost(cost, true, state, rng, params, rounding)
+    return (
+        FieldCosts(rent_monthly=true_costs.rent_monthly, **shown),
+        TextPlan(costs=CostsPlan(**plans)),
+    )
 
 
 @dataclass(frozen=True)

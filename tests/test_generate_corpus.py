@@ -124,7 +124,8 @@ def keys_in(value) -> set[str]:
 
 def test_no_key_that_only_the_answer_sheet_has_appears_in_listings(saved):
     answer_only = field_names(AnswerRecord) - field_names(Listing)
-    assert {"truth", "price", "price_row", "drawn"} <= answer_only  # the walk reaches nested models
+    # The walk reaches nested models, including the text plan of step 1a.
+    assert {"truth", "price", "price_row", "drawn", "text_plan", "expected", "conflict_amounts"} <= answer_only
     leaked = keys_in(read(saved / "listings.json")) & answer_only
     assert not leaked, leaked
 
@@ -149,6 +150,13 @@ def test_the_manifest_hashes_the_data_files_after_line_ending_normalization(save
     for name in DATA_FILES:
         normalized = (DATA / name).read_bytes().replace(b"\r\n", b"\n")
         assert manifest["data_files"][name] == hashlib.sha256(normalized).hexdigest(), name
+
+
+def test_every_data_file_the_generator_reads_is_hashed():
+    # text_plan.md joined in step 1a: it decides what the fields show.
+    assert set(DATA_FILES) == {
+        "locations.json", "price_source.md", "generator_assumptions.md", "street_geometry.json", "text_plan.md"
+    }
 
 
 def test_the_manifest_hashes_the_two_corpus_files(saved):

@@ -11,7 +11,18 @@ from pathlib import Path
 import pytest
 
 from streets import normalize_name
-from text_plan import AMOUNT_STATUSES, COSTS, STATES, TRUE_STATUSES, load_plan_params
+from text_noise import MAX_PREFIX_LETTERS as NOISE_MAX_PREFIX_LETTERS
+from text_noise import load_noise_params
+from text_plan import (
+    AMOUNT_STATUSES,
+    COSTS,
+    MAX_PREFIX_LETTERS,
+    PREFIX_LETTERS,
+    STATES,
+    TRUE_STATUSES,
+    load_plan_params,
+    mentions,
+)
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -254,12 +265,48 @@ def test_the_real_file_says_its_values_are_our_decision_with_no_source(real_text
     assert "Our own decisions" in real_text and "no source" in real_text
 
 
-def test_the_vaad_keywords_are_the_two_word_forms_only(real_text):
-    # "ועד" alone is also "ו" + "עד" (until): "מהסלון ועד הגג" says nothing about a vaad.
+def test_the_vaad_keywords_are_the_approved_forms(real_text):
+    # "ועד" alone is also "ו" + "עד" (until), as in "מהסלון ועד הגג": not a keyword.
+    assert load_plan_params(real_text).keywords["vaad"] == ("ועד בית", "ועד הבית", "הוועד", "וועד")
+
+
+@pytest.mark.parametrize("sentence", ["הוועד", "בוועד הבית", "וועד בית גבוה", "ועד הבית משולם בנפרד", "תשלום לוועד"])
+def test_a_vaad_keyword_is_found_as_a_whole_word(real_text, sentence):
     keywords = load_plan_params(real_text).keywords["vaad"]
-    assert keywords == ("ועד בית", "ועד הבית")
-    for sentence in ("מהסלון ועד הגג", "פנויה מעכשיו ועד הקיץ"):
-        assert not any(keyword in sentence for keyword in keywords), sentence
+    assert any(mentions(sentence, keyword) for keyword in keywords), sentence
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["אושר בוועדה המקומית", "ועדת תכנון", "תמ\"א שאושרה בוועדה", "מהסלון ועד הגג", "פנויה מעכשיו ועד הקיץ"],
+)
+def test_the_vaad_keywords_are_not_ambiguous(real_text, sentence):
+    # A planning committee (ועדה, ועדת) or "and until" (ו + עד) is not a vaad.
+    keywords = load_plan_params(real_text).keywords["vaad"]
+    found = [keyword for keyword in keywords if mentions(sentence, keyword)]
+    assert not found, (sentence, found)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "keyword", "found"),
+    [
+        ("החניה צמודה", "חניה", True),  # one prefix letter
+        ("ולחניה יש כניסה", "חניה", True),  # two prefix letters
+        ("ושלבחניה", "חניה", False),  # three letters before it: not a prefix
+        ("חניון ציבורי", "חניה", False),  # another word
+        ("ארנונה: לפי העירייה", "ארנונה", True),  # punctuation after the word
+        ("דמי תיווך על השוכר", "דמי תיווך", True),
+        ("משרד תיווך", "דמי תיווך", False),
+    ],
+)
+def test_a_keyword_is_matched_as_a_whole_word_after_up_to_two_prefix_letters(sentence, keyword, found):
+    assert mentions(sentence, keyword) is found
+
+
+def test_the_prefix_letters_are_the_ones_of_the_noise_file():
+    noise = load_noise_params((DATA / "text_noise.md").read_text(encoding="utf-8"))
+    assert PREFIX_LETTERS == noise.prefixes
+    assert MAX_PREFIX_LETTERS == NOISE_MAX_PREFIX_LETTERS
 
 
 def test_no_wording_is_copied_from_the_test_listings(real_text):

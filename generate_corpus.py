@@ -23,7 +23,7 @@ from pathlib import Path
 from generator import DATA, GENERATOR_VERSION, Sources, PointFor, build_corpus, load_sources, load_street_points
 
 CORPUS_ROOT = Path(__file__).parent / "corpus"
-DATA_FILES = ("locations.json", "price_source.md", "generator_assumptions.md", "street_geometry.json")
+DATA_FILES = ("locations.json", "price_source.md", "generator_assumptions.md", "street_geometry.json", "text_plan.md")
 
 
 def normalized_sha256(data: bytes) -> str:

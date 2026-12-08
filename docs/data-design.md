@@ -316,7 +316,8 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Text noise function and its parameters file (`text_noise.py`, `data/text_noise.md`) | Built, unit-tested on fixed sentences (step 1.2d). Not yet run on a model-written text |
 | Street geometry (`streets.py`, `fetch_streets.py`, `data/street_geometry.json`) | Built, unit-tested (steps 1.2e-1 and 1.2e-2). Center lines of all 73 streets from OpenStreetMap (ODbL), fetched by hand in overpass-turbo; checked at load time against `data/locations.json`, a rough area box and the attribution. Wired into the generator (step 1.2e-3): each listing gets a point along its street, from its own rng, rounded to 6 decimals |
 | Saving a corpus (`generate_corpus.py`) | Built, unit-tested on temporary directories (step 1.2e-4): `listings.json`, `answers.json`, `manifest.json`, byte-identical for the same inputs. First run saved in `corpus/seed-2126/` (200 listings: Tel Aviv 91, Ramat Gan 57, Givatayim 52), byte-identical on a second run. Skeleton only: no listing text yet |
-| 479 unit tests | Pass, no model calls |
+| What is written where, costs (`text_plan.py`, `data/text_plan.md`) | Built, unit-tested (step 1a). Each cost in a listing gets one of seven states (field only, text only, both matching, both conflicting, not mentioned, vague, negation), from its own rng (`seed:index:plan`). The listing's fields show a cost only in the three field states, otherwise `unknown`; the answer sheet keeps the truth and adds the text plan with the expected answer. `GENERATOR_VERSION` 2; the saved corpus is still version 1. Features (1b) and style (1c) are deferred |
+| 558 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
@@ -334,7 +335,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | 1.2b | Pure price function: returns the price and its breakdown | Done |
 | 1.2c | Listing skeleton (the true facts) and answer record | Done |
 | 1.2d | Text noise function: returns the text and a list of changes | Done |
-| 1.2e | Coordinates, then the first run that saves listings and answer sheet | In progress: street geometry and the point in the generator done (1.2e-1 to 1.2e-3); saving the corpus is planned |
+| 1.2e | Coordinates, then the first run that saves listings and answer sheet | Done: street geometry and the point in the generator (1.2e-1 to 1.2e-3); the corpus saved in `corpus/seed-2126/` (1.2e-4) |
 
 ### 6.2 Pipeline
 
@@ -366,7 +367,7 @@ flowchart TD
     class COORD,OUTL,WRITE,TEXT,NOISE later
 ```
 
-In step 1.2, the skeleton holds the truth: every feature is yes or no and every number is known. The later layer "what is written where" decides which facts appear in the fields, which in the text, and which are left unknown. The price breakdown keeps a place for an outlier type, empty in step 1.2.
+In step 1.2, the skeleton holds the truth: every feature is yes or no and every number is known. The later layer "what is written where" decides which facts appear in the fields, which in the text, and which are left unknown. For the four costs it is built (step 1a, after step 1.2): the plan never states a false value, except in the conflict state, where the text carries another amount and the expected answer flags both. In the diagram it stays dashed until it covers the features too. The price breakdown keeps a place for an outlier type, empty in step 1.2.
 
 **What the generator guarantees** (step 1.2c; each line is checked by unit tests in `tests/test_generator.py`):
 
