@@ -53,7 +53,7 @@ from schemas import (
     Terms,
 )
 from streets import check_street_geometry, point_on_street
-from text_plan import PlanParams, TextPlan, draw_style, load_plan_params, plan_costs
+from text_plan import PlanParams, TextPlan, draw_planted, draw_style, load_plan_params, plan_costs
 
 DATA = Path(__file__).parent / "data"
 
@@ -61,7 +61,9 @@ DATA = Path(__file__).parent / "data"
 # a rule, an rng. Saved corpora record it in their manifest.
 # 1: the first saved corpus (corpus/seed-2126). 2: the fields show the costs by the text plan (step 1a).
 # 3: the text plan also holds the style (length, tone, facts given to the writer), drawn after the costs.
-GENERATOR_VERSION = 3
+# 4: a length may require a minimum of facts (a long text gets at least 4).
+# 5: planted features (bright, quiet, renovated) in the text plan, drawn after the style.
+GENERATOR_VERSION = 5
 
 # owner_description is required and not empty. Until the text stage runs, it holds this marker,
 # which must never reach a measurement (a test for that comes with the text stage).
@@ -358,10 +360,13 @@ def build_listing(index: int, seed: int, sources: Sources, point_for: PointFor) 
     )
 
     # What is written where (step 1a), from its own rng: the plan never moves a true fact.
-    # The costs take the first draws and the style the next ones, so the style moved no cost state.
+    # The costs take the first draws, the style the next ones and the planted features the last,
+    # so each later part moved nothing drawn before it.
     plan_rng = random.Random(f"{seed}:{index}:plan")
     shown_costs, costs_plan = plan_costs(truth.field_costs, plan_rng, sources.plan, rounding)
-    text_plan = TextPlan(costs=costs_plan, style=draw_style(plan_rng, sources.plan, advertiser))
+    style = draw_style(plan_rng, sources.plan, advertiser)
+    planted = draw_planted(plan_rng, sources.plan, truth.details.condition)
+    text_plan = TextPlan(costs=costs_plan, style=style, planted=planted)
 
     listing_id = f"gen-{index:04d}"
     listing = Listing(

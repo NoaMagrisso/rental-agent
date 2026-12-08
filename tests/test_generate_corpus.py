@@ -127,6 +127,7 @@ def test_no_key_that_only_the_answer_sheet_has_appears_in_listings(saved):
     # The walk reaches nested models, including the text plan of step 1a.
     assert {
         "truth", "price", "price_row", "drawn", "text_plan", "expected", "conflict_amounts", "style", "tone", "length",
+        "planted", "in_text",
     } <= answer_only
     leaked = keys_in(read(saved / "listings.json")) & answer_only
     assert not leaked, leaked

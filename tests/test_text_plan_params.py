@@ -19,6 +19,7 @@ from text_plan import (
     COSTS,
     LENGTHS,
     OPTIONAL_FACTS,
+    PLANTED,
     TONES,
     MAX_PREFIX_LETTERS,
     PREFIX_LETTERS,
@@ -99,11 +100,11 @@ VALID = """# Text plan
 
 ## 7. Length
 
-| Length | Rate | Instruction |
-|---|---|---|
-| very_short | 25% | קצר מאוד |
-| medium | 50% | בינוני |
-| long | 25% | ארוך |
+| Length | Rate | Instruction | Minimum facts |
+|---|---|---|---|
+| very_short | 25% | קצר מאוד | 2 |
+| medium | 50% | בינוני | 2 |
+| long | 25% | ארוך | 4 |
 
 ## 8. Facts mentioned
 
@@ -125,6 +126,14 @@ VALID = """# Text plan
 | enthusiastic | 20% | נלהב |
 | terse | 15% | לקוני |
 | broker | 15% | כמו משרד |
+
+## 10. Planted features
+
+| Planted | Word | Yes | Only when | In text |
+|---|---|---|---|---|
+| bright | מוארת | 40% | any | 50% |
+| quiet | שקטה | 30% | any | 50% |
+| renovated | משופצת | 100% | renovated | 50% |
 """
 
 
@@ -169,8 +178,14 @@ def test_a_valid_file_is_read():
     assert params.conflict.down_factor == (Fraction(5, 10), Fraction(8, 10))
     assert (params.conflict.min_gap, params.conflict.min_amount) == (50, 10)
     assert params.lengths["medium"] == (Fraction(1, 2), "בינוני")
+    assert params.min_facts == {"very_short": 2, "medium": 2, "long": 4}
     assert params.fact_rates["street"] == Fraction(1, 2)
     assert params.tones["broker"] == (Fraction(15, 100), "כמו משרד")
+    assert params.planted["bright"].word == "מוארת"
+    assert params.planted["bright"].yes_rate == Fraction(40, 100)
+    assert params.planted["bright"].only_when is None
+    assert params.planted["renovated"].only_when == "renovated"
+    assert params.planted["quiet"].in_text_rate == Fraction(1, 2)
 
 
 # --- sections 7 to 9: style (length, facts mentioned, tone) ---
@@ -196,9 +211,38 @@ def test_the_style_names():
         ("| area | 60% |", "| area | 160% |", "area"),
         ("| medium | 50% | בינוני |", "| medium | 50% | שלושה עד 5 משפטים |", "digit"),
         ("| warm | 20% | חם |", "| warm | 20% | |", "empty"),
+        ("| long | 25% | ארוך | 4 |", "| long | 25% | ארוך | 1 |", "minimum facts"),  # city and rooms are 2
+        ("| long | 25% | ארוך | 4 |", "| long | 25% | ארוך | 9 |", "minimum facts"),  # only 8 facts exist
+        ("| long | 25% | ארוך | 4 |", "| long | 25% | ארוך | many |", "minimum facts"),
     ],
 )
 def test_an_invalid_style_row_is_rejected(old, new, match):
+    with pytest.raises(ValueError, match=match):
+        load_plan_params(replace(old, new))
+
+
+# --- section 10: planted features ---
+
+
+def test_the_planted_names():
+    assert PLANTED == ("bright", "quiet", "renovated")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "match"),
+    [
+        ("| quiet | שקטה | 30% | any | 50% |\n", "", "quiet"),
+        ("| quiet | שקטה |", "| loud | שקטה |", "loud"),
+        ("| quiet | שקטה | 30% | any | 50% |", "| quiet | שקטה | 30% | any | 50% |\n| quiet | שקטה | 30% | any | 50% |", "twice"),
+        ("| quiet | שקטה | 30% |", "| quiet | שקטה | 130% |", "quiet"),
+        ("| quiet | שקטה | 30% | any | 50% |", "| quiet | שקטה | 30% | any | half |", "quiet"),
+        ("| quiet | שקטה | 30% | any |", "| quiet | שקטה | 30% | sometimes |", "sometimes"),  # not a condition
+        ("| quiet | שקטה |", "| quiet | רחוב שקט |", "one word"),
+        ("| quiet | שקטה |", "| quiet | |", "one word"),
+        ("| quiet | שקטה |", "| quiet | מוארת |", "twice"),
+    ],
+)
+def test_an_invalid_planted_row_is_rejected(old, new, match):
     with pytest.raises(ValueError, match=match):
         load_plan_params(replace(old, new))
 
@@ -414,3 +458,40 @@ def test_the_real_style_rates_are_the_proposed_ones(real_text):
         "matter_of_fact": Fraction(30, 100), "warm": Fraction(20, 100), "enthusiastic": Fraction(20, 100),
         "terse": Fraction(15, 100), "broker": Fraction(15, 100),
     }
+
+
+
+def test_a_long_text_needs_at_least_four_facts_and_the_others_need_none_beyond_city_and_rooms(real_text):
+    assert load_plan_params(real_text).min_facts == {"very_short": 2, "medium": 2, "long": 4}
+
+
+def test_the_real_planted_rates_are_the_proposed_ones(real_text):
+    # Proposed 2026-12-08, our decision, no source. "משופצת" only where the condition field says renovated.
+    planted = load_plan_params(real_text).planted
+    assert {name: (p.word, p.yes_rate, p.only_when, p.in_text_rate) for name, p in planted.items()} == {
+        "bright": ("מוארת", Fraction(40, 100), None, Fraction(50, 100)),
+        "quiet": ("שקטה", Fraction(30, 100), None, Fraction(50, 100)),
+        "renovated": ("משופצת", Fraction(100, 100), "renovated", Fraction(50, 100)),
+    }
+
+
+# The one exception to "no wording copied from the test listings" (CLAUDE.md), decided by the author
+# on 2026-12-08: these three single words, and no other, may appear in the test listings.
+PLANTED_EXCEPTION = {"מוארת", "שקטה", "משופצת"}
+
+
+def test_the_planted_words_are_exactly_the_three_excepted_words(real_text):
+    words = {p.word for p in load_plan_params(real_text).planted.values()}
+    assert words == PLANTED_EXCEPTION
+
+
+def test_the_exception_is_needed_for_each_of_the_three_words_and_for_nothing_else(real_text):
+    # Each excepted word is in the test listings (so the exception is not wider than needed), and
+    # every other wording of the file is still checked by the tests above.
+    listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
+    for word in PLANTED_EXCEPTION:
+        assert any(mentions(listing["text"], word) for listing in listings), word
+
+
+def test_the_enthusiastic_tone_allows_general_praise(real_text):
+    assert "מדהימה" in load_plan_params(real_text).tones["enthusiastic"][1]

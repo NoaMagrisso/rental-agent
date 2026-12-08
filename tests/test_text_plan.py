@@ -14,6 +14,7 @@ import pytest
 
 from schemas import CostItem, FieldCosts
 from text_plan import (
+    ALWAYS_FACTS,
     BROKER_TONE,
     FACTS,
     LENGTHS,
@@ -21,6 +22,7 @@ from text_plan import (
     TONES,
     ExpectedCost,
     conflict_amount,
+    draw_planted,
     draw_state,
     draw_style,
     load_plan_params,
@@ -233,8 +235,17 @@ def test_city_and_rooms_are_always_mentioned_and_the_facts_keep_a_fixed_order(pa
 
 @pytest.mark.parametrize("fact", ["neighborhood", "street", "floor", "area", "features", "furnished"])
 def test_each_optional_fact_is_mentioned_at_its_rate(params, fact):
-    drawn = styles(params, "broker_office")
-    assert within(sum(fact in style.facts for style in drawn), params.fact_rates[fact]), fact
+    # Only where the length asks for no more than city and rooms: there the facts are drawn once.
+    drawn = [s for s in styles(params, "broker_office") if params.min_facts[s.length] <= len(ALWAYS_FACTS)]
+    assert len(drawn) > DRAWS // 2
+    assert within(sum(fact in style.facts for style in drawn), params.fact_rates[fact], len(drawn)), fact
+
+
+def test_every_style_has_at_least_the_minimum_facts_of_its_length(params):
+    drawn = styles(params, "private")
+    assert any(style.length == "long" for style in drawn)
+    for style in drawn:
+        assert len(style.facts) >= params.min_facts[style.length], style
 
 
 def test_a_neighborhood_without_a_street_and_a_street_without_a_neighborhood_both_occur(params):
@@ -267,6 +278,56 @@ def test_a_private_owner_never_gets_the_broker_tone_and_the_other_rates_are_scal
 
 def test_the_same_rng_gives_the_same_style(params):
     assert styles(params, "private", 50, "again") == styles(params, "private", 50, "again")
+
+
+# --- planted features: bright, quiet, renovated ---
+
+
+def planted(params, condition, n=DRAWS, seed="planted"):
+    rng = random.Random(f"{seed}:{condition}")
+    return [draw_planted(rng, params, condition) for _ in range(n)]
+
+
+@pytest.mark.parametrize("name", ["bright", "quiet"])
+def test_a_planted_feature_with_no_condition_is_yes_at_its_rate(params, name):
+    drawn = planted(params, "maintained")
+    assert within(sum(getattr(p, name).value == "yes" for p in drawn), params.planted[name].yes_rate), name
+
+
+def test_renovated_is_yes_only_when_the_condition_is_renovated(params):
+    assert all(p.renovated.value == "yes" for p in planted(params, "renovated", 500))
+    for condition in ("maintained", "needs_renovation", "new_lived_in", "new_from_builder"):
+        assert all(p.renovated.value == "unknown" for p in planted(params, condition, 500)), condition
+
+
+@pytest.mark.parametrize("name", ["bright", "quiet", "renovated"])
+def test_a_yes_feature_is_in_the_text_at_its_rate_and_an_unknown_one_never(params, name):
+    drawn = [getattr(p, name) for p in planted(params, "renovated")]
+    yes = [f for f in drawn if f.value == "yes"]
+    assert within(sum(f.in_text for f in yes), params.planted[name].in_text_rate, len(yes)), name
+    assert not any(f.in_text for f in drawn if f.value == "unknown")
+
+
+def test_the_expected_answer_is_yes_only_when_the_word_is_in_the_text(params):
+    # A yes that the text does not say cannot be extracted: the expected answer is unknown.
+    for p in planted(params, "renovated", 500):
+        for name, feature in p:
+            assert feature.expected == ("yes" if feature.in_text else "unknown")
+            assert feature.word == params.planted[name].word
+
+
+def test_each_planted_feature_takes_two_draws_whatever_its_condition(params):
+    # A fixed number of draws, so the condition of one listing never moves the draws after it.
+    rng = Scripted(0.1, 0.1, 0.1, 0.9, 0.1, 0.1, 0.5)
+    p = draw_planted(rng, params, "maintained")
+    assert (p.bright.value, p.bright.in_text) == ("yes", True)
+    assert (p.quiet.value, p.quiet.in_text) == ("yes", False)
+    assert (p.renovated.value, p.renovated.in_text) == ("unknown", False)
+    assert rng.values == [0.5]
+
+
+def test_the_same_rng_gives_the_same_planted_features(params):
+    assert planted(params, "renovated", 50, "again") == planted(params, "renovated", 50, "again")
 
 
 def test_every_state_is_a_known_state(params):

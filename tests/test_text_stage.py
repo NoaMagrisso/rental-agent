@@ -14,13 +14,15 @@ import pytest
 
 from generator import build_corpus, load_sources
 from streets import normalize_name
-from text_plan import load_plan_params
+from text_plan import load_plan_params, mentions
 from text_stage import (
     COST_NAMES,
     FACT_LABELS,
     FEATURE_NAMES,
+    FORBIDDEN_EXAMPLES,
     GENERAL_RULES,
     INTRO,
+    PLANTED_LABEL,
     WRITER_PROMPT_VERSION,
     allowed_numbers,
     check_text,
@@ -28,6 +30,7 @@ from text_stage import (
     cost_line,
     feedback,
     numbers_in,
+    planted_rule,
     writer_facts,
     writer_instruction,
 )
@@ -100,7 +103,8 @@ def test_the_facts_are_the_ones_the_style_chose(records):
         has_features = any(value == "yes" for _, value in record.truth.features)
         if "features" in chosen and not has_features:
             expected.remove("מאפיינים")  # nothing to list
-        assert list(writer_facts(record)) == expected, record.listing_id
+        facts = [label for label in writer_facts(record) if label != PLANTED_LABEL]  # tested below
+        assert facts == expected, record.listing_id
 
 
 def test_a_ground_floor_is_written_as_a_ground_floor(records):
@@ -200,13 +204,89 @@ def test_no_fixed_sentence_of_the_template_is_copied_from_the_test_listings():
         assert not any(normalize_name(sentence) in text for text in texts), sentence
 
 
-def test_the_tone_rule_is_one_of_the_general_rules():
-    assert any("הטון" in rule for rule in GENERAL_RULES)
+def test_a_rule_forbids_a_checkable_description_and_names_every_example():
+    [rule] = [rule for rule in GENERAL_RULES if "תיאור שאפשר לבדוק" in rule]
+    assert len(FORBIDDEN_EXAMPLES) == 5
+    for example in FORBIDDEN_EXAMPLES:
+        assert example in rule
 
 
-def test_the_prompt_version_is_2():
-    # 1: the first trial (corpus/seed-2126-text-v1-trial). 2: style, fixed grammar.
-    assert WRITER_PROMPT_VERSION == 2
+def test_a_rule_forbids_repeating_a_fact():
+    assert any("פעמיים" in rule for rule in GENERAL_RULES)
+
+
+def test_no_forbidden_example_appears_in_the_test_listings():
+    # CLAUDE.md: no example from the test listings in a prompt. Word by word, as a whole word.
+    # Words of two letters (עם) are function words, not examples: they are skipped.
+    listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
+    for example in FORBIDDEN_EXAMPLES:
+        for word in [word for word in example.split() if len(word) > 2]:
+            found = [listing["id"] for listing in listings if mentions(listing["text"], word)]
+            assert not found, (word, found)
+
+
+def test_the_prompt_version_is_4():
+    # 1: the first trial. 2: style, fixed grammar. 3: no checkable description, no repeated fact,
+    # general praise allowed in the enthusiastic tone. 4: planted features, required or forbidden.
+    assert WRITER_PROMPT_VERSION == 4
+
+
+# --- planted features ---
+
+
+def in_text_words(record):
+    return [feature.word for _, feature in record.text_plan.planted if feature.in_text]
+
+
+def forbidden_words(record):
+    return [feature.word for _, feature in record.text_plan.planted if not feature.in_text]
+
+
+def test_the_description_fact_holds_exactly_the_planted_words_in_the_text(records):
+    assert any(in_text_words(r) for r in records) and any(not in_text_words(r) for r in records)
+    for record in records:
+        words = in_text_words(record)
+        facts = writer_facts(record)
+        if words:
+            assert facts[PLANTED_LABEL] == ", ".join(words), record.listing_id
+            assert list(facts)[-1] == PLANTED_LABEL  # after the facts of the style
+        else:
+            assert PLANTED_LABEL not in facts, record.listing_id
+
+
+def test_the_instruction_forbids_every_planted_word_not_in_the_text_and_no_other(records, params):
+    for record in records:
+        line = planted_rule(record)
+        if not forbidden_words(record):
+            assert line is None, record.listing_id
+            continue
+        assert line in writer_instruction(record, params)
+        for word in forbidden_words(record):
+            assert f'"{word}"' in line, record.listing_id
+        for word in in_text_words(record):
+            assert word not in line, record.listing_id
+
+
+def test_a_required_planted_word_that_is_missing_fails(records, params):
+    record = next(r for r in records if in_text_words(r))
+    word = in_text_words(record)[0]
+    text = following_text(record, params).replace(word, "")
+    assert any(word in failure for failure in check_text(text, record, params))
+
+
+@pytest.mark.parametrize("form", ["{w}", "וה{w}", "ה{w}", "ו{w}!"])
+def test_a_forbidden_planted_word_fails_as_a_whole_word_after_prefix_letters(records, params, form):
+    record = next(r for r in records if forbidden_words(r))
+    word = forbidden_words(record)[0]
+    added = form.format(w=word)
+    failures = check_text(following_text(record, params) + f" הדירה {added}", record, params)
+    assert any(word in failure for failure in failures), failures
+
+
+def test_another_form_of_a_forbidden_word_is_not_caught(records, params):
+    # A limit, said out loud: the check reads the exact word. "שקט" (masculine) is not "שקטה".
+    record = next(r for r in records if "שקטה" in forbidden_words(r))
+    assert check_text(following_text(record, params) + " רחוב שקט.", record, params) == []
 
 
 # --- reading numbers ---

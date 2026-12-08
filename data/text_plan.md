@@ -2,7 +2,7 @@
 
 Our own decisions, approved by the author on 2026-12-08, no source. Nothing in this file comes from a source. These values exist only to make the synthetic listings show their costs the way real listings do: sometimes in a field, sometimes only in the text, sometimes vague or conflicting.
 
-Sub-step 1a covers the four costs: vaad, arnona, parking and broker fee. The rent is always in its field and is not part of the seven states. Sections 7 to 9 add the style of the text: its length, the facts it names and its tone, drawn after the costs from the same plan rng. Features in the fields (1b), planted features (1c), and arnona written for two months are later sub-steps.
+Sub-step 1a covers the four costs: vaad, arnona, parking and broker fee. The rent is always in its field and is not part of the seven states. Sections 7 to 9 add the style of the text: its length, the facts it names and its tone, drawn after the costs from the same plan rng. Section 10 adds three planted features, drawn after the style. Features in the fields (1b) and arnona written for two months are later sub-steps.
 
 Each cost of each listing gets one of seven states, drawn in code (`text_plan.py`) with its own rng, only among the states allowed for the cost's true status (section 2). The rates of the allowed states are scaled so they sum to 1. The state is recorded in the answer sheet.
 
@@ -18,7 +18,7 @@ Each cost of each listing gets one of seven states, drawn in code (`text_plan.py
 
 The plan never says something false, except in the conflict state: every wording matches the cost's true status. A wording is given to the writer to include word for word, so code can check it. The expected answer of the extraction for a vague wording is "unknown", with the wording quoted.
 
-No wording is copied from `data/hebrew_test_listings.json` (checked by a unit test, exact copy only). The examples in section 7.1 of the design document ("ועד סמלי", "כולל הכל", "חשבונות כלולים") are left out for that reason.
+No wording is copied from `data/hebrew_test_listings.json` (checked by a unit test, exact copy only). The one exception is the three planted words of section 10. The examples in section 7.1 of the design document ("ועד סמלי", "כולל הכל", "חשבונות כלולים") are left out for that reason.
 
 Formats: a rate is a percent. A range is two numbers with an en dash. States are separated by commas.
 
@@ -122,11 +122,13 @@ The field shows the true amount and the text shows another one. The direction is
 
 The length of the text, drawn per listing. The instruction is given to the writer as it is. Our decision, no source. Not checked in code: a text of another length passes.
 
-| Length | Rate | Instruction |
-|---|---|---|
-| very_short | 25% | קצר מאוד: משפט אחד או שניים, רק מה שחייב להופיע |
-| medium | 50% | בינוני: שלושה עד חמישה משפטים |
-| long | 25% | ארוך: שישה משפטים או יותר, בלי להוסיף עובדות |
+Minimum facts: how many facts (section 8, city and rooms included) a text of this length is given. When the facts drawn are fewer, they are drawn again, from the same rng, until there are enough. A long text with few facts made the writer repeat them (focus run, 2026-12-08).
+
+| Length | Rate | Instruction | Minimum facts |
+|---|---|---|---|
+| very_short | 25% | קצר מאוד: משפט אחד או שניים, רק מה שחייב להופיע | 2 |
+| medium | 50% | בינוני: שלושה עד חמישה משפטים | 2 |
+| long | 25% | ארוך: שישה משפטים או יותר, בלי להוסיף עובדות | 4 |
 
 ## 8. Facts mentioned
 
@@ -143,15 +145,29 @@ The city and the number of rooms are always given to the writer. Each fact below
 
 ## 9. Tone
 
-The tone of the text, drawn per listing. The tone "broker" is drawn only for a listing of a broker office; for a private owner the other rates are scaled to sum to 1. A tone changes the style only: the general rules forbid adding a fact or a description that is not given. Our decision, no source. The example "לא כדאי לפספס!!" comes from the author.
+The tone of the text, drawn per listing. The tone "broker" is drawn only for a listing of a broker office; for a private owner the other rates are scaled to sum to 1. A tone changes the style only: the general rules forbid adding a fact, or a description that can be checked, that is not given. General praise ("מדהימה") is allowed in the enthusiastic tone: it states nothing that can be checked. Our decision, no source. The example "לא כדאי לפספס!!" comes from the author.
 
 | Tone | Rate | Instruction |
 |---|---|---|
 | matter_of_fact | 30% | ענייני: משפטים מסודרים, בלי התלהבות |
 | warm | 20% | חם: בגוף ראשון, כמו בעל דירה שמספר על הבית שלו |
-| enthusiastic | 20% | נלהב: סימני קריאה וביטויים כמו "לא כדאי לפספס!!" |
+| enthusiastic | 20% | נלהב: סימני קריאה, מילות שבח כלליות כמו "מדהימה", וביטויים כמו "לא כדאי לפספס!!" |
 | terse | 15% | לקוני: מילים בודדות ורשימות קצרות, כמעט בלי פעלים |
 | broker | 15% | כמו מודעה של משרד תיווך: מקצועי, מסודר, בגוף שלישי |
+
+## 10. Planted features
+
+Three features that a listing states only in its text, each one word. For each listing and each feature, code draws the truth (yes, or unknown), then, for a yes, whether the word is in the text. A word in the text is given to the writer as a fact ("תיאור") and must appear; a word not in the text is forbidden in the instruction and caught by the check, as a whole word (section 5). So a yes that is not in the text is not said anywhere, and the extraction is expected to answer unknown for it. Both draws are always made, so a condition never moves the draws after it.
+
+"משופצת" is yes only when the condition field says renovated, and then always: the text must not contradict the field. The other two have no field.
+
+The exception to the rule "no wording from the test listings", decided by the author on 2026-12-08: these three words appear in the test listings (מוארת in L01, שקטה in L01 and L09, משופצת in L02). The exception covers these three single words only, and a unit test checks that no other word is added to it. Rates: our decision, no source.
+
+| Planted | Word | Yes | Only when | In text |
+|---|---|---|---|---|
+| bright | מוארת | 40% | any | 50% |
+| quiet | שקטה | 30% | any | 50% |
+| renovated | משופצת | 100% | renovated | 50% |
 
 ---
 
@@ -161,4 +177,5 @@ Limits:
 - The keyword check catches a literal mention only. The writer could mention a cost in other words (for vaad: "ועד" alone, or "דמי ניהול") and the check would not see it.
 - No conflict for the broker fee in V1, and arnona is always written for one month in this sub-step.
 - Claims in words are not checked. The check reads keywords, wordings and numbers; a tone that adds "bright" or "quiet street", or a text that says "included" for a paid cost, passes.
+- A planted word is checked in its exact form only. "רחוב שקט" (masculine) or "מואר" passes the check even when the word is forbidden.
 - The length is an instruction only. A very short text may not fit every cost it must state; the costs come first.

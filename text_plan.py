@@ -15,6 +15,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel
 
 import md_tables
+from assumptions import CONDITIONS
 from pricing import round_half_up
 from schemas import CostItem, FieldCosts
 
@@ -47,6 +48,11 @@ ALWAYS_FACTS = ("city", "rooms")
 OPTIONAL_FACTS = ("neighborhood", "street", "floor", "area", "features", "furnished")
 FACTS = ALWAYS_FACTS + OPTIONAL_FACTS
 BROKER_TONE = "broker"  # only for a listing of a broker office
+
+# Planted features (section 10): single words the text states or must not state. The only words of
+# this file that also appear in the test listings, by the author's decision (2026-12-08).
+PLANTED = ("bright", "quiet", "renovated")
+ANY_CONDITION = "any"
 
 # Whole-word keyword matching: up to two prefix letters before the keyword, no Hebrew letter
 # around it. The same letters as data/text_noise.md (a test checks that the two agree).
@@ -111,11 +117,31 @@ class StylePlan(BaseModel):
     facts: list[Literal[FACTS]]
 
 
+class PlantedFeature(BaseModel):
+    """One planted feature of one listing (section 10).
+
+    value is the truth. The word is in the text only when in_text, and is forbidden otherwise, so
+    the extraction is expected to answer yes only when in_text.
+    """
+
+    word: str
+    value: Literal["yes", "unknown"]
+    in_text: bool
+    expected: Literal["yes", "unknown"]
+
+
+class PlantedPlan(BaseModel):
+    bright: PlantedFeature
+    quiet: PlantedFeature
+    renovated: PlantedFeature
+
+
 class TextPlan(BaseModel):
     """What is written where, for one listing. Stored in the answer sheet only."""
 
     costs: CostsPlan
     style: StylePlan
+    planted: PlantedPlan
 
 
 def conflict_amount(true_amount: int, rng: random.Random, rule: "ConflictRule", rounding: int) -> int:
@@ -219,14 +245,39 @@ def draw_style(rng: random.Random, params: "PlanParams", advertiser_type: str) -
     """The length, the tone and the facts given to the writer. Drawn in this order, after the costs.
 
     The broker tone is left out for a private owner, and the other tone rates are scaled to sum to 1.
+    A length with a minimum of facts (section 7) draws the facts again until it has enough.
     """
     length = _draw(rng, {name: rate for name, (rate, _) in params.lengths.items()})
     tones = {name: rate for name, (rate, _) in params.tones.items()}
     if advertiser_type != "broker_office":
         tones.pop(BROKER_TONE)
     tone = _draw(rng, tones)
-    optional = [fact for fact in OPTIONAL_FACTS if rng.random() < params.fact_rates[fact]]
-    return StylePlan(length=length, tone=tone, facts=list(ALWAYS_FACTS) + optional)
+    # Facts too few for the length are drawn again, from the same rng, until there are enough.
+    while True:
+        optional = [fact for fact in OPTIONAL_FACTS if rng.random() < params.fact_rates[fact]]
+        if len(ALWAYS_FACTS) + len(optional) >= params.min_facts[length]:
+            return StylePlan(length=length, tone=tone, facts=list(ALWAYS_FACTS) + optional)
+
+
+def draw_planted(rng: random.Random, params: "PlanParams", condition: str) -> PlantedPlan:
+    """Bright, quiet and renovated: each true or unknown, and, when true, in the text or not.
+
+    Drawn after the style, two draws for each feature whatever its condition, so the condition of
+    a listing never moves the draws after it. A feature with a condition is true only under it.
+    """
+    drawn = {}
+    for name in PLANTED:
+        rule = params.planted[name]
+        yes_draw, text_draw = rng.random(), rng.random()
+        yes = (rule.only_when is None or condition == rule.only_when) and yes_draw < rule.yes_rate
+        in_text = yes and text_draw < rule.in_text_rate
+        drawn[name] = PlantedFeature(
+            word=rule.word,
+            value="yes" if yes else "unknown",
+            in_text=in_text,
+            expected="yes" if in_text else "unknown",
+        )
+    return PlantedPlan(**drawn)
 
 
 def _draw(rng: random.Random, rates: dict[str, Fraction]) -> str:
@@ -251,6 +302,14 @@ class ConflictRule:
 
 
 @dataclass(frozen=True)
+class PlantedRule:
+    word: str
+    yes_rate: Fraction
+    only_when: Optional[str]  # a condition; None means any condition
+    in_text_rate: Fraction  # of a feature that is yes
+
+
+@dataclass(frozen=True)
 class PlanParams:
     state_rates: dict[str, Fraction]
     allowed: dict[CostStatus, tuple[str, ...]]
@@ -259,14 +318,17 @@ class PlanParams:
     keywords: dict[str, tuple[str, ...]]
     conflict: ConflictRule
     lengths: dict[str, tuple[Fraction, str]]  # (rate, instruction)
+    min_facts: dict[str, int]  # per length: facts given at least, city and rooms included
     fact_rates: dict[str, Fraction]  # the optional facts only
     tones: dict[str, tuple[Fraction, str]]  # (rate, instruction)
+    planted: dict[str, PlantedRule]
 
 
 def load_plan_params(text: str) -> PlanParams:
     """Every value in the file, checked. Anything that cannot be read raises an error that names it."""
     allowed = _allowed(text)
     vague = _vague(text)
+    length_rows = _rows(text, 7, ["Length", "Rate", "Instruction", "Minimum facts"])
     negation = _negation(text)
     for (cost, status), states in allowed.items():
         if "vague" in states and not vague.get(cost):
@@ -281,16 +343,57 @@ def load_plan_params(text: str) -> PlanParams:
         negation=negation,
         keywords=_keywords(text),
         conflict=_conflict(text),
-        lengths=_named_rates(text, 7, "Length", LENGTHS),
+        lengths=_named_rates([row[:3] for row in length_rows], 7, LENGTHS),
+        min_facts=_min_facts(length_rows),
         fact_rates=_fact_rates(text),
-        tones=_named_rates(text, 9, "Tone", TONES),
+        tones=_named_rates(_rows(text, 9, ["Tone", "Rate", "Instruction"]), 9, TONES),
+        planted=_planted(text),
     )
 
 
-def _named_rates(text: str, number: int, column: str, names: tuple[str, ...]) -> dict[str, tuple[Fraction, str]]:
-    """A table of name, rate and instruction: every name exactly once, rates summing to 100%."""
+def _planted(text: str) -> dict[str, PlantedRule]:
+    """Each planted feature once, with one word (no space, no digit) used by no other feature."""
+    found: dict[str, PlantedRule] = {}
+    for name, word, yes, only_when, in_text in _rows(text, 10, ["Planted", "Word", "Yes", "Only when", "In text"]):
+        if name not in PLANTED:
+            raise ValueError(f"section 10: {name!r} is not one of {PLANTED}")
+        if name in found:
+            raise ValueError(f"section 10: {name!r} appears twice")
+        if not word or " " in word or re.search(r"\d", word):
+            raise ValueError(f"section 10: the word of {name!r} must be one word with no digit, got {word!r}")
+        if word in [rule.word for rule in found.values()]:
+            raise ValueError(f"section 10: the word {word!r} is listed twice")
+        if only_when != ANY_CONDITION and only_when not in CONDITIONS:
+            raise ValueError(f"section 10: {name!r}: {only_when!r} is not {ANY_CONDITION!r} or a condition {CONDITIONS}")
+        found[name] = PlantedRule(
+            word=word,
+            yes_rate=_share(f"section 10: yes rate of {name}", yes),
+            only_when=None if only_when == ANY_CONDITION else only_when,
+            in_text_rate=_share(f"section 10: in-text rate of {name}", in_text),
+        )
+    for name in PLANTED:
+        if name not in found:
+            raise ValueError(f"section 10: {name!r} is missing")
+    return {name: found[name] for name in PLANTED}
+
+
+def _min_facts(rows: list[list[str]]) -> dict[str, int]:
+    """The minimum facts of each length: at least city and rooms, at most every fact."""
+    found = {}
+    for name, _, _, raw in rows:
+        if not raw.isdigit() or not len(ALWAYS_FACTS) <= int(raw) <= len(FACTS):
+            raise ValueError(
+                f"section 7: minimum facts of {name!r} must be a whole number from {len(ALWAYS_FACTS)} "
+                f"to {len(FACTS)}, got {raw!r}"
+            )
+        found[name] = int(raw)
+    return {name: found[name] for name in LENGTHS if name in found}
+
+
+def _named_rates(rows: list[list[str]], number: int, names: tuple[str, ...]) -> dict[str, tuple[Fraction, str]]:
+    """Rows of name, rate and instruction: every name exactly once, rates summing to 100%."""
     found: dict[str, tuple[Fraction, str]] = {}
-    for name, raw, instruction in _rows(text, number, [column, "Rate", "Instruction"]):
+    for name, raw, instruction in rows:
         if name not in names:
             raise ValueError(f"section {number}: {name!r} is not one of {names}")
         if name in found:

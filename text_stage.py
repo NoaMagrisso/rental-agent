@@ -23,19 +23,27 @@ from text_plan import CostPlan, PlanParams, mentions
 
 # Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact, cost or style lines) changes.
 # 1: the first trial (corpus/seed-2126-text-v1-trial). 2: the style (length, tone, facts given),
-# "included" in the gender of the cost, "קומת קרקע" for a ground floor.
-WRITER_PROMPT_VERSION = 2
+# "included" in the gender of the cost, "קומת קרקע" for a ground floor. 3: no checkable description
+# (with examples), no fact repeated, general praise allowed in the enthusiastic tone. 4: planted
+# features: a "תיאור" fact for the words in the text, a rule that forbids the others.
+WRITER_PROMPT_VERSION = 4
 
 INTRO = "כתבו טקסט חופשי למודעה של דירה להשכרה, כפי שבעל הדירה היה כותב אותו."
 
-# The length is no longer a rule: it is drawn per listing (data/text_plan.md, section 7).
-# The last rule keeps the tone from adding facts; it is an instruction only, not checked in code.
+# Examples of a description that can be checked, forbidden unless given. None of them is in the test
+# listings (CLAUDE.md: no example from the test listings in a prompt; checked by a unit test).
+# מוארת, שקטה and משופצת are not examples: they are the planted features (data/text_plan.md,
+# section 10), each required or forbidden per listing, the one exception the author approved.
+FORBIDDEN_EXAMPLES = ("מושקעת", "מרווחת", "נעימה", "עם נוף", "קרובה לפארק")
+
+# The length is drawn per listing (data/text_plan.md, section 7), not a rule. The last two rules
+# are instructions only, not checked in code: a description in words is not read by check_text.
 GENERAL_RULES = (
     "כתבו סכומים בספרות בלבד.",
     "אל תכתבו את שכר הדירה.",
     "אל תכתבו שום מספר שלא מופיע למעלה.",
-    "אל תוסיפו עובדה שלא מופיעה למעלה.",
-    "הטון משנה רק את הסגנון: אל תוסיפו תיאור של הדירה, של הבניין או של הסביבה שלא מופיע למעלה.",
+    "אל תוסיפו עובדה או תיאור שאפשר לבדוק ושלא מופיעים למעלה, למשל: " + ", ".join(FORBIDDEN_EXAMPLES) + ".",
+    "אל תחזרו על אותה עובדה פעמיים.",
 )
 
 # The labels of each fact in the instruction, in FACTS order. The floor comes with the number of floors.
@@ -49,6 +57,8 @@ FACT_LABELS = {
     "features": ["מאפיינים"],
     "furnished": ["ריהוט"],
 }
+# The label of the planted words that must be in the text (data/text_plan.md, section 10), after the facts.
+PLANTED_LABEL = "תיאור"
 
 COST_NAMES = {"vaad": "ועד הבית", "arnona": "ארנונה", "parking": "חניה", "broker_fee": "דמי תיווך"}
 # "Included" in the gender and number of each cost name, so the writer is not handed "חניה כלול".
@@ -107,7 +117,18 @@ def writer_facts(record) -> dict[str, str]:
         for label in FACT_LABELS[fact]:
             if values[label]:
                 facts[label] = values[label]
+    planted = [feature.word for _, feature in record.text_plan.planted if feature.in_text]
+    if planted:
+        facts[PLANTED_LABEL] = ", ".join(planted)
     return facts
+
+
+def planted_rule(record) -> Optional[str]:
+    """The rule that forbids the planted words not in the text of this listing; None when there is none."""
+    words = [feature.word for _, feature in record.text_plan.planted if not feature.in_text]
+    if not words:
+        return None
+    return "אל תכתבו את המילים: " + ", ".join(f'"{word}"' for word in words) + "."
 
 
 def cost_line(cost: str, plan: CostPlan, params: PlanParams) -> str:
@@ -142,7 +163,8 @@ def writer_instruction(record, params: PlanParams) -> str:
     costs = "\n".join(f"- {cost_line(cost, plan, params)}" for cost, plan in record.text_plan.costs)
     style = record.text_plan.style
     styling = f"- אורך: {params.lengths[style.length][1]}\n- טון: {params.tones[style.tone][1]}"
-    rules = "\n".join(f"- {rule}" for rule in GENERAL_RULES)
+    planted = planted_rule(record)
+    rules = "\n".join(f"- {rule}" for rule in GENERAL_RULES + ((planted,) if planted else ()))
     return f"{INTRO}\n\nהעובדות:\n{facts}\n\nהעלויות:\n{costs}\n\nהסגנון:\n{styling}\n\nכללים:\n{rules}"
 
 
@@ -210,6 +232,12 @@ def check_text(text: str, record, params: PlanParams) -> list[str]:
                     reported.add(field_amount)
         elif not mentions(text, plan.wording):
             failures.append(f'חסר הניסוח "{plan.wording}" של {name}, מילה במילה.')
+
+    for _, feature in record.text_plan.planted:
+        if feature.in_text and not mentions(text, feature.word):
+            failures.append(f'חסרה המילה "{feature.word}".')
+        elif not feature.in_text and mentions(text, feature.word):
+            failures.append(f'המילה "{feature.word}" לא צריכה להופיע בטקסט.')
 
     rent = Fraction(record.truth.field_costs.rent_monthly)
     seen: set[str] = set()
