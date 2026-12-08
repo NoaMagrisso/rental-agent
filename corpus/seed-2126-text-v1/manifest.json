@@ -1,0 +1,25 @@
+{
+  "seed": 2126,
+  "count": 200,
+  "generator_version": 5,
+  "writer_prompt_version": 4,
+  "model": "gemini-3.5-flash-lite",
+  "data_files": {
+    "locations.json": "40188ce54e38c39fc072d62a4fc03be793d369432da38e2a1efa90f93cd510ad",
+    "price_source.md": "1bf09437d72aa99ef8889f63f756c4b9facdee645972855b3b982e0998d97cce",
+    "generator_assumptions.md": "f0516603f27d6db739b33b5613c42533a52759be308a958298d128a4324b4286",
+    "street_geometry.json": "ab9cb371b392f5b6a4eafb95b2bd95bbfa792bf4319ae23f708e88ff78077204",
+    "text_plan.md": "0f4bc0dcff062842a73bba2cc11516bf2183a11b0eab1ba9f4df5c889fa81729"
+  },
+  "code_files": {
+    "text_stage.py": "1a8383dd571986431838b7b02ea943849b377abf941303f6d16100efab7e1b4d"
+  },
+  "corpus_files": {
+    "listings.json": "8d892124d2abdd3d024033198c0ba515c1ad2bd5a478a78ca3bcf86c7707bc58",
+    "answers.json": "01d256639816e197427f2f124e3d155d7b94341c93d7be6c9e6cb36de4332b12"
+  },
+  "written": 200,
+  "failed_listings": {},
+  "requests": 46,
+  "ids": null
+}

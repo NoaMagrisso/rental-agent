@@ -1,0 +1,16 @@
+{
+  "run_at": "2026-12-08T03:03:55",
+  "model": "gemini-3.5-flash-lite",
+  "writer_prompt_version": 4,
+  "out_dir": "corpus/seed-2126-text-v1",
+  "requests": 46,
+  "written": 200,
+  "failed": 0,
+  "ids": null,
+  "api_calls": 48,
+  "cache_hits": 0,
+  "prompt_tokens": 112215,
+  "output_tokens": 24727,
+  "total_tokens": 136942,
+  "calls_without_usage": 0
+}
