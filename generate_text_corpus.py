@@ -30,6 +30,17 @@ CODE_FILES = ("text_stage.py",)  # the instruction and the check live here
 RESULTS_ROOT = Path(__file__).parent / "results"
 
 
+def log_path_of(out_dir: Path) -> str:
+    """The corpus directory as written in a run log: relative to the repo, or only its name.
+
+    A run log is committed, so it holds no absolute path (and no user name of the machine).
+    """
+    try:
+        return Path(out_dir).resolve().relative_to(CODE.resolve()).as_posix()
+    except ValueError:
+        return Path(out_dir).name
+
+
 def write_text_corpus(
     out_dir: Path,
     seed: int,
@@ -117,7 +128,7 @@ def main(
         "run_at": run_at.isoformat(timespec="seconds"),
         "model": model,
         "writer_prompt_version": WRITER_PROMPT_VERSION,
-        "out_dir": out_dir.as_posix(),
+        "out_dir": log_path_of(out_dir),
         "requests": run.requests,
         "written": len(run.texts),
         "failed": len(run.failed),

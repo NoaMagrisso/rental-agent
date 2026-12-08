@@ -14,8 +14,12 @@ from streets import normalize_name
 from text_noise import MAX_PREFIX_LETTERS as NOISE_MAX_PREFIX_LETTERS
 from text_noise import load_noise_params
 from text_plan import (
+    ALWAYS_FACTS,
     AMOUNT_STATUSES,
     COSTS,
+    LENGTHS,
+    OPTIONAL_FACTS,
+    TONES,
     MAX_PREFIX_LETTERS,
     PREFIX_LETTERS,
     STATES,
@@ -92,6 +96,35 @@ VALID = """# Text plan
 | conflict down, factor | 0.5–0.8 |
 | conflict minimum gap, ILS | 50 |
 | conflict minimum amount, ILS | 10 |
+
+## 7. Length
+
+| Length | Rate | Instruction |
+|---|---|---|
+| very_short | 25% | קצר מאוד |
+| medium | 50% | בינוני |
+| long | 25% | ארוך |
+
+## 8. Facts mentioned
+
+| Fact | Rate |
+|---|---|
+| neighborhood | 60% |
+| street | 50% |
+| floor | 50% |
+| area | 60% |
+| features | 50% |
+| furnished | 30% |
+
+## 9. Tone
+
+| Tone | Rate | Instruction |
+|---|---|---|
+| matter_of_fact | 30% | ענייני |
+| warm | 20% | חם |
+| enthusiastic | 20% | נלהב |
+| terse | 15% | לקוני |
+| broker | 15% | כמו משרד |
 """
 
 
@@ -135,6 +168,39 @@ def test_a_valid_file_is_read():
     assert params.conflict.up_factor == (Fraction(12, 10), Fraction(15, 10))
     assert params.conflict.down_factor == (Fraction(5, 10), Fraction(8, 10))
     assert (params.conflict.min_gap, params.conflict.min_amount) == (50, 10)
+    assert params.lengths["medium"] == (Fraction(1, 2), "בינוני")
+    assert params.fact_rates["street"] == Fraction(1, 2)
+    assert params.tones["broker"] == (Fraction(15, 100), "כמו משרד")
+
+
+# --- sections 7 to 9: style (length, facts mentioned, tone) ---
+
+
+def test_the_style_names():
+    assert LENGTHS == ("very_short", "medium", "long")
+    assert TONES == ("matter_of_fact", "warm", "enthusiastic", "terse", "broker")
+    assert ALWAYS_FACTS == ("city", "rooms")
+    assert OPTIONAL_FACTS == ("neighborhood", "street", "floor", "area", "features", "furnished")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "match"),
+    [
+        ("| medium | 50% | בינוני |", "| medium | 40% | בינוני |", "100"),
+        ("| warm | 20% | חם |", "| warm | 25% | חם |", "100"),
+        ("| long | 25% | ארוך |", "| huge | 25% | ארוך |", "huge"),
+        ("| terse | 15% | לקוני |", "| poetic | 15% | לקוני |", "poetic"),
+        ("| broker | 15% | כמו משרד |\n", "", "broker"),
+        ("| furnished | 30% |\n", "", "furnished"),
+        ("| furnished | 30% |", "| furnished | 30% |\n| city | 100% |", "city"),
+        ("| area | 60% |", "| area | 160% |", "area"),
+        ("| medium | 50% | בינוני |", "| medium | 50% | שלושה עד 5 משפטים |", "digit"),
+        ("| warm | 20% | חם |", "| warm | 20% | |", "empty"),
+    ],
+)
+def test_an_invalid_style_row_is_rejected(old, new, match):
+    with pytest.raises(ValueError, match=match):
+        load_plan_params(replace(old, new))
 
 
 # --- section 1: rates ---
@@ -320,3 +386,31 @@ def test_no_wording_is_copied_from_the_test_listings(real_text):
     for wording in wordings:
         copied = [listing["id"] for listing, text in zip(listings, texts) if normalize_name(wording) in text]
         assert not copied, (wording, copied)
+
+
+def test_no_style_instruction_is_copied_from_the_test_listings(real_text):
+    # Exact copy only, after normalization, like the wordings above.
+    params = load_plan_params(real_text)
+    listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
+    texts = [normalize_name(listing["text"]) for listing in listings]
+    instructions = [text for _, text in params.lengths.values()] + [text for _, text in params.tones.values()]
+    assert len(instructions) == 8  # 3 lengths and 5 tones: the check is not run on an empty list
+    for instruction in instructions:
+        copied = [listing["id"] for listing, text in zip(listings, texts) if normalize_name(instruction) in text]
+        assert not copied, (instruction, copied)
+
+
+def test_the_real_style_rates_are_the_proposed_ones(real_text):
+    # Proposed 2026-12-08 for the text stage, our decision, no source.
+    params = load_plan_params(real_text)
+    assert {name: rate for name, (rate, _) in params.lengths.items()} == {
+        "very_short": Fraction(25, 100), "medium": Fraction(50, 100), "long": Fraction(25, 100),
+    }
+    assert params.fact_rates == {
+        "neighborhood": Fraction(60, 100), "street": Fraction(50, 100), "floor": Fraction(50, 100),
+        "area": Fraction(60, 100), "features": Fraction(50, 100), "furnished": Fraction(30, 100),
+    }
+    assert {name: rate for name, (rate, _) in params.tones.items()} == {
+        "matter_of_fact": Fraction(30, 100), "warm": Fraction(20, 100), "enthusiastic": Fraction(20, 100),
+        "terse": Fraction(15, 100), "broker": Fraction(15, 100),
+    }

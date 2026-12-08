@@ -319,7 +319,8 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | What is written where, costs (`text_plan.py`, `data/text_plan.md`) | Built, unit-tested (step 1a). Each cost in a listing gets one of seven states (field only, text only, both matching, both conflicting, not mentioned, vague, negation), from its own rng (`seed:index:plan`). The listing's fields show a cost only in the three field states, otherwise `unknown`; the answer sheet keeps the truth and adds the text plan with the expected answer. `GENERATOR_VERSION` 2; the saved corpus is still version 1. Features (1b) and style (1c) are deferred |
 | Text stage, part 2a (`text_stage.py`) | Built, unit-tested: the writer's closed list of facts, the instruction built from the text plan, and the check of a written text (keywords, amounts, wordings, and every number must be allowed; the rent is forbidden in the text). Not yet sent to a model |
 | Text stage, part 2b (`text_stage.write_texts`, `generate_text_corpus.py`) | Built, unit-tested with a fake writer: batches of 5, up to 3 attempts per listing with feedback, failed listings left out and listed in the manifest, nothing written until done, a stopped run resumes from the cache. No real run yet |
-| 621 unit tests | Pass, no model calls |
+| Style of the text (`data/text_plan.md` sections 7 to 9, `draw_style`) | Built, unit-tested: length, tone and the facts given to the writer, drawn per listing after the costs from the plan rng and kept in the answer sheet. Only the numbers of the facts given are allowed in the text. `GENERATOR_VERSION` 3, `WRITER_PROMPT_VERSION` 2. Claims in words are not checked |
+| 654 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 

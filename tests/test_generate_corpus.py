@@ -125,7 +125,9 @@ def keys_in(value) -> set[str]:
 def test_no_key_that_only_the_answer_sheet_has_appears_in_listings(saved):
     answer_only = field_names(AnswerRecord) - field_names(Listing)
     # The walk reaches nested models, including the text plan of step 1a.
-    assert {"truth", "price", "price_row", "drawn", "text_plan", "expected", "conflict_amounts"} <= answer_only
+    assert {
+        "truth", "price", "price_row", "drawn", "text_plan", "expected", "conflict_amounts", "style", "tone", "length",
+    } <= answer_only
     leaked = keys_in(read(saved / "listings.json")) & answer_only
     assert not leaked, leaked
 

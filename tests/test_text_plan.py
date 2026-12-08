@@ -14,10 +14,15 @@ import pytest
 
 from schemas import CostItem, FieldCosts
 from text_plan import (
+    BROKER_TONE,
+    FACTS,
+    LENGTHS,
     STATES,
+    TONES,
     ExpectedCost,
     conflict_amount,
     draw_state,
+    draw_style,
     load_plan_params,
     plan_cost,
     plan_costs,
@@ -200,11 +205,68 @@ def test_plan_costs_keeps_the_rent_and_plans_each_cost_in_a_fixed_order(params):
     true = FieldCosts(
         rent_monthly=7350, vaad=VAAD, arnona=TRUE_ITEMS[("arnona", "extra")], broker_fee=BROKER, parking=PARKING_NONE
     )
-    shown, text_plan = plan_costs(true, random.Random(7), params, ROUNDING)
+    shown, costs_plan = plan_costs(true, random.Random(7), params, ROUNDING)
     assert shown.rent_monthly == 7350
-    assert list(text_plan.costs.model_dump()) == ["vaad", "arnona", "parking", "broker_fee"]
+    assert list(costs_plan.model_dump()) == ["vaad", "arnona", "parking", "broker_fee"]
     again_shown, again_plan = plan_costs(true, random.Random(7), params, ROUNDING)
-    assert (again_shown, again_plan) == (shown, text_plan)
+    assert (again_shown, again_plan) == (shown, costs_plan)
+
+
+# --- the style: length, tone, facts mentioned ---
+
+
+def styles(params, advertiser, n=DRAWS, seed="style"):
+    rng = random.Random(f"{seed}:{advertiser}")
+    return [draw_style(rng, params, advertiser) for _ in range(n)]
+
+
+def within(count, share, n=DRAWS):
+    # Tolerance fixed before the run: four standard errors of a share over n draws.
+    return abs(Fraction(count, n) - share) <= 4 * math.sqrt(share * (1 - share) / n)
+
+
+def test_city_and_rooms_are_always_mentioned_and_the_facts_keep_a_fixed_order(params):
+    for style in styles(params, "private", 500):
+        assert style.facts[:2] == ["city", "rooms"]
+        assert style.facts == [fact for fact in FACTS if fact in style.facts]
+
+
+@pytest.mark.parametrize("fact", ["neighborhood", "street", "floor", "area", "features", "furnished"])
+def test_each_optional_fact_is_mentioned_at_its_rate(params, fact):
+    drawn = styles(params, "broker_office")
+    assert within(sum(fact in style.facts for style in drawn), params.fact_rates[fact]), fact
+
+
+def test_a_neighborhood_without_a_street_and_a_street_without_a_neighborhood_both_occur(params):
+    drawn = styles(params, "private", 500)
+    assert any("neighborhood" in s.facts and "street" not in s.facts for s in drawn)
+    assert any("street" in s.facts and "neighborhood" not in s.facts for s in drawn)
+
+
+def test_the_lengths_are_drawn_at_their_rates(params):
+    counts = Counter(style.length for style in styles(params, "private"))
+    assert set(counts) <= set(LENGTHS)
+    for length in LENGTHS:
+        assert within(counts[length], params.lengths[length][0]), length
+
+
+def test_a_broker_office_gets_every_tone_at_its_rate(params):
+    counts = Counter(style.tone for style in styles(params, "broker_office"))
+    for tone in TONES:
+        assert within(counts[tone], params.tones[tone][0]), tone
+
+
+def test_a_private_owner_never_gets_the_broker_tone_and_the_other_rates_are_scaled(params):
+    counts = Counter(style.tone for style in styles(params, "private"))
+    assert counts[BROKER_TONE] == 0
+    total = sum(rate for tone, (rate, _) in params.tones.items() if tone != BROKER_TONE)
+    for tone in TONES:
+        if tone != BROKER_TONE:
+            assert within(counts[tone], params.tones[tone][0] / total), tone
+
+
+def test_the_same_rng_gives_the_same_style(params):
+    assert styles(params, "private", 50, "again") == styles(params, "private", 50, "again")
 
 
 def test_every_state_is_a_known_state(params):

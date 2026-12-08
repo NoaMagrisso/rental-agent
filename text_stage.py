@@ -21,21 +21,38 @@ from pydantic import BaseModel
 from generator import AnswerRecord
 from text_plan import CostPlan, PlanParams, mentions
 
-# Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact or cost lines) changes.
-WRITER_PROMPT_VERSION = 1
+# Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact, cost or style lines) changes.
+# 1: the first trial (corpus/seed-2126-text-v1-trial). 2: the style (length, tone, facts given),
+# "included" in the gender of the cost, "קומת קרקע" for a ground floor.
+WRITER_PROMPT_VERSION = 2
 
 INTRO = "כתבו טקסט חופשי למודעה של דירה להשכרה, כפי שבעל הדירה היה כותב אותו."
 
-# The length is our decision, no source. Written in words, so the rules hold no number.
+# The length is no longer a rule: it is drawn per listing (data/text_plan.md, section 7).
+# The last rule keeps the tone from adding facts; it is an instruction only, not checked in code.
 GENERAL_RULES = (
     "כתבו סכומים בספרות בלבד.",
     "אל תכתבו את שכר הדירה.",
     "אל תכתבו שום מספר שלא מופיע למעלה.",
     "אל תוסיפו עובדה שלא מופיעה למעלה.",
-    "כתבו בין שניים לשישה משפטים.",
+    "הטון משנה רק את הסגנון: אל תוסיפו תיאור של הדירה, של הבניין או של הסביבה שלא מופיע למעלה.",
 )
 
+# The labels of each fact in the instruction, in FACTS order. The floor comes with the number of floors.
+FACT_LABELS = {
+    "city": ["עיר"],
+    "rooms": ["חדרים"],
+    "neighborhood": ["שכונה"],
+    "street": ["רחוב"],
+    "floor": ["קומה", "קומות בבניין"],
+    "area": ["שטח"],
+    "features": ["מאפיינים"],
+    "furnished": ["ריהוט"],
+}
+
 COST_NAMES = {"vaad": "ועד הבית", "arnona": "ארנונה", "parking": "חניה", "broker_fee": "דמי תיווך"}
+# "Included" in the gender and number of each cost name, so the writer is not handed "חניה כלול".
+INCLUDED_WORDS = {"vaad": "כלול", "arnona": "כלולה", "parking": "כלולה", "broker_fee": "כלולים"}
 
 FEATURE_NAMES = {
     "elevator": "מעלית",
@@ -66,22 +83,30 @@ _THOUSANDS = re.compile(r",(?=\d{3}(?!\d))")
 
 
 def writer_facts(record) -> dict[str, str]:
-    """The closed list of true facts, in Hebrew. No rent, no entry date, no parking spots."""
+    """The true facts given to the writer, in Hebrew: only those the style chose, in FACTS order.
+
+    Never the rent, the entry date or the parking spots. Features that are yes, all together; when
+    none is yes there is nothing to list.
+    """
     truth = record.truth
     d = truth.details
-    facts = {
+    yes = [FEATURE_NAMES[name] for name, value in truth.features if value == "yes"]
+    values = {
         "עיר": CITY_NAMES[truth.location.city],
+        "חדרים": f"{d.rooms:g}",
         "שכונה": truth.location.neighborhood,
         "רחוב": truth.location.street,
-        "חדרים": f"{d.rooms:g}",
-        "קומה": "קרקע" if d.floor == 0 else str(d.floor),
+        "קומה": "קומת קרקע" if d.floor == 0 else str(d.floor),
         "קומות בבניין": str(d.total_floors),
         "שטח": f'{d.area_sqm} מ"ר',
+        "מאפיינים": ", ".join(yes),
+        "ריהוט": FURNISHED_NAMES[truth.terms.furnished],
     }
-    features = [FEATURE_NAMES[name] for name, value in truth.features if value == "yes"]
-    if features:
-        facts["מאפיינים"] = ", ".join(features)
-    facts["ריהוט"] = FURNISHED_NAMES[truth.terms.furnished]
+    facts = {}
+    for fact in record.text_plan.style.facts:
+        for label in FACT_LABELS[fact]:
+            if values[label]:
+                facts[label] = values[label]
     return facts
 
 
@@ -93,11 +118,11 @@ def cost_line(cost: str, plan: CostPlan, params: PlanParams) -> str:
         return f"{name}: אל תזכירו בכלל, ואל תשתמשו במילים: {words}."
     if plan.state in TOLD_STATES:
         keywords = ", ".join(f'"{keyword}"' for keyword in params.keywords[cost])
-        return f"{name}: {_told_value(plan)}. כתבו את זה בטקסט, וקראו לזה באחת המילים: {keywords}."
+        return f"{name}: {_told_value(cost, plan)}. כתבו את זה בטקסט, וקראו לזה באחת המילים: {keywords}."
     return f'{name}: כללו בטקסט את הניסוח "{plan.wording}" מילה במילה, בלי סכום.'
 
 
-def _told_value(plan: CostPlan) -> str:
+def _told_value(cost: str, plan: CostPlan) -> str:
     if plan.text_amount is not None:
         if plan.text_period_months != 1:
             raise ValueError("an amount for more than one month comes in a later sub-step")
@@ -107,7 +132,7 @@ def _told_value(plan: CostPlan) -> str:
             raise ValueError(f"months_of_rent {plan.text_months_of_rent} is not produced by the generator")
         return "חודש שכירות אחד"
     if plan.text_status == "included":
-        return "כלול במחיר השכירות"
+        return f"{INCLUDED_WORDS[cost]} במחיר השכירות"
     raise ValueError(f"nothing to tell for status {plan.text_status!r} in state {plan.state!r}")
 
 
@@ -115,8 +140,10 @@ def writer_instruction(record, params: PlanParams) -> str:
     """The full instruction for one listing. The same record gives the same text."""
     facts = "\n".join(f"- {key}: {value}" for key, value in writer_facts(record).items())
     costs = "\n".join(f"- {cost_line(cost, plan, params)}" for cost, plan in record.text_plan.costs)
+    style = record.text_plan.style
+    styling = f"- אורך: {params.lengths[style.length][1]}\n- טון: {params.tones[style.tone][1]}"
     rules = "\n".join(f"- {rule}" for rule in GENERAL_RULES)
-    return f"{INTRO}\n\nהעובדות:\n{facts}\n\nהעלויות:\n{costs}\n\nכללים:\n{rules}"
+    return f"{INTRO}\n\nהעובדות:\n{facts}\n\nהעלויות:\n{costs}\n\nהסגנון:\n{styling}\n\nכללים:\n{rules}"
 
 
 # --- the check ---
@@ -134,9 +161,8 @@ def numbers_in(text: str) -> list[tuple[str, Optional[Fraction]]]:
 
 
 def allowed_numbers(record) -> set[Fraction]:
-    """The numbers a text may hold: the facts given to the writer and the amounts told for the costs."""
-    d = record.truth.details
-    allowed = {Fraction(d.rooms), Fraction(d.floor), Fraction(d.total_floors), Fraction(d.area_sqm)}
+    """The numbers a text may hold: those of the facts given to the writer, and the amounts told for the costs."""
+    allowed = {value for _, value in numbers_in(" ".join(writer_facts(record).values())) if value is not None}
     for _, plan in record.text_plan.costs:
         if plan.text_amount is not None:
             allowed.add(Fraction(plan.text_amount))

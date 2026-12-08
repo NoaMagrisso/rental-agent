@@ -35,7 +35,7 @@ from generator import (
     load_street_points,
 )
 from streets import AREA_BOUNDS, EARTH_RADIUS_M, load_street_geometry
-from text_plan import STATES
+from text_plan import STATES, draw_style, plan_costs
 from locations import check_location
 from pricing import BUILDING_SHELTER, MAMAD, MAMAK, NO_ELEVATOR_FLOOR_3_4, round_half_up
 from schemas import CostItem, Listing
@@ -478,9 +478,20 @@ def test_every_cost_state_has_at_least_15_cases_in_the_first_corpus(sources):
     assert not short, short
 
 
-def test_the_generator_version_is_2():
+def test_the_style_is_drawn_from_the_plan_rng_after_the_costs(corpus, sources):
+    # The costs take the first draws of the plan rng, so adding the style did not move a cost state.
+    for listing, record in corpus[:50]:
+        rng = random.Random(f"{SEED}:{record.index}:plan")
+        shown, costs_plan = plan_costs(record.truth.field_costs, rng, sources.plan, 10)
+        assert costs_plan == record.text_plan.costs
+        assert shown == listing.field_costs
+        assert record.text_plan.style == draw_style(rng, sources.plan, record.truth.publication.advertiser_type)
+
+
+def test_the_generator_version_is_3():
     # 1: the first saved corpus (corpus/seed-2126). 2: costs shown by the text plan (step 1a).
-    assert GENERATOR_VERSION == 2
+    # 3: the style of the text (length, tone, facts mentioned) in the text plan.
+    assert GENERATOR_VERSION == 3
 
 
 def test_the_record_survives_a_json_round_trip(corpus):

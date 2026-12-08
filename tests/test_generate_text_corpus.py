@@ -295,6 +295,15 @@ def test_main_writes_the_corpus_and_a_run_log(tmp_path, sources, records, monkey
     [log] = list((tmp_path / "results").iterdir())
     run = read(log)
     assert run["out_dir"].endswith("seed-2126-text-test")
+    # A run log is committed: no absolute path, so no user name of the machine.
+    assert not Path(run["out_dir"]).is_absolute() and str(tmp_path) not in json.dumps(run)
     assert (run["requests"], run["written"], run["failed"]) == (math.ceil(COUNT / 5), COUNT, 0)
     assert {key: run[key] for key in stats} == stats
     assert run["model"] == MODEL and run["writer_prompt_version"] == WRITER_PROMPT_VERSION
+
+
+def test_the_run_log_path_is_relative_to_the_repo():
+    from generate_text_corpus import CODE, log_path_of
+
+    assert log_path_of(CODE / "corpus" / "seed-2126-text-v2") == "corpus/seed-2126-text-v2"
+    assert log_path_of(Path("/somewhere/else/seed-1-x")) == "seed-1-x"

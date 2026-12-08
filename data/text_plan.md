@@ -2,7 +2,7 @@
 
 Our own decisions, approved by the author on 2026-12-08, no source. Nothing in this file comes from a source. These values exist only to make the synthetic listings show their costs the way real listings do: sometimes in a field, sometimes only in the text, sometimes vague or conflicting.
 
-Sub-step 1a covers the four costs: vaad, arnona, parking and broker fee. The rent is always in its field and is not part of the seven states. Features (1b), planted features and style (1c), and arnona written for two months are later sub-steps.
+Sub-step 1a covers the four costs: vaad, arnona, parking and broker fee. The rent is always in its field and is not part of the seven states. Sections 7 to 9 add the style of the text: its length, the facts it names and its tone, drawn after the costs from the same plan rng. Features in the fields (1b), planted features (1c), and arnona written for two months are later sub-steps.
 
 Each cost of each listing gets one of seven states, drawn in code (`text_plan.py`) with its own rng, only among the states allowed for the cost's true status (section 2). The rates of the allowed states are scaled so they sum to 1. The state is recorded in the answer sheet.
 
@@ -118,6 +118,41 @@ The field shows the true amount and the text shows another one. The direction is
 | conflict minimum gap, ILS | 50 |
 | conflict minimum amount, ILS | 10 |
 
+## 7. Length
+
+The length of the text, drawn per listing. The instruction is given to the writer as it is. Our decision, no source. Not checked in code: a text of another length passes.
+
+| Length | Rate | Instruction |
+|---|---|---|
+| very_short | 25% | קצר מאוד: משפט אחד או שניים, רק מה שחייב להופיע |
+| medium | 50% | בינוני: שלושה עד חמישה משפטים |
+| long | 25% | ארוך: שישה משפטים או יותר, בלי להוסיף עובדות |
+
+## 8. Facts mentioned
+
+The city and the number of rooms are always given to the writer. Each fact below is given or not, drawn on its own, so a listing may name a neighborhood without a street or a street without a neighborhood. A fact that is not given is not in the instruction, and its numbers are not allowed in the text. The floor comes with the number of floors in the building; the features come all together (only those that are yes). Our decision, no source.
+
+| Fact | Rate |
+|---|---|
+| neighborhood | 60% |
+| street | 50% |
+| floor | 50% |
+| area | 60% |
+| features | 50% |
+| furnished | 30% |
+
+## 9. Tone
+
+The tone of the text, drawn per listing. The tone "broker" is drawn only for a listing of a broker office; for a private owner the other rates are scaled to sum to 1. A tone changes the style only: the general rules forbid adding a fact or a description that is not given. Our decision, no source. The example "לא כדאי לפספס!!" comes from the author.
+
+| Tone | Rate | Instruction |
+|---|---|---|
+| matter_of_fact | 30% | ענייני: משפטים מסודרים, בלי התלהבות |
+| warm | 20% | חם: בגוף ראשון, כמו בעל דירה שמספר על הבית שלו |
+| enthusiastic | 20% | נלהב: סימני קריאה וביטויים כמו "לא כדאי לפספס!!" |
+| terse | 15% | לקוני: מילים בודדות ורשימות קצרות, כמעט בלי פעלים |
+| broker | 15% | כמו מודעה של משרד תיווך: מקצועי, מסודר, בגוף שלישי |
+
 ---
 
 Limits:
@@ -125,3 +160,5 @@ Limits:
 - Few wordings per cost (two or three), so the extraction score on the vague and negation states may be higher than on real listings, where the wordings vary much more.
 - The keyword check catches a literal mention only. The writer could mention a cost in other words (for vaad: "ועד" alone, or "דמי ניהול") and the check would not see it.
 - No conflict for the broker fee in V1, and arnona is always written for one month in this sub-step.
+- Claims in words are not checked. The check reads keywords, wordings and numbers; a tone that adds "bright" or "quiet street", or a text that says "included" for a paid cost, passes.
+- The length is an instruction only. A very short text may not fit every cost it must state; the costs come first.

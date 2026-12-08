@@ -40,6 +40,14 @@ _RANGE = re.compile(r"^(\d+(?:\.\d+)?)–(\d+(?:\.\d+)?)$")
 
 CostStatus = tuple[str, str]
 
+# The style of the text (sections 7 to 9). The facts keep this order in the plan and the instruction.
+LENGTHS = ("very_short", "medium", "long")
+TONES = ("matter_of_fact", "warm", "enthusiastic", "terse", "broker")
+ALWAYS_FACTS = ("city", "rooms")
+OPTIONAL_FACTS = ("neighborhood", "street", "floor", "area", "features", "furnished")
+FACTS = ALWAYS_FACTS + OPTIONAL_FACTS
+BROKER_TONE = "broker"  # only for a listing of a broker office
+
 # Whole-word keyword matching: up to two prefix letters before the keyword, no Hebrew letter
 # around it. The same letters as data/text_noise.md (a test checks that the two agree).
 PREFIX_LETTERS = frozenset("ובהלמשכ")
@@ -95,10 +103,19 @@ class CostsPlan(BaseModel):
     broker_fee: CostPlan
 
 
+class StylePlan(BaseModel):
+    """How the text is written: its length, its tone, and the facts given to the writer, in FACTS order."""
+
+    length: Literal[LENGTHS]
+    tone: Literal[TONES]
+    facts: list[Literal[FACTS]]
+
+
 class TextPlan(BaseModel):
     """What is written where, for one listing. Stored in the answer sheet only."""
 
     costs: CostsPlan
+    style: StylePlan
 
 
 def conflict_amount(true_amount: int, rng: random.Random, rule: "ConflictRule", rounding: int) -> int:
@@ -183,8 +200,8 @@ def plan_cost(
 
 def plan_costs(
     true_costs: FieldCosts, rng: random.Random, params: "PlanParams", rounding: int
-) -> tuple[FieldCosts, TextPlan]:
-    """The shown field costs and the text plan of one listing. The rent is always shown as it is.
+) -> tuple[FieldCosts, CostsPlan]:
+    """The shown field costs and the plan of each cost. The rent is always shown as it is.
 
     The costs are planned in a fixed order (COSTS), each drawing its state and then its details,
     so the same rng gives the same plan.
@@ -195,10 +212,33 @@ def plan_costs(
         true = getattr(true_costs, cost)
         state = draw_state(cost, true.status, rng, params)
         shown[cost], plans[cost] = plan_cost(cost, true, state, rng, params, rounding)
-    return (
-        FieldCosts(rent_monthly=true_costs.rent_monthly, **shown),
-        TextPlan(costs=CostsPlan(**plans)),
-    )
+    return FieldCosts(rent_monthly=true_costs.rent_monthly, **shown), CostsPlan(**plans)
+
+
+def draw_style(rng: random.Random, params: "PlanParams", advertiser_type: str) -> StylePlan:
+    """The length, the tone and the facts given to the writer. Drawn in this order, after the costs.
+
+    The broker tone is left out for a private owner, and the other tone rates are scaled to sum to 1.
+    """
+    length = _draw(rng, {name: rate for name, (rate, _) in params.lengths.items()})
+    tones = {name: rate for name, (rate, _) in params.tones.items()}
+    if advertiser_type != "broker_office":
+        tones.pop(BROKER_TONE)
+    tone = _draw(rng, tones)
+    optional = [fact for fact in OPTIONAL_FACTS if rng.random() < params.fact_rates[fact]]
+    return StylePlan(length=length, tone=tone, facts=list(ALWAYS_FACTS) + optional)
+
+
+def _draw(rng: random.Random, rates: dict[str, Fraction]) -> str:
+    """One name, by its rate; the rates are scaled to sum to 1."""
+    total = sum(rates.values())
+    r = rng.random()
+    cumulative = Fraction(0)
+    for name, rate in rates.items():
+        cumulative += rate / total
+        if r < cumulative:
+            return name
+    return name  # not reached: the scaled rates sum to 1 and r < 1
 
 
 @dataclass(frozen=True)
@@ -218,6 +258,9 @@ class PlanParams:
     negation: dict[CostStatus, tuple[tuple[str, str], ...]]  # (wording, meaning)
     keywords: dict[str, tuple[str, ...]]
     conflict: ConflictRule
+    lengths: dict[str, tuple[Fraction, str]]  # (rate, instruction)
+    fact_rates: dict[str, Fraction]  # the optional facts only
+    tones: dict[str, tuple[Fraction, str]]  # (rate, instruction)
 
 
 def load_plan_params(text: str) -> PlanParams:
@@ -238,7 +281,44 @@ def load_plan_params(text: str) -> PlanParams:
         negation=negation,
         keywords=_keywords(text),
         conflict=_conflict(text),
+        lengths=_named_rates(text, 7, "Length", LENGTHS),
+        fact_rates=_fact_rates(text),
+        tones=_named_rates(text, 9, "Tone", TONES),
     )
+
+
+def _named_rates(text: str, number: int, column: str, names: tuple[str, ...]) -> dict[str, tuple[Fraction, str]]:
+    """A table of name, rate and instruction: every name exactly once, rates summing to 100%."""
+    found: dict[str, tuple[Fraction, str]] = {}
+    for name, raw, instruction in _rows(text, number, [column, "Rate", "Instruction"]):
+        if name not in names:
+            raise ValueError(f"section {number}: {name!r} is not one of {names}")
+        if name in found:
+            raise ValueError(f"section {number}: {name!r} appears twice")
+        _wording(instruction, [text for _, text in found.values()], number)
+        found[name] = (_share(f"rate of {name}", raw), instruction)
+    for name in names:
+        if name not in found:
+            raise ValueError(f"section {number}: {name!r} is missing")
+    total = sum(rate for rate, _ in found.values())
+    if total != 1:
+        raise ValueError(f"section {number}: the rates sum to {float(total) * 100:g}%, not 100%")
+    return {name: found[name] for name in names}
+
+
+def _fact_rates(text: str) -> dict[str, Fraction]:
+    """Each optional fact with the rate at which it is given to the writer."""
+    rates: dict[str, Fraction] = {}
+    for fact, raw in _rows(text, 8, ["Fact", "Rate"]):
+        if fact not in OPTIONAL_FACTS:
+            raise ValueError(f"section 8: {fact!r} is not an optional fact {OPTIONAL_FACTS} (city and rooms are always given)")
+        if fact in rates:
+            raise ValueError(f"section 8: {fact!r} appears twice")
+        rates[fact] = _share(f"rate of {fact}", raw)
+    for fact in OPTIONAL_FACTS:
+        if fact not in rates:
+            raise ValueError(f"section 8: {fact!r} is missing")
+    return {fact: rates[fact] for fact in OPTIONAL_FACTS}
 
 
 def _state_rates(text: str) -> dict[str, Fraction]:
