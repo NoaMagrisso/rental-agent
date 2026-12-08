@@ -4,3 +4,7 @@ __pycache__/
 .vscode/
 /cache
 /osm_raw
+# Trial runs of the text stage: a check before a full run, not a measured state.
+corpus/*-trial/
+# Run logs of writer prompt 1 hold an absolute path (with the user name). From prompt 2 the path is relative.
+results/*_text-stage-1.json
