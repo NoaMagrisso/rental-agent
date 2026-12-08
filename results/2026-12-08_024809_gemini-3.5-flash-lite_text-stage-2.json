@@ -1,0 +1,22 @@
+{
+  "run_at": "2026-12-08T02:48:09",
+  "model": "gemini-3.5-flash-lite",
+  "writer_prompt_version": 2,
+  "out_dir": "corpus/seed-2126-text-v2-focus",
+  "requests": 1,
+  "written": 5,
+  "failed": 0,
+  "ids": [
+    "gen-0006",
+    "gen-0007",
+    "gen-0011",
+    "gen-0012",
+    "gen-0013"
+  ],
+  "api_calls": 1,
+  "cache_hits": 0,
+  "prompt_tokens": 2173,
+  "output_tokens": 587,
+  "total_tokens": 2760,
+  "calls_without_usage": 0
+}

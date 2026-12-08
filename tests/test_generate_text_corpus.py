@@ -246,8 +246,9 @@ def test_the_manifest(saved):
     manifest = read(saved / "manifest.json")
     assert set(manifest) == {
         "seed", "count", "generator_version", "writer_prompt_version", "model",
-        "data_files", "code_files", "corpus_files", "written", "failed_listings", "requests",
+        "data_files", "code_files", "corpus_files", "written", "failed_listings", "requests", "ids",
     }
+    assert manifest["ids"] is None  # every listing of the count was sent
     assert (manifest["seed"], manifest["count"], manifest["generator_version"]) == (SEED, COUNT, GENERATOR_VERSION)
     assert (manifest["writer_prompt_version"], manifest["model"]) == (WRITER_PROMPT_VERSION, MODEL)
     assert set(manifest["data_files"]) == set(DATA_FILES)
@@ -307,3 +308,49 @@ def test_the_run_log_path_is_relative_to_the_repo():
 
     assert log_path_of(CODE / "corpus" / "seed-2126-text-v2") == "corpus/seed-2126-text-v2"
     assert log_path_of(Path("/somewhere/else/seed-1-x")) == "seed-1-x"
+
+
+# --- chosen listings (--ids) ---
+
+CHOSEN = ["gen-0007", "gen-0002", "gen-0011"]
+
+
+def test_only_the_chosen_listings_are_sent_and_saved_in_listing_order(tmp_path, sources, records):
+    writer = FakeWriter(records, sources.plan)
+    write_text_corpus(tmp_path / "focus", SEED, COUNT, sources, fake_point, writer, MODEL, ids=CHOSEN)
+    sent = [listing_id for prompt in writer.prompts for listing_id in ids_in(prompt)]
+    assert sent == ["gen-0002", "gen-0007", "gen-0011"]
+    saved = [entry["listing_id"] for entry in read(tmp_path / "focus" / "listings.json")]
+    assert saved == ["gen-0002", "gen-0007", "gen-0011"]
+    manifest = read(tmp_path / "focus" / "manifest.json")
+    assert manifest["ids"] == ["gen-0002", "gen-0007", "gen-0011"]
+    assert (manifest["count"], manifest["written"], manifest["requests"]) == (COUNT, 3, 1)
+
+
+def test_a_chosen_listing_has_the_same_answer_record_as_in_the_whole_corpus(tmp_path, sources, records):
+    write_text_corpus(tmp_path / "focus", SEED, COUNT, sources, fake_point,
+                      FakeWriter(records, sources.plan), MODEL, ids=["gen-0007"])
+    [answer] = read(tmp_path / "focus" / "answers.json")
+    whole = {r.listing_id: r for r in records}["gen-0007"]
+    assert {key: value for key, value in answer.items() if key != "text_attempts"} == whole.model_dump(mode="json")
+
+
+@pytest.mark.parametrize("ids", [["gen-0099"], ["gen-0002", "gen-0002"], []])
+def test_an_unknown_repeated_or_empty_choice_is_refused_before_any_model_call(tmp_path, sources, records, ids):
+    writer = FakeWriter(records, sources.plan)
+    with pytest.raises(ValueError):
+        write_text_corpus(tmp_path / "focus", SEED, COUNT, sources, fake_point, writer, MODEL, ids=ids)
+    assert writer.prompts == []
+
+
+def test_main_passes_the_chosen_ids(tmp_path, sources, records, monkeypatch):
+    import generate_text_corpus
+
+    monkeypatch.setattr(generate_text_corpus, "load_street_points", lambda: fake_point)
+    writer = FakeWriter(records, sources.plan)
+    main(["--seed", str(SEED), "--count", str(COUNT), "--tag", "focus", "--ids", "gen-0011,gen-0002"],
+         root=tmp_path / "corpus", results_root=tmp_path / "results", generate=writer, model=MODEL, stats={})
+    manifest = read(tmp_path / "corpus" / "seed-2126-focus" / "manifest.json")
+    assert manifest["ids"] == ["gen-0002", "gen-0011"]
+    [log] = list((tmp_path / "results").iterdir())
+    assert read(log)["ids"] == ["gen-0002", "gen-0011"]

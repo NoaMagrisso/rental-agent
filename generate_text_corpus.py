@@ -1,6 +1,7 @@
 """Save a text corpus: the listings of a seed, each with an owner_description written by the model.
 
     python generate_text_corpus.py --seed 2126 --count 200 --tag text-v1   writes corpus/seed-2126-text-v1/
+    ... --ids gen-0003,gen-0017   only these listings of the count are sent to the writer and saved
 
 THIS CALLS THE MODEL (through llm_client, in main only). Run it only with Noa's approval for that run.
 
@@ -51,14 +52,24 @@ def write_text_corpus(
     model: str,
     data: Path = DATA,
     overwrite: bool = False,
+    ids: list[str] | None = None,
 ) -> tuple[list[Path], TextRun]:
     """Build the listings, write their texts and save the three files. A directory that holds files
-    is refused before any call to the model."""
+    is refused before any call to the model.
+
+    With ids, the corpus of the count is built as usual and only those listings are sent and saved,
+    in listing order; each keeps the answer record it has in the whole corpus.
+    """
     out_dir = Path(out_dir)
     if not overwrite and out_dir.exists() and any(out_dir.iterdir()):
         raise FileExistsError(f"{out_dir} already holds files; pass --overwrite to replace them")
 
     corpus = build_corpus(seed, count, sources, point_for)
+    if ids is not None:
+        known = {record.listing_id for _, record in corpus}
+        if not ids or len(set(ids)) != len(ids) or not set(ids) <= known:
+            raise ValueError(f"ids must be distinct listings of the count, at least one; got {ids}")
+        corpus = [(listing, record) for listing, record in corpus if record.listing_id in ids]
     run = write_texts([record for _, record in corpus], sources.plan, generate)
 
     kept = [(listing, record) for listing, record in corpus if record.listing_id in run.texts]
@@ -84,6 +95,7 @@ def write_text_corpus(
         "written": len(kept),
         "failed_listings": {listing_id: run.attempts[listing_id] for listing_id in run.failed},
         "requests": run.requests,
+        "ids": None if ids is None else [record.listing_id for _, record in corpus],
     }
     files["manifest.json"] = _json_bytes(manifest)
 
@@ -109,7 +121,9 @@ def main(
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--tag", required=True, help="the directory is corpus/seed-<seed>-<tag>/")
     parser.add_argument("--overwrite", action="store_true", help="replace the files of an existing corpus")
+    parser.add_argument("--ids", help="comma-separated listing ids: send only these listings of the count")
     args = parser.parse_args(argv)
+    ids = args.ids.split(",") if args.ids else None
 
     if generate is None:  # the real model: imported here only, so the tests never need the SDK
         import llm_client
@@ -119,7 +133,8 @@ def main(
     run_at = datetime.now()
     out_dir = Path(root) / f"seed-{args.seed}-{args.tag}"
     paths, run = write_text_corpus(
-        out_dir, args.seed, args.count, load_sources(), load_street_points(), generate, model, overwrite=args.overwrite
+        out_dir, args.seed, args.count, load_sources(), load_street_points(), generate, model,
+        overwrite=args.overwrite, ids=ids,
     )
     for path in paths:
         print(f"written: {path} ({path.stat().st_size:,} bytes)")
@@ -132,6 +147,7 @@ def main(
         "requests": run.requests,
         "written": len(run.texts),
         "failed": len(run.failed),
+        "ids": None if ids is None else sorted(run.attempts),
         **dict(stats or {}),
     }
     Path(results_root).mkdir(parents=True, exist_ok=True)
