@@ -52,7 +52,7 @@ FACT_LABELS = {
     "rooms": ["חדרים"],
     "neighborhood": ["שכונה"],
     "street": ["רחוב"],
-    "floor": ["קומה", "קומות בבניין"],
+    "floor": ["קומה"],
     "area": ["שטח"],
     "features": ["מאפיינים"],
     "furnished": ["ריהוט"],
@@ -103,11 +103,12 @@ def writer_facts(record) -> dict[str, str]:
     yes = [FEATURE_NAMES[name] for name, value in truth.features if value == "yes"]
     values = {
         "עיר": CITY_NAMES[truth.location.city],
-        "חדרים": f"{d.rooms:g}",
+        # One room in words: "1 חדרים" is wrong Hebrew, and the writer copied it (run 2i).
+        "חדרים": "חדר אחד" if d.rooms == 1 else f"{d.rooms:g}",
         "שכונה": truth.location.neighborhood,
         "רחוב": truth.location.street,
-        "קומה": "קומת קרקע" if d.floor == 0 else str(d.floor),
-        "קומות בבניין": str(d.total_floors),
+        # One line with the floors of the building: two lines gave "מתוך 7 בניינים" (run 2i).
+        "קומה": f"{'קומת קרקע' if d.floor == 0 else d.floor} מתוך {d.total_floors} קומות בבניין",
         "שטח": f'{d.area_sqm} מ"ר',
         "מאפיינים": ", ".join(yes),
         "ריהוט": FURNISHED_NAMES[truth.terms.furnished],

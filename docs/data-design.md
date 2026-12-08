@@ -321,7 +321,7 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Text stage, part 2b (`text_stage.write_texts`, `generate_text_corpus.py`) | Built, unit-tested with a fake writer: batches of 5, up to 3 attempts per listing with feedback, failed listings left out and listed in the manifest, nothing written until done, a stopped run resumes from the cache. No real run yet |
 | Style of the text (`data/text_plan.md` sections 7 to 9, `draw_style`) | Built, unit-tested: length, tone and the facts given to the writer, drawn per listing after the costs from the plan rng and kept in the answer sheet. Only the numbers of the facts given are allowed in the text. A long text gets at least 4 facts. `GENERATOR_VERSION` 4, `WRITER_PROMPT_VERSION` 3. Claims in words are not checked |
 | Planted features (`data/text_plan.md` section 10, `draw_planted`) | Built, unit-tested: bright (מוארת), quiet (שקטה) and renovated (משופצת), each yes or unknown per listing, drawn last from the plan rng (renovated only where the condition field says renovated). A yes is in the text at a rate; a word in the text must appear, every other one is forbidden and caught as a whole word. The expected answer is yes only when the word is in the text. The one exception to "no wording from the test listings", approved by the author. `GENERATOR_VERSION` 5, `WRITER_PROMPT_VERSION` 4. Only the exact word form is checked |
-| 699 unit tests | Pass, no model calls |
+| 701 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 

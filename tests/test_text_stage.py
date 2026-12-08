@@ -39,7 +39,7 @@ DATA = Path(__file__).parent.parent / "data"
 # The labels of each fact in the instruction. The floor comes with the number of floors.
 LABELS = {
     "city": ["עיר"], "rooms": ["חדרים"], "neighborhood": ["שכונה"], "street": ["רחוב"],
-    "floor": ["קומה", "קומות בבניין"], "area": ["שטח"], "features": ["מאפיינים"], "furnished": ["ריהוט"],
+    "floor": ["קומה"], "area": ["שטח"], "features": ["מאפיינים"], "furnished": ["ריהוט"],
 }
 SILENT = ("field_only", "not_mentioned")
 TOLD = ("text_only", "both_match", "both_conflict")
@@ -109,7 +109,27 @@ def test_the_facts_are_the_ones_the_style_chose(records):
 
 def test_a_ground_floor_is_written_as_a_ground_floor(records):
     record = next(r for r in records if r.truth.details.floor == 0 and "floor" in r.text_plan.style.facts)
-    assert writer_facts(record)["קומה"] == "קומת קרקע"
+    assert writer_facts(record)["קומה"] == f"קומת קרקע מתוך {record.truth.details.total_floors} קומות בבניין"
+
+
+def test_the_floor_is_one_line_with_the_floors_of_the_building(records):
+    # Two separate lines ("קומה: 7", "קומות בבניין: 7") gave "קומה 7 מתוך 7 בניינים" (run 2i).
+    chosen = [r for r in records if r.truth.details.floor > 0 and "floor" in r.text_plan.style.facts]
+    assert chosen
+    for record in chosen:
+        d = record.truth.details
+        assert writer_facts(record)["קומה"] == f"{d.floor} מתוך {d.total_floors} קומות בבניין", record.listing_id
+
+
+def test_one_room_is_written_in_words(records, params):
+    # "דירת 1 חדרים" (run 2i): one room is given as "חדר אחד", other counts as a number.
+    one = [r for r in records if r.truth.details.rooms == 1]
+    assert one
+    for record in one:
+        assert writer_facts(record)["חדרים"] == "חדר אחד"
+        assert "1 חדרים" not in writer_instruction(record, params)
+    other = next(r for r in records if r.truth.details.rooms == 3.5)
+    assert writer_facts(other)["חדרים"] == "3.5"
 
 
 def test_the_facts_hold_no_rent_no_date_and_no_parking(records):
