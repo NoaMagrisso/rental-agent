@@ -1,18 +1,24 @@
-"""The text stage, part 2a: what the writer model is told, and the check of what it wrote.
+"""The text stage: what the writer model is told, and the check of what it wrote.
 
 Plain code, no model calls. For each listing the writer gets a closed list of true facts and one
 line for each cost, from the text plan of step 1a (text_plan.py). The check reads a written
 text against the same plan and returns its failures, each a Hebrew sentence that can be sent
-back to the writer as feedback. Sending to the model, batches and retries come in part 2b.
+back to the writer as feedback. Part 2b: batches of listings and rounds of retries, with the
+model call passed in (generate), so this file never imports the model SDK.
 
 What the check does not see: which cost a number belongs to, and claims made in words (a text
 that says "included" for a paid cost passes if the keyword and the amount are there).
 """
 
 import re
+from collections import Counter
+from dataclasses import dataclass
 from fractions import Fraction
-from typing import Optional
+from typing import Callable, Optional
 
+from pydantic import BaseModel
+
+from generator import AnswerRecord
 from text_plan import CostPlan, PlanParams, mentions
 
 # Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact or cost lines) changes.
@@ -201,3 +207,103 @@ def feedback(text: str, failures: list[str]) -> str:
         f"מה צריך לתקן:\n{listed}\n\n"
         "תקנו רק את אלה, ושמרו על כל השאר."
     )
+
+
+# --- part 2b: sending listings in batches, with retries ---
+
+BATCH_SIZE = 5
+MAX_ATTEMPTS = 3
+FAILURE_WARNING_SHARE = Fraction(1, 10)  # decided before the text stage: warn above 10% failed
+
+BATCH_INTRO = (
+    "לפניכם כמה מודעות. לכל מודעה כתבו טקסט אחד לפי ההנחיה שלה, "
+    "והחזירו אותו עם מזהה המודעה (listing_id) כמו שהוא כתוב."
+)
+# The failure of an attempt in which the listing got no text: missing, empty, or its id given twice.
+NO_TEXT = "לא התקבל טקסט למודעה הזו."
+
+
+# The model's answer for one batch. Sent to the model as the response schema, so a change here
+# is a change to the model's input. No docstrings: Pydantic would send them as descriptions.
+class WrittenText(BaseModel):
+    listing_id: str
+    text: str
+
+
+class WrittenBatch(BaseModel):
+    texts: list[WrittenText]
+
+
+class TextAnswer(AnswerRecord):
+    """The answer record of a listing in a text corpus: the failures of each attempt, the last one empty."""
+
+    text_attempts: list[list[str]]
+
+
+@dataclass
+class TextRun:
+    texts: dict[str, str]  # listing id -> the text that passed
+    attempts: dict[str, list[list[str]]]  # listing id -> the failures of each attempt
+    failed: list[str]  # listing ids that failed every attempt, in listing order
+    requests: int  # calls to generate
+
+
+Generate = Callable[[str, type[BaseModel]], BaseModel]
+
+
+def batch_prompt(items: list[tuple], params: PlanParams) -> str:
+    """The prompt of one batch: (record, feedback or None) for each listing, in order."""
+    parts = [BATCH_INTRO]
+    for record, message in items:
+        part = f"=== מודעה {record.listing_id} ===\n{writer_instruction(record, params)}"
+        if message:
+            part += f"\n\n{message}"
+        parts.append(part)
+    return "\n\n".join(parts)
+
+
+def write_texts(
+    records: list, params: PlanParams, generate: Generate,
+    batch_size: int = BATCH_SIZE, max_attempts: int = MAX_ATTEMPTS,
+) -> TextRun:
+    """Write and check a text for each listing, in rounds.
+
+    Round one sends every listing, in batches. Each next round collects the listings that failed
+    in the round before, still in listing order, into new batches, each with its own feedback.
+    An error from generate (such as an exhausted daily quota) is not caught: the whole run stops.
+    """
+    attempts: dict[str, list[list[str]]] = {record.listing_id: [] for record in records}
+    texts: dict[str, str] = {}
+    requests = 0
+    pending: list[tuple] = [(record, None) for record in records]
+    while pending:
+        next_round = []
+        for start in range(0, len(pending), batch_size):
+            batch = pending[start:start + batch_size]
+            answer = generate(batch_prompt(batch, params), WrittenBatch)
+            requests += 1
+            given = Counter(item.listing_id for item in answer.texts)
+            by_id = {item.listing_id: item.text for item in answer.texts if given[item.listing_id] == 1}
+            for record, _ in batch:
+                listing_id = record.listing_id
+                text = by_id.get(listing_id)
+                if text is None or not text.strip():
+                    text, failures = None, [NO_TEXT]
+                else:
+                    failures = check_text(text, record, params)
+                attempts[listing_id].append(failures)
+                if not failures:
+                    texts[listing_id] = text
+                elif len(attempts[listing_id]) < max_attempts:
+                    # With no text there is nothing to correct: the listing is sent again as it was.
+                    next_round.append((record, None if text is None else feedback(text, failures)))
+        pending = next_round
+    failed = [record.listing_id for record in records if record.listing_id not in texts]
+    return TextRun(texts=texts, attempts=attempts, failed=failed, requests=requests)
+
+
+def failure_warning(failed: int, total: int) -> Optional[str]:
+    """A warning when more than 10% of the listings failed, else None."""
+    if total and Fraction(failed, total) > FAILURE_WARNING_SHARE:
+        return f"warning: {failed} of {total} listings failed every attempt (more than 10%)"
+    return None

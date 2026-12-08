@@ -51,6 +51,7 @@ python step0_hebrew_test.py --fresh    same test, every listing is sent to the m
 python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/seed-2126/, no model, no network
 ```
 
+- `python generate_text_corpus.py` calls the model (one request per batch of 5, plus retries). Never run it without Noa's explicit approval for that run, with the count and the tag she approved.
 - `python fetch_streets.py` goes to the network (Overpass API). Never run it without Noa's explicit approval for that run.
 - The free tier allows 15 requests per minute and 500 per day. One test run is 10 model calls. Ask before running the model test more than once.
 - A 503 from the provider is a temporary overload, not a bug. The client retries up to 5 times.
@@ -85,6 +86,8 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 | `text_plan.py` | What is written where (step 1a): reads `data/text_plan.md` (`load_plan_params`) and checks every value. `plan_costs` draws the state of each cost for a listing (own rng `:plan`): what the field shows, what the writer is told (`CostPlan`), and the expected answer (`ExpectedCost`). `mentions` matches a keyword as a whole word. Never calls the model. |
 | `tests/test_text_plan.py` | Unit tests for drawing the states: each state, the conflicting amount, the rates over 2,000 draws. |
 | `text_stage.py` | The text stage, part 2a: the closed list of facts for the writer (`writer_facts`), the instruction (`writer_instruction`, `cost_line`), the check of a written text against the plan (`check_text`, every number must be allowed, the rent is forbidden), and the retry feedback. `WRITER_PROMPT_VERSION`. Never calls the model. |
+| `generate_text_corpus.py` | Saves a text corpus to `corpus/seed-<seed>-<tag>/`: listings with a text that passed the check, answers with `text_attempts`, a manifest with `failed_listings` and `requests` (no tokens: they differ on a resumed run). **Calls the model**, in `main` only; writes a run log with the counters to `results/`. Nothing is written until every listing is done; a stopped run resumes from the cache. |
+| `tests/test_generate_text_corpus.py` | Unit tests for the batch rounds (`text_stage.write_texts`) and the text corpus, with a fake writer. No model, no network. |
 | `tests/test_text_stage.py` | Unit tests for `text_stage.py`, on generator records and fixed sentences, including a check that a text following the instruction passes for 200 listings. |
 | `data/text_plan.md` | The seven states of a cost (field against text): rates, the states allowed for each true status, vague wordings, negation wordings with their meaning, keywords, the conflicting-amount rule. Our decisions, no source. No wording is copied from the test listings. |
 | `tests/test_text_plan_params.py` | Unit tests for reading `data/text_plan.md`, including a check that no wording is copied from `data/hebrew_test_listings.json`. |

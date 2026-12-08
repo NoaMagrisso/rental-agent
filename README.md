@@ -23,7 +23,7 @@ This is a portfolio project in an early stage. The agent itself does not exist y
 
 **What has been measured:** cost extraction (Gemini 3.5 Flash Lite, prompt v2) on 10 hand-written Hebrew listings, 132 checks per run. Three runs scored 132, 130 and 130. The mismatches change between runs, and the prompt was written after seeing the errors, so this shows the model follows the rules, not that it generalizes. Extraction has not been measured on a generated corpus yet. Every run is saved under `results/`.
 
-600 unit tests pass, with no model calls and no network.
+621 unit tests pass, with no model calls and no network.
 
 ## Data
 

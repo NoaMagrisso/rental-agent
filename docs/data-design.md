@@ -318,7 +318,8 @@ Today, extraction and measurement run only on the 10 hand-written test listings 
 | Saving a corpus (`generate_corpus.py`) | Built, unit-tested on temporary directories (step 1.2e-4): `listings.json`, `answers.json`, `manifest.json`, byte-identical for the same inputs. First run saved in `corpus/seed-2126/` (200 listings: Tel Aviv 91, Ramat Gan 57, Givatayim 52), byte-identical on a second run. Skeleton only: no listing text yet |
 | What is written where, costs (`text_plan.py`, `data/text_plan.md`) | Built, unit-tested (step 1a). Each cost in a listing gets one of seven states (field only, text only, both matching, both conflicting, not mentioned, vague, negation), from its own rng (`seed:index:plan`). The listing's fields show a cost only in the three field states, otherwise `unknown`; the answer sheet keeps the truth and adds the text plan with the expected answer. `GENERATOR_VERSION` 2; the saved corpus is still version 1. Features (1b) and style (1c) are deferred |
 | Text stage, part 2a (`text_stage.py`) | Built, unit-tested: the writer's closed list of facts, the instruction built from the text plan, and the check of a written text (keywords, amounts, wordings, and every number must be allowed; the rent is forbidden in the text). Not yet sent to a model |
-| 600 unit tests | Pass, no model calls |
+| Text stage, part 2b (`text_stage.write_texts`, `generate_text_corpus.py`) | Built, unit-tested with a fake writer: batches of 5, up to 3 attempts per listing with feedback, failed listings left out and listed in the manifest, nothing written until done, a stopped run resumes from the cache. No real run yet |
+| 621 unit tests | Pass, no model calls |
 | Cross-field consistency function | Planned |
 | Extraction measured on a generated corpus | Planned. No result exists yet |
 
