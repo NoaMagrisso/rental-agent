@@ -25,8 +25,9 @@ from text_plan import CostPlan, PlanParams, mentions
 # 1: the first trial (corpus/seed-2126-text-v1-trial). 2: the style (length, tone, facts given),
 # "included" in the gender of the cost, "קומת קרקע" for a ground floor. 3: no checkable description
 # (with examples), no fact repeated, general praise allowed in the enthusiastic tone. 4: planted
-# features: a "תיאור" fact for the words in the text, a rule that forbids the others.
-WRITER_PROMPT_VERSION = 4
+# features: a "תיאור" fact for the words in the text, a rule that forbids the others. 5: one room
+# in words ("חדר אחד"), the floor in one line with the floors of the building (after run 2i).
+WRITER_PROMPT_VERSION = 5
 
 INTRO = "כתבו טקסט חופשי למודעה של דירה להשכרה, כפי שבעל הדירה היה כותב אותו."
 

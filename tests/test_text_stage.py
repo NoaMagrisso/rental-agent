@@ -245,10 +245,11 @@ def test_no_forbidden_example_appears_in_the_test_listings():
             assert not found, (word, found)
 
 
-def test_the_prompt_version_is_4():
+def test_the_prompt_version_is_5():
     # 1: the first trial. 2: style, fixed grammar. 3: no checkable description, no repeated fact,
     # general praise allowed in the enthusiastic tone. 4: planted features, required or forbidden.
-    assert WRITER_PROMPT_VERSION == 4
+    # 5: one room in words ("חדר אחד"), the floor in one line with the floors of the building.
+    assert WRITER_PROMPT_VERSION == 5
 
 
 # --- planted features ---
