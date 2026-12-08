@@ -39,7 +39,24 @@ CACHE_DIR = Path("cache")
 
 # Counters for the current process. A test run saves them next to its score,
 # so it is always clear whether the numbers came from the model or the cache.
-stats = {"api_calls": 0, "cache_hits": 0}
+# Tokens are counted for every answer the model returned, also one that failed the schema
+# (it was spent). A cache hit and a provider error add none. When the provider does not
+# report a count, the call goes to calls_without_usage and adds nothing: unknown is not 0.
+stats = {
+    "api_calls": 0,
+    "cache_hits": 0,
+    "prompt_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "calls_without_usage": 0,
+}
+
+# Our counter name -> the SDK's field in response.usage_metadata.
+USAGE_FIELDS = {
+    "prompt_tokens": "prompt_token_count",
+    "output_tokens": "candidates_token_count",
+    "total_tokens": "total_token_count",
+}
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
@@ -64,6 +81,17 @@ def _cache_path(prompt: str, schema: type[BaseModel], model: str) -> Path:
     )
     key = hashlib.sha256(request.encode("utf-8")).hexdigest()[:24]
     return CACHE_DIR / f"{key}.json"
+
+
+def _count_usage(response) -> None:
+    """Add the tokens of one model answer to stats; all three counts, or none of them."""
+    metadata = getattr(response, "usage_metadata", None)
+    counts = {name: getattr(metadata, field, None) for name, field in USAGE_FIELDS.items()}
+    if None in counts.values():
+        stats["calls_without_usage"] += 1
+        return
+    for name, count in counts.items():
+        stats[name] += count
 
 
 def _wait_for_rate_limit() -> None:
@@ -111,6 +139,7 @@ def generate_structured(
                     "temperature": 0,
                 },
             )
+            _count_usage(response)
             result = schema.model_validate_json(response.text)
 
             # Only valid answers are cached, and always written, even when

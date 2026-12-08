@@ -128,6 +128,10 @@ def main() -> None:
         "total_fields": total_fields,
         "api_calls": stats["api_calls"],
         "cache_hits": stats["cache_hits"],
+        "prompt_tokens": stats["prompt_tokens"],
+        "output_tokens": stats["output_tokens"],
+        "total_tokens": stats["total_tokens"],
+        "calls_without_usage": stats["calls_without_usage"],
         "mismatches": all_mismatches,
         "outputs": outputs,
     }
@@ -135,6 +139,10 @@ def main() -> None:
 
     print(f"\nCorrect fields: {correct_fields}/{total_fields}")
     print(f"Model calls: {stats['api_calls']}, from cache: {stats['cache_hits']}")
+    print(
+        f"Tokens: prompt {stats['prompt_tokens']}, output {stats['output_tokens']}, total {stats['total_tokens']}"
+        f" (calls without usage: {stats['calls_without_usage']})"
+    )
     print(f"Run saved to {path}")
 
 

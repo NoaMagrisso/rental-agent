@@ -64,7 +64,8 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 
 | File | Role |
 |---|---|
-| `llm_client.py` | The only file that talks to the model SDK. Retry, cache, rate limit. Knows nothing about apartments. |
+| `llm_client.py` | The only file that talks to the model SDK. Retry, cache, rate limit, and counters in `stats`: calls, cache hits, tokens (prompt, output, total) and `calls_without_usage`. Knows nothing about apartments. |
+| `tests/test_llm_client.py` | Unit tests for the token counters, with a fake client. Skipped (`importorskip`) when the Google SDK is not installed. |
 | `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model; a change here is a change to the model's input), and `Listing` with its parts (only what the owner gave). |
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
