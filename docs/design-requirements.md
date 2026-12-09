@@ -436,9 +436,9 @@
 - **‏האם לשלב decision model כמו Jev?** מודל כזה מחזיר החלטה עם טיפוס מוגדר והסתברות, ולא טקסט. מקומות שבהם הוא יכול להתאים: ציון התאמה של דירה לשוכר (Score) עם הסתברות שאפשר להסתמך עליה בדירוג; והחלטות קצרות כמו "האם זו דרישה קשיחה או העדפה" או "האם במודעה מופיע מחיר". מה שנשאר ב-LLM: השיחה עצמה וניסוח הנימוקים. לפי העיקרון של baseline first, קודם בונים עם LLM רגיל, ואחר כך בודקים אם Jev משפר דיוק, latency או עלות. צריך לבדוק לפני כן: זמינות, עלות ותמיכה בעברית. פתוח. עדכון (2026-11-21, נבדק ברשת): Jev הוא מודל החלטות של TypeSafe AI, שמחזיר תשובה מוגדרת עם הסתברות ולא טקסט, בשלושה סוגי שאלות: כן או לא, בחירה וציון. המחיר שפורסם: 0.042 דולר למיליון tokens של קלט, והפלט בחינם. אי אפשר להריץ אותו מקומית. לא מצאתי בדיקה שלו בעברית, ולא מקור אמין שאומר אם יש גישה בלי אמצעי תשלום. הוכרע: Jev נרשם כרעיון, כדרך רביעית בהשוואת הסיווג שבסעיף 11.3. התשתית בקוד תוכן, והחיבור עצמו יחכה לשלב שבו מחברים אמצעי תשלום.‏
 - **‏איפה נשמר פרופיל השוכר, והאם יש זיכרון לטווח ארוך?** יש כאן שלושה סוגי אחסון שונים, ולא כדאי לערבב ביניהם. הראשון: מאגר המודעות, שעליו מחפשים; שם יש מקום ל-vector index לצד השדות המובנים. השני: פרופיל השוכר בתוך שיחה (FR-9); זה מידע מובנה וקטן, ולכן הוא נשמר כ-state של השיחה ולא ב-vector DB. השלישי: זיכרון לטווח ארוך, כלומר שוכר שחוזר אחרי שבוע והסוכן זוכר אותו; זה דורש זיהוי משתמש ואחסון קבוע, ומעלה שאלות של פרטיות. ב-V1 יש רק את שני הראשונים. פתוח: האם ומתי להוסיף זיכרון בין שיחות, ואם כן, כפרופיל מובנה או כזיכרון סמנטי ב-vector DB. נדחה ל-V4, כי זה דורש משתמשים מזוהים.‏
 - **‏האם לשלב ענן, לאחסון או להרצה?** ב-V1 לא. שלוש סיבות. האחת: האילוצים (סעיף 6) קובעים שלא מחברים אמצעי תשלום לשום שירות ושהפרויקט רץ מקומית; צריך לבדוק אילו מסלולים חינמיים בענן אינם דורשים אמצעי תשלום. השנייה: המאגר קטן, מאות מודעות סינתטיות, וקובץ או מסד נתונים מקומי מספיקים לו. השלישית: ענן מוסיף הקמה ותפעול לפני שהסוכן עצמו עובד. מתי כן: כשרוצים קישור שאפשר לשלוח למראיין, או ב-V4 עם משתמשים אמיתיים. הוכרע (2026-11-18): הגישה לאחסון עוברת דרך ממשק אחד בקוד, כמו הגישה למודל, כך שמעבר לענן יהיה החלפה של מימוש ולא כתיבה מחדש. נדחה: ייבחן כשיידרש קישור שאפשר לשלוח, או ב-V4.‏
-- **‏לחלץ מאפיינים מהטקסט של בעל הדירה לשדות, כבר בקליטה?** כלומר לשמור למודעה, בנוסף ל-embedding, גם רשימה מפורשת כמו "מוארת, רחוב שקט" בשדה `extracted_features`. בעד: אפשר לסנן ולדרג לפי מאפיין מפורש, לנמק בדיוק מאיפה הטענה (NFR-3), ולהריץ בדיקת חילוץ מול דף התשובות (סעיף 7.1), כך שכשמודעה לא עולה יודעים אם הכשל בחילוץ או בדירוג. נגד: קריאת LLM לכל מודעה בקליטה, צריך להחליט מראש על רשימת מאפיינים, והחילוץ עצמו יכול לטעות. לפי baseline first: קודם חיפוש דמיון בלבד, ואחר כך בודקים מה החילוץ מוסיף. הוכרע חלקית (2026-11-19): עלויות ומאפיינים שיש להם שדה במבנה המודעה מחולצים מהטקסט כבר ב-V1, כי בלי זה FR-1 ו-FR-4 לא עובדים על מודעות שבהן המידע כתוב רק בטקסט. מאפיינים חופשיים שאין להם שדה, כמו "מוארת" או "עורפית": נדחה אל אחרי V1, וייבחן בהשוואת הסיווג שבסעיף 11.3.‏
+- **‏לחלץ מאפיינים מהטקסט של בעל הדירה לשדות, כבר בקליטה?** כלומר לשמור למודעה, בנוסף ל-embedding, גם רשימה מפורשת כמו "מוארת, רחוב שקט" בשדה `extracted_features`. בעד: אפשר לסנן ולדרג לפי מאפיין מפורש, לנמק בדיוק מאיפה הטענה (NFR-3), ולהריץ בדיקת חילוץ מול דף התשובות (סעיף 7.1), כך שכשמודעה לא עולה יודעים אם הכשל בחילוץ או בדירוג. נגד: קריאת LLM לכל מודעה בקליטה, צריך להחליט מראש על רשימת מאפיינים, והחילוץ עצמו יכול לטעות. לפי baseline first: קודם חיפוש דמיון בלבד, ואחר כך בודקים מה החילוץ מוסיף. הוכרע חלקית (2026-11-19): עלויות ומאפיינים שיש להם שדה במבנה המודעה מחולצים מהטקסט כבר ב-V1, כי בלי זה FR-1 ו-FR-4 לא עובדים על מודעות שבהן המידע כתוב רק בטקסט. מאפיינים חופשיים שאין להם שדה, כמו "מוארת" או "עורפית": נדחה אל אחרי V1, וייבחן בהשוואת הסיווג שבסעיף 11.3. עדכון (2026-12-10, הוכרע): לא מוסיפים שדות כן או לא קבועים למאפיינים כמו מוארת, שקטה או משופצת, כי התיאורים במודעות פתוחים. החילוץ מחזיר כבר ב-V1 רשימה פתוחה, `features_from_text`: ביטויים קצרים מתוך הטקסט בלבד, בלי המצאות, ושלילה נשמרת בתוך הביטוי. הרשימה מזינה את ה-embeddings, את הנימוק ואת ההערכה. העלויות נשארות שדות סגורים. ההחלטה הזו מחליפה את הדחייה של מאפיינים חופשיים לאחרי V1. הפירוט, כולל כלל ההתאמה בהערכה, בסעיף 9.1. שינוי מאוחר יותר יירשם כהחלטה חדשה.‏
 - **‏כמה שאלות הבהרה לשאול?** יותר שאלות נותנות התאמה טובה יותר אבל מעייפות את השוכר. הוכרע כנקודת התחלה (2026-11-19): עד שתי שאלות בתור אחד, ורק על מה שמשנה את התוצאה. ייבחן שוב אחרי המדידה של תנאי 9 בסעיף 1.5.‏
-- **‏לפי מה מדרגים?** חלופות: ציון לפי כללים בקוד (כמה העדפות מתקיימות); דמיון embeddings בין תיאור השוכר לתיאור הדירה; דירוג מחדש על ידי LLM (reranking); או שילוב. הכללים שקופים וקלים לבדיקה, ה-embeddings תופסים את מה שנאמר בטקסט חופשי, ו-LLM יקר ואיטי יותר. הוכרע (2026-11-21): ב-V1 הציון הסופי הוא שילוב של שני ציונים. האחד לפי כללים בקוד: כמה מההעדפות שיש להן שדה מתקיימות. השני הוא ציון הדמיון מה-embeddings, למה שנאמר בטקסט חופשי. המשקל ביניהם נקבע על סט הפיתוח. בלי דירוג מחדש על ידי LLM ב-V1, כי הוא עולה קריאה בכל תור וקשה יותר להסביר ולבדוק.‏
+- **‏לפי מה מדרגים?** חלופות: ציון לפי כללים בקוד (כמה העדפות מתקיימות); דמיון embeddings בין תיאור השוכר לתיאור הדירה; דירוג מחדש על ידי LLM (reranking); או שילוב. הכללים שקופים וקלים לבדיקה, ה-embeddings תופסים את מה שנאמר בטקסט חופשי, ו-LLM יקר ואיטי יותר. הוכרע (2026-11-21): ב-V1 הציון הסופי הוא שילוב של שני ציונים. האחד לפי כללים בקוד: כמה מההעדפות שיש להן שדה מתקיימות. השני הוא ציון הדמיון מה-embeddings, למה שנאמר בטקסט חופשי. המשקל ביניהם נקבע על סט הפיתוח. בלי דירוג מחדש על ידי LLM ב-V1, כי הוא עולה קריאה בכל תור וקשה יותר להסביר ולבדוק. עדכון (2026-12-10, הוכרע שוב): ההכרעה הזו נשארת. הדירוג דטרמיניסטי וניתן להסבר: סינון קשיח על שדות, ציון כללים ודמיון embeddings. מודל שפה לא משנה את הדירוג. הוא רק מסביר את התוצאה, מתוך הטקסט של המודעות שהדירוג בחר, וכל טענה בנימוק חייבת לבוא מהטקסט הזה. זה RAG: ‏R הוא הסינון והאחזור ב-embeddings, ו-G הוא המודל שכותב את הנימוק. ההחלטה סוגרת את הבחירה בין A, ‏B ו-C בסעיף 9.1: מ-C אומץ רק החלק של "המודל מסביר", לא "המודל שופט ומדרג". שינוי מאוחר יותר יירשם כהחלטה חדשה.‏
 - **‏גיוון ברשימה וכפילויות.** כשיש הרבה דירות כמעט זהות, למשל באותו מגדל, דירוג לפי ציון בלבד יחזיר רשימה של אותה דירה חמש פעמים. שתי שאלות. כפילויות: איך מזהים שתי מודעות על אותה דירה (כתובת, קומה, שטח, מחיר), ומה מציגים. גיוון: האם להגביל את מספר הדירות מאותו בניין ברשימה, או לדרג כך שכל דירה נוספת צריכה להוסיף משהו על קודמותיה (למשל MMR). לפי baseline first: קודם דירוג רגיל, ובודקים על סט הבדיקות אם הבעיה מופיעה. נדחה: ייבדק אחרי המדידה בצעד 6. במאגר הסינתטי אין פרסום כפול, ולכן עיקר השאלה שייך ל-V4.‏
 - **‏להרחיב גם את הבקשה של השוכר (HyDE)?** הרחבת הטקסט בצד הדירה תיבדק מול baseline (FR-7). נשארה השאלה אם לעשות את אותו דבר גם בצד השוכר: לייצר מתוך הבקשה תיאור של "הדירה האידיאלית" ולחפש מודעות שדומות לו. בעד: מקרב עוד יותר את סגנון הבקשה לסגנון התיאורים. נגד: נעשה בכל שאילתה, ולכן מוסיף latency ועלות, וה-LLM עלול להוסיף לבקשה דרישות שהשוכר לא אמר. אפשר להכריע במדידה: להריץ עם ובלי על סט הבדיקות. נדחה: ייבדק אחרי המדידה בצעד 6, מול התוצאות של V1.‏
 - **‏שכבות המידע הגיאוגרפיות (V2): מאיזה מקור ואיך מחשבים?** מקורות אפשריים שצריך לבדוק (קיום, כיסוי בישראל ורישיון): מפות פתוחות לנקודות עניין, נתונים פתוחים על מוסדות חינוך (שלב חינוך וסוג פיקוח), נתוני תחבורה ציבורית פתוחים, ונתוני עירייה פתוחים על עבודות בנייה (בנייה חדשה, תמ"א, עבודות הרכבת הקלה). כדאי להבחין בין שני סוגי שכבות: מה שמושך (שירותים ותחבורה) ומה שמפריע (בנייה, רעש), כי הם משפיעים על הדירוג בכיוונים הפוכים. הרכבת הקלה היא מקרה מיוחד: בזמן העבודות היא מטרד, ואחרי הפתיחה היא יתרון, ולכן לשכבה כזאת צריך גם ממד של זמן. שאלות נלוות: מרחק בקו אווירי או זמן הליכה; חישוב מראש בשלב קליטת המודעה או בזמן השאילתה; אילו שכבות נכנסות ראשונות. פתוח עד V2.‏
@@ -453,6 +453,94 @@
 - **‏איך מנתחים תמונות (V3)?** חלופות: מודל multimodal שמתאר את התמונה בטקסט בשלב קליטת המודעה, ואז אותו pipeline של טקסט ממשיך בלי שינוי; או image embeddings וחיפוש לפי דמיון ויזואלי. הראשונה פשוטה יותר וקלה יותר להסבר; השנייה מורכבת יותר. שאלה נלווית: איך בודקים שהמאפיין שחולץ נכון (דורש תיוג ידני). פתוח עד V3.‏
 - **‏שכבה שנייה לבדיקת הטקסט הסינתטי: מודל שופט?** הבדיקה בקוד (סעיף 7.2, שלב 5) תופסת מספרים, שמות וניסוחים מרשימה סגורה, ולא טענות במילים, למשל "מרפסת גדולה" במודעה בלי מרפסת, או ועד שמוזכר במילים שאינן ברשימת מילות המפתח. השכבה השנייה תבדוק רק את מה שהבדיקה בקוד לא תופסת, ולא תחליף אותה. חלופות: LLM as a judge, שמקבל את הטקסט ואת העובדות ומחזיר סתירות; NLI, מודל שבודק אם משפט נובע מהעובדות או סותר אותן; או שאלות ותשובות, שבהן שואלים את הטקסט שאלות ("כמה חדרים?") ומשווים את התשובות לעובדות. מגבלות: אם אותו מודל כותב ושופט, הוא עלול לא לראות את הטעויות של עצמו; והעלות היא בקריאות, בקבוצות של 5 מודעות בקריאה כ-40 קריאות ל-200 מודעות, מתוך 500 ביום. מתי להחליט: אחרי ההרצה הראשונה של שלב הטקסט והקריאה הידנית של כ-20 מודעות (שלב 6), לפי כמה טעויות הבדיקה בקוד פספסה. אם כמעט לא היו כאלה, השכבה לא נדרשת. פתוח עד אחרי ההרצה הראשונה של שלב הטקסט.‏
  
+### 9.1 Evaluation and retrieval plan
+
+Status: decided (2026-12-10). The design decision and the extractor decision below are Noa's, dated 2026-12-10. A later change to either is logged as a new decision, with its date, and does not overwrite this one. The section adds to section 10 and does not replace it: the metrics and decisions of section 10 still hold. Each item has a status: **planned now**, **planned after the agent**, or **optional**. Where a number or a choice has no source, it says "our decision, no source".
+
+#### Decision: the agent's design (decided 2026-12-10)
+
+- **Ranking stays deterministic and explainable:** hard filters on structured fields, plus a rules score, plus embedding similarity. The V1 ranking decision of section 9 ("לפי מה מדרגים", 2026-11-21) stays.
+- **A language model does not change the ranking.** It only explains the result. It reads the text of the listings that the ranking selected, and every claim in the explanation must come from that text.
+- **This is RAG.** R is the filters plus the embedding-based retrieval; G is a model that writes the explanation from the retrieved listings.
+- **It replaces the open choice between A, B and C** (below). C is adopted only in its "the model explains" part, not in "the model judges and ranks".
+- **Evaluation:** component evaluation of the extractor now; end-to-end evaluation and trace review after the agent exists; a judge only as an optional layer.
+
+#### Decision: the extractor's output (decided 2026-12-10)
+
+- **Costs stay closed structured fields**, as planned: rent, arnona, vaad, parking, broker fee (`Costs`, `CostItem`).
+- **No fixed yes/no fields for bright, quiet or renovated.** Descriptions in listings are open, and fixed fields would limit what the system can find.
+- **The extractor outputs an open list, `features_from_text`:** short phrases taken only from the listing text, never invented. A negated phrase is kept whole, with its negation inside ("לא שקטה", "ללא מעלית"); the negation is never stripped.
+- **`features_from_text` feeds three things:** the embeddings (R), the explanation step (G) and the evaluation.
+- **It is not `extracted_features`.** That field (section 7.1) stays as planned, for features from images in V3.
+- **A change to the model's input.** Adding `features_from_text` to the extraction schema changes what the model receives, so it is measured like a prompt change (CLAUDE.md): first a run that shows whether the cost fields moved, with nothing else changed.
+
+#### Evaluation levels
+
+Each level answers a different question.
+
+| Level | Question | How | Status |
+|---|---|---|---|
+| a) Component | Does the extractor recover each field correctly? | Accuracy per field and per text state, against the answer sheet, compared by code | Planned now (step 3a) |
+| b) End-to-end | Does a request such as "3 rooms in Givatayim with parking, bright" return the right listings, and where do they rank? | Recall in the top 5, k = 5 (our decision, no source) until the displayed list length is set (section 10.2). Independent of how the agent is built | Planned after the agent |
+| c) Planted features per listing | Does `features_from_text` hold a phrase for "bright", "quiet" or "renovated" exactly when the text says it? | The three planted words (מוארת, שקטה, משופצת) are a test instrument, not a schema. For each listing and word: a matching phrase is present when the word is in the text, and absent when it is not (matching rule below). Negated phrases are their own category | Planned now, with level a, once the extractor outputs `features_from_text` |
+| d) LLM-as-judge | Only where there is no ground truth: (i) is a written ad faithful to its facts (data quality); (ii) how good is the recommendation explanation | The judge is a different model from the writer (self-preference bias). Free tier only, no billing. Validated first on the 20 texts reviewed by hand (`docs/samples/text-v1-sample-20.md`) | Optional, not in the first version |
+
+Level d keeps the decision in section 10.7 (no judge model in V1). Item (i) is the "second layer" left open at the end of section 9.
+
+#### Retrieval architecture: the options and what was chosen
+
+Status: decided (2026-12-10, see the design decision above); built after the agent's planning.
+
+- **C, adopted in part:** hard filters on the extracted structured fields first, then a model reads the full text of the selected listings. Adopted only as "the model explains". Rejected: "the model judges and ranks", because ranking stays in code, where it can be tested and explained.
+- **A, rejected:** the agent reads every raw text on every query. Token cost, the free-tier limit of 500 requests a day, and hard to debug.
+- **B, rejected as the whole design:** structured search only. Information that was not extracted into a field would disappear. In the chosen design, `features_from_text` and the embeddings keep it.
+- **Not set yet:** how many selected listings the explanation step reads per query. That sets the cost in requests.
+
+#### Embeddings: part of R
+
+Status: decided earlier (section 9, 2026-11-21; step 2 in section 11), planned with step 2.
+
+Embeddings of the listing descriptions, together with `features_from_text`, for semantic matching ("quiet and bright for a couple"), combined with the hard filters. The model is free without billing: section 8.3 chose multilingual-e5-base, run locally on the CPU. Still to check: that it runs on this machine, and how it handles Hebrew listing texts.
+
+#### Matching rule for the planted features (evaluation only)
+
+Status: planned now, with level c. The whole rule is our decision, no source. It is used only to score the evaluation; it is not used in search or ranking.
+
+1. **Normalize both sides,** the phrase and the listed forms: remove niqqud and cantillation marks; replace punctuation with a space; lowercase Latin letters; collapse spaces.
+2. **Split the phrase into words.** A word matches a feature if it equals one of the feature's listed forms. It also matches if, after removing up to two leading prefix letters from ו ה ב ל מ ש כ, the rest equals a listed form. These are the same letters and the same limit as `mentions` in the writer check (`text_plan.py`), so the evaluation reads a planted word the same way the check that required it did.
+3. **Listed forms**, gender and number only:
+
+   | Feature | Forms |
+   |---|---|
+   | bright | מוארת, מואר, מוארות, מוארים |
+   | quiet | שקטה, שקט, שקטות, שקטים |
+   | renovated | משופצת, משופץ, משופצות, משופצים |
+
+4. **Negation:** a match is negated if one of these words comes before it in the same phrase, after the same prefix removal: לא, ללא, אין, בלי, אינה, אינו, איננה. A negated match does not count as the feature being present.
+5. **Outcome per listing and word:** present (at least one match that is not negated), negated (only negated matches), or absent (no match). In the comparison with the plan, negated counts as not present. This gives: correct present, missed, false present, and correct absent. Negated outcomes are also counted and reported as their own category, split by what was expected.
+6. **Nothing fuzzy:** no synonyms, no edit distance, no embedding similarity, no model-based matching. Any of these needs Noa's approval first.
+
+#### Open questions (for Noa)
+
+- **Conditional phrases**, such as "שקטה בדרך כלל" or "מוארת בבוקר": present, absent, or a category of their own?
+- **Verb forms**, such as "שופצה לאחרונה" or "הדירה שופצה": they are not in the list, so they do not match. Add them as listed forms (exact strings, not fuzzy), or leave them out?
+- **Scope of the word:** "רחוב שקט" says the street is quiet, not the apartment. The rule counts it as quiet. Is that the intended meaning of the feature?
+
+#### Trace review
+
+Status: planned after the agent (at the end of level b).
+
+- Every agent run is logged: the request, the tool calls, their results, tokens, and the final answer. The run log is a JSONL file, one line per run, and part of the agent's design from the start (with step 5, "תיעוד של כל תשובה", section 11).
+- After the metrics, review 5 to 10 failed runs by reading their traces (our decision, no source), and write "what broke" as a short list in the build log.
+
+#### Ready-made tools
+
+Status: optional, only after a first version of our own.
+
+- Candidates: trace monitoring (Langfuse, LangSmith); evaluation (Ragas, DeepEval, promptfoo); model evaluation in code (Inspect).
+- Conditions before choosing any of them: a free plan without a payment method; a new account, with its API key in `.env` only, which needs Noa's explicit approval, since traces leave the machine; and the time it costs.
+- Order: first our own simple version (the JSONL log and a metrics script), then connect one tool if time allows.
+
 ## ‏10. הערכה ומדדי הצלחה (Evaluation & Success Metrics)‏
  
 ‏סטטוס: אושר (2026-11-21). הסעיף מפרט איך נמדדים התנאים 4 עד 9 שבסעיף 1.5. אין כאן יעדים מספריים חדשים: הם ייקבעו אחרי מדידה ראשונה.‏
