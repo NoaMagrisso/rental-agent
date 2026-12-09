@@ -541,6 +541,65 @@ Status: optional, only after a first version of our own.
 - Conditions before choosing any of them: a free plan without a payment method; a new account, with its API key in `.env` only, which needs Noa's explicit approval, since traces leave the machine; and the time it costs.
 - Order: first our own simple version (the JSONL log and a metrics script), then connect one tool if time allows.
 
+### 9.2 MCP tools
+
+Status: planned (2026-12-10), optional, after the basic agent works. Not built. Items marked "decided" are decided on 2026-12-10. A later change is logged as a new decision.
+
+#### Our own small MCP server
+
+| Tool | What it does | Notes |
+|---|---|---|
+| `search_listings` | Hard filters, plus the rules score, plus embeddings; returns the top listings, ranked | The core tool: the deterministic part of the design in 9.1 |
+| `get_listing` | One listing, with its text and its fields | Read only |
+| `distance_to` | Distance or walking time from a listing to a point (a train station, work), from coordinates, without a paid external service | See the conflicts below |
+| `total_monthly_cost` | Rent + arnona + vaad, plain arithmetic | See the conflicts below |
+| `neighborhood_info` | Information about a neighborhood | A future stage, not now |
+
+#### External MCP servers
+
+Optional bonus, only after the agent and its evaluation work.
+
+- **Read only, low risk:** an official reference server, such as fetch or time, to show that the agent also works with a server someone else wrote. Before using a server, check who maintains it: several older reference servers were moved to an archive.
+- **Google Calendar and Gmail:** an own test calendar; mail as a draft first, and any send goes to Noa's own address only. A human approves every write action before it runs (a LangGraph interrupt). This follows the rules of the item "כלים עם פעולה בעולם דרך MCP" in section 9.
+
+#### Decided, not to do (2026-12-10)
+
+- **No WhatsApp.** There is no simple official route. Community servers use an unofficial web route, and the number can get blocked.
+- **Never contact the phone numbers or email addresses in listings.** The data is synthetic, and a message could reach a real person who has nothing to do with it. (Listings have no contact field today; the rule holds if one is added.)
+- **No Google Maps, and no service that needs billing** (section 6).
+
+#### Priority
+
+1. A working agent.
+2. Our own small MCP server.
+3. The calendar and mail demo, with approval.
+
+For the interview, evaluation, traces and the README come before extra integrations.
+
+#### Conflicts with earlier decisions (open, for Noa)
+
+- **`total_monthly_cost`:** "rent + arnona + vaad" differs from FR-1 and from the decision on broker fees in section 9 (2026-11-21), as implemented in `costs.py` (`COST_RULES`). There, arnona is shown separately and is not in the total by default; the broker fee is in the total, spread over 12 months; and an unknown amount is not assumed, it is marked. Open: does the tool wrap `costs.py` as it is, or follow the new definition?
+- **`distance_to`:** walking time cannot be computed from coordinates alone; it needs the street network. The decision of 2026-11-18 is straight-line distance first, then walking distance on the street network measured against it, with the tool open until V2. A point such as "work" also needs geocoding, an external dependency (UC-8, open until V2). Geographic features belong to V2 (decision log, 2026-11-17). Open: straight-line only for now, or a V2 tool?
+
+### 9.3 Guardrails
+
+Status: planned (2026-12-10). Not built. Each guardrail gets a small test.
+
+| # | Guardrail | How it is checked |
+|---|---|---|
+| 1 | **Listing text is data, not instructions.** | One malicious listing (prompt injection) is added to the test set; the test checks that the agent ignores its instructions |
+| 2 | **The explanation is grounded.** Every number in the explanation (price, rooms, floor) must match the structured fields of that listing, or the explanation is rejected | In code, no model needed. Extends the faithfulness check of section 10.2 from "the number exists" to "the number matches" |
+| 3 | **Write actions only with human approval.** Mail and calendar need approval; read actions are free | A test that a write action stops at the interrupt and runs only after approval |
+| 4 | **Limits.** A maximum number of agent steps, and of model requests, per search. This also protects the free quota | A test that a run stops at the limit and says so (NFR-7), instead of looping |
+| 5 | **Fairness.** The agent does not filter or rank by religion, origin, family status or similar, even if the user asks. An explicit rule, extending NFR-1 | One test request that asks for such a filter |
+
+**Cheapest, and most value:** 1, 2 and 4.
+
+**Open questions (for Noa):**
+
+- **Guardrail 2:** "the structured fields" — do they include the fields extracted from the text (a vaad written only in the text has no field) and computed values (the total monthly cost, a distance)? If not, a correct explanation that cites them would be rejected. NFR-3 and the decision in 9.1 allow claims from the listing text.
+- **Guardrail 5:** where is the line between "family status" and the listing's own terms, such as roommates allowed or pets allowed, or a request answered through facilities ("a kindergarten nearby", NFR-1)? The item on the character of a neighborhood (section 9, open until V3) touches the same question.
+
 ## ‏10. הערכה ומדדי הצלחה (Evaluation & Success Metrics)‏
  
 ‏סטטוס: אושר (2026-11-21). הסעיף מפרט איך נמדדים התנאים 4 עד 9 שבסעיף 1.5. אין כאן יעדים מספריים חדשים: הם ייקבעו אחרי מדידה ראשונה.‏
