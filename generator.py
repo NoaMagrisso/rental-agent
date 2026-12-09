@@ -63,7 +63,8 @@ DATA = Path(__file__).parent / "data"
 # 3: the text plan also holds the style (length, tone, facts given to the writer), drawn after the costs.
 # 4: a length may require a minimum of facts (a long text gets at least 4).
 # 5: planted features (bright, quiet, renovated) in the text plan, drawn after the style.
-GENERATOR_VERSION = 5
+# 6: no elevator in a building of 2 floors (review of corpus v1, docs/data-generation-rules.md, b1).
+GENERATOR_VERSION = 6
 
 # owner_description is required and not empty. Until the text stage runs, it holds this marker,
 # which must never reach a measurement (a test for that comes with the text stage).
@@ -227,7 +228,14 @@ def build_listing(index: int, seed: int, sources: Sources, point_for: PointFor) 
         floor = total_floors
     else:
         floor = rng.randint(0, total_floors)
-    elevator = chance("elevator, total_floors 5 and up" if total_floors >= 5 else "elevator, total_floors up to 4")
+    # Drawn for every building, so a 2-floor building does not move the draws after it.
+    elevator_draw = rng.random()
+    if total_floors >= 5:
+        elevator = elevator_draw < share("elevator, total_floors 5 and up")
+    elif total_floors >= 3:
+        elevator = elevator_draw < share("elevator, total_floors 3 to 4")
+    else:
+        elevator = False  # rule "elevator, total_floors 2": none (review of corpus v1, gen-0075)
 
     # Protection and other features
     mamad = chance("mamad")

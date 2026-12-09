@@ -4,6 +4,8 @@ An apartment-search agent for rentals in the Tel Aviv area. It is a portfolio pr
 
 The history of what was built and why is in `docs/build-log.md`. Read it at the start of a session before proposing anything.
 
+Read `docs/data-generation-rules.md` before touching the generator, the writer prompt, `data/text_plan.md` or `check_text`, and add every new defect found in a review to it.
+
 ## How we work
 
 - Chat with Noa in Hebrew. Keep technical terms in English (prompt, schema, cache, retry).

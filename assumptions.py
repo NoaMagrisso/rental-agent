@@ -56,7 +56,7 @@ DISTRIBUTIONS: dict[str, list[Key]] = {
 
 _SINGLE_SHARES = [
     "elevator, total_floors 5 and up",
-    "elevator, total_floors up to 4",
+    "elevator, total_floors 3 to 4",
     "mamad",
     "mamak, only when there is no mamad",
     "building_shelter, independent of the other two",
@@ -107,6 +107,7 @@ RULES_IN_CODE: frozenset[Key] = frozenset(
         "floor",
         "floor, garden_apartment",
         "floor, roof_or_penthouse",
+        "elevator, total_floors 2",
         "toilets and showers, up to 2.5 rooms",
         "toilets, from 3 rooms",
         "showers, from 3 rooms",

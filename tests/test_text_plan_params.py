@@ -495,3 +495,11 @@ def test_the_exception_is_needed_for_each_of_the_three_words_and_for_nothing_els
 
 def test_the_enthusiastic_tone_allows_general_praise(real_text):
     assert "מדהימה" in load_plan_params(real_text).tones["enthusiastic"][1]
+
+
+def test_the_warm_tone_asks_for_one_personal_touch_and_no_price_claim(real_text):
+    # Rule g1 (docs/data-generation-rules.md): the warm texts of corpus v1 were only first person
+    # (gen-0081, gen-0097, gen-0108, gen-0137).
+    _, instruction = load_plan_params(real_text).tones["warm"]
+    for part in ("בגוף ראשון", "נגיעה אישית", "טענות על המחיר", "עובדה שאפשר לבדוק"):
+        assert part in instruction, part

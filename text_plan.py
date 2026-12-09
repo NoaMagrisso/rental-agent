@@ -69,9 +69,14 @@ UNKNOWN = CostItem(status="unknown")
 
 def mentions(text: str, keyword: str) -> bool:
     """True when the keyword appears in the text as a whole word, possibly after prefix letters."""
+    return mention_count(text, keyword) > 0
+
+
+def mention_count(text: str, keyword: str) -> int:
+    """How many times the keyword appears in the text as a whole word, possibly after prefix letters."""
     prefixes = "".join(sorted(PREFIX_LETTERS))
     pattern = rf"(?<![א-ת])[{prefixes}]{{0,{MAX_PREFIX_LETTERS}}}{re.escape(keyword)}(?![א-ת])"
-    return re.search(pattern, text) is not None
+    return len(re.findall(pattern, text))
 
 
 class ExpectedCost(BaseModel):

@@ -271,13 +271,24 @@ def test_no_key_that_only_the_answer_sheet_has_appears_in_listings(saved):
     assert not keys_in(read(saved / "listings.json")) & answer_only
 
 
-def test_the_truth_of_version_2_equals_the_saved_corpus_of_version_1(sources):
-    # The text plan has its own rng, so moving to version 2 did not move a true fact.
+def test_the_truth_equals_the_saved_corpus_of_version_1_except_where_rule_b1_applies(sources):
+    # The text plan has its own rng, so moving to version 2 did not move a true fact. Version 6
+    # removes the elevator of a 2-floor building (rule b1); the elevator is drawn for every building,
+    # so every other listing keeps all its true facts.
     saved = read(Path(__file__).parent.parent / "corpus" / "seed-2126" / "answers.json")
     from generator import load_street_points
 
     built = build_corpus(2126, len(saved), sources, load_street_points())
-    assert [record.truth.model_dump(mode="json") for _, record in built] == [entry["truth"] for entry in saved]
+    changed = [
+        entry["listing_id"] for entry in saved
+        if entry["truth"]["details"]["total_floors"] == 2 and entry["truth"]["features"]["elevator"] == "yes"
+    ]
+    assert changed == ["gen-0007", "gen-0010", "gen-0057", "gen-0075", "gen-0088", "gen-0163"]
+    for (_, record), entry in zip(built, saved):
+        if entry["listing_id"] in changed:
+            assert record.truth.features.elevator == "no"
+        else:
+            assert record.truth.model_dump(mode="json") == entry["truth"], entry["listing_id"]
 
 
 # --- the command ---

@@ -19,10 +19,15 @@ from text_stage import (
     COST_NAMES,
     FACT_LABELS,
     FEATURE_NAMES,
+    AGENCY_VOICE_EXAMPLES,
+    BROKER_VOICE_RULE,
     FORBIDDEN_EXAMPLES,
+    GRAMMAR_PATTERNS,
     GENERAL_RULES,
     INTRO,
     PLANTED_LABEL,
+    PRICE_CLAIM_WORDS,
+    VOICE_EXAMPLES,
     WRITER_PROMPT_VERSION,
     allowed_numbers,
     check_text,
@@ -103,6 +108,9 @@ def test_the_facts_are_the_ones_the_style_chose(records):
         has_features = any(value == "yes" for _, value in record.truth.features)
         if "features" in chosen and not has_features:
             expected.remove("מאפיינים")  # nothing to list
+        location = record.truth.location
+        if {"neighborhood", "street"} <= set(chosen) and location.neighborhood == location.street:
+            expected.remove("שכונה")  # one name, given once (tested below)
         facts = [label for label in writer_facts(record) if label != PLANTED_LABEL]  # tested below
         assert facts == expected, record.listing_id
 
@@ -130,6 +138,20 @@ def test_one_room_is_written_in_words(records, params):
         assert "1 חדרים" not in writer_instruction(record, params)
     other = next(r for r in records if r.truth.details.rooms == 3.5)
     assert writer_facts(other)["חדרים"] == "3.5"
+
+
+def test_a_neighborhood_named_like_its_street_is_given_once_as_the_street(records):
+    # "בשכונת ארלוזורוב. הכתובת היא רחוב ארלוזורוב" (gen-0188, run 2i): two facts, one name.
+    same = [
+        r for r in records
+        if r.truth.location.neighborhood == r.truth.location.street
+        and {"neighborhood", "street"} <= set(r.text_plan.style.facts)
+    ]
+    assert same
+    for record in same:
+        facts = writer_facts(record)
+        assert "שכונה" not in facts, record.listing_id
+        assert facts["רחוב"] == record.truth.location.street
 
 
 def test_the_facts_hold_no_rent_no_date_and_no_parking(records):
@@ -218,8 +240,8 @@ def test_no_fixed_sentence_of_the_template_is_copied_from_the_test_listings():
     # Exact copy only, after normalization, like the check of data/text_plan.md.
     listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
     texts = [normalize_name(listing["text"]) for listing in listings]
-    fixed = [INTRO, *GENERAL_RULES]
-    assert len(GENERAL_RULES) == 5  # the check is not run on an empty list
+    fixed = [INTRO, *GENERAL_RULES, BROKER_VOICE_RULE]
+    assert len(GENERAL_RULES) == 6  # the check is not run on an empty list
     for sentence in fixed:
         assert not any(normalize_name(sentence) in text for text in texts), sentence
 
@@ -245,11 +267,54 @@ def test_no_forbidden_example_appears_in_the_test_listings():
             assert not found, (word, found)
 
 
-def test_the_prompt_version_is_5():
+def test_a_rule_forbids_price_claims_and_names_every_word():
+    [rule] = [rule for rule in GENERAL_RULES if "טענות על המחיר" in rule]
+    assert len(PRICE_CLAIM_WORDS) == 5
+    for word in PRICE_CLAIM_WORDS:
+        assert word in rule
+
+
+@pytest.mark.parametrize("words", [PRICE_CLAIM_WORDS, VOICE_EXAMPLES, AGENCY_VOICE_EXAMPLES])
+def test_no_word_of_the_new_rules_appears_in_the_test_listings(words):
+    # CLAUDE.md: no example from the test listings in a prompt. Whole phrase, after prefix letters.
+    listings = json.loads((DATA / "hebrew_test_listings.json").read_text(encoding="utf-8"))
+    assert words
+    for word in words:
+        found = [listing["id"] for listing in listings if mentions(listing["text"], word)]
+        assert not found, (word, found)
+
+
+def test_a_broker_office_listing_gets_the_voice_rule_and_a_private_one_does_not(records, params):
+    # "אני משכיר את הדירה שלי" next to a broker fee (gen-0081, run 2i). A private owner never
+    # charges a broker fee (generator_assumptions.md, section 11), so the rule follows the advertiser.
+    broker = [r for r in records if r.truth.publication.advertiser_type == "broker_office"]
+    private = [r for r in records if r.truth.publication.advertiser_type == "private"]
+    assert broker and private
+    for record in broker:
+        assert BROKER_VOICE_RULE in writer_instruction(record, params), record.listing_id
+    for record in private:
+        assert BROKER_VOICE_RULE not in writer_instruction(record, params), record.listing_id
+    for example in VOICE_EXAMPLES:
+        assert example in BROKER_VOICE_RULE
+
+
+def test_the_voice_rule_asks_for_the_agency_voice_with_no_new_fact_and_no_price_claim():
+    # Decision 1 (2026-12-10): warm stays for a broker office, written in the agency's voice.
+    assert "בשם משרד התיווך" in BROKER_VOICE_RULE
+    assert len(AGENCY_VOICE_EXAMPLES) == 3
+    for example in AGENCY_VOICE_EXAMPLES:
+        assert f'"{example}"' in BROKER_VOICE_RULE
+    assert "עובדות" in BROKER_VOICE_RULE
+    assert "טענות על המחיר" in BROKER_VOICE_RULE
+
+
+def test_the_prompt_version_is_6():
     # 1: the first trial. 2: style, fixed grammar. 3: no checkable description, no repeated fact,
     # general praise allowed in the enthusiastic tone. 4: planted features, required or forbidden.
     # 5: one room in words ("חדר אחד"), the floor in one line with the floors of the building.
-    assert WRITER_PROMPT_VERSION == 5
+    # 6: after the review of corpus v1: no price claims, no owner voice for a broker office, the warm
+    # tone with one personal touch, a neighborhood named like its street given once.
+    assert WRITER_PROMPT_VERSION == 6
 
 
 # --- planted features ---
@@ -451,3 +516,55 @@ def test_a_number_of_a_fact_that_was_not_chosen_fails(records, params):
     area = record.truth.details.area_sqm
     failures = check_text(f'{following_text(record, params)} {area} מ"ר.', record, params)
     assert any(str(area) in failure for failure in failures), failures
+
+
+# --- defects found in the review of corpus v1 (docs/data-generation-rules.md) ---
+
+
+def test_one_room_written_as_a_number_fails(records, params):
+    # Rule a1: "דירת 1 חדרים" (gen-0187). One room is given in words; the check enforces it.
+    record = next(r for r in records if r.truth.details.rooms == 1)
+    failures = check_text(f"{following_text(record, params)} דירת 1 חדרים.", record, params)
+    assert any("חדר אחד" in failure for failure in failures), failures
+
+
+@pytest.mark.parametrize("text", ["1.5 חדרים", "11 חדרים", "חדר אחד"])
+def test_other_room_counts_are_not_the_one_room_pattern(text):
+    assert not any(pattern.search(text) for pattern, _ in GRAMMAR_PATTERNS)
+
+
+def test_buildings_instead_of_floors_fails(records, params):
+    # Rule a2: "קומה 7 מתוך 7 בניינים" (gen-0097).
+    record = next(r for r in records if r.truth.details.floor > 0 and "floor" in r.text_plan.style.facts)
+    d = record.truth.details
+    failures = check_text(
+        f"{following_text(record, params)} קומה {d.floor} מתוך {d.total_floors} בניינים.", record, params
+    )
+    assert any("בניינים" in failure for failure in failures), failures
+
+
+@pytest.mark.parametrize("claim", ["מציאה אמיתית!", "ממש במציאה.", "דירה זולה.", "מחיר משתלם."])
+def test_a_price_claim_fails(records, params, claim):
+    # Rule d1: "מציאה" (gen-0026), a claim about the price that the listing cannot back.
+    record = records[0]
+    failures = check_text(f"{following_text(record, params)} {claim}", record, params)
+    assert any("המחיר" in failure for failure in failures), failures
+
+
+def test_the_filler_sentence_fails_and_an_invitation_passes(records, params):
+    # Rule d2: "פרטים נוספים יינתנו לפי הצורך" (gen-0188) says nothing. An invitation to ask is realistic.
+    record = records[0]
+    text = following_text(record, params)
+    failures = check_text(f"{text} פרטים נוספים יינתנו לפי הצורך.", record, params)
+    assert any("פרטים נוספים יינתנו" in failure for failure in failures), failures
+    assert check_text(f"{text} לפרטים נוספים פנו אליי.", record, params) == []
+
+
+def test_a_given_place_name_written_twice_fails(records, params):
+    # Rule d3: "בשכונת ארלוזורוב. הכתובת היא רחוב ארלוזורוב" (gen-0188).
+    record = next(r for r in records if "neighborhood" in r.text_plan.style.facts)
+    name = record.truth.location.neighborhood
+    text = following_text(record, params)
+    assert check_text(text, record, params) == []
+    failures = check_text(f"{text} הדירה בשכונת {name}.", record, params)
+    assert any(name in failure for failure in failures), failures

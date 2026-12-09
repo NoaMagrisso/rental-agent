@@ -19,7 +19,7 @@ from typing import Callable, Optional
 from pydantic import BaseModel
 
 from generator import AnswerRecord
-from text_plan import CostPlan, PlanParams, mentions
+from text_plan import CostPlan, PlanParams, mention_count, mentions
 
 # Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact, cost or style lines) changes.
 # 1: the first trial (corpus/seed-2126-text-v1-trial). 2: the style (length, tone, facts given),
@@ -27,7 +27,9 @@ from text_plan import CostPlan, PlanParams, mentions
 # (with examples), no fact repeated, general praise allowed in the enthusiastic tone. 4: planted
 # features: a "תיאור" fact for the words in the text, a rule that forbids the others. 5: one room
 # in words ("חדר אחד"), the floor in one line with the floors of the building (after run 2i).
-WRITER_PROMPT_VERSION = 5
+# 6: after the review of corpus v1 (docs/data-generation-rules.md): no price claims, no owner voice
+# for a broker office, the warm tone with one personal touch, a neighborhood named like its street once.
+WRITER_PROMPT_VERSION = 6
 
 INTRO = "כתבו טקסט חופשי למודעה של דירה להשכרה, כפי שבעל הדירה היה כותב אותו."
 
@@ -37,14 +39,39 @@ INTRO = "כתבו טקסט חופשי למודעה של דירה להשכרה, �
 # section 10), each required or forbidden per listing, the one exception the author approved.
 FORBIDDEN_EXAMPLES = ("מושקעת", "מרווחת", "נעימה", "עם נוף", "קרובה לפארק")
 
-# The length is drawn per listing (data/text_plan.md, section 7), not a rule. The last two rules
-# are instructions only, not checked in code: a description in words is not read by check_text.
+# Rules from the review of corpus v1 (docs/data-generation-rules.md). Each is in the instruction
+# and, where a fixed pattern can catch it, in check_text, so a failing text goes back with feedback.
+# d1: a claim about the price ("מציאה", gen-0026). Whole words, after prefix letters.
+PRICE_CLAIM_WORDS = ("מציאה", "זול", "זולה", "משתלם", "משתלמת")
+# d2: a sentence that says nothing ("פרטים נוספים יינתנו לפי הצורך", gen-0188). "לפרטים נוספים" is allowed.
+FILLER_PHRASES = ("פרטים נוספים יינתנו",)
+# c1: the owner's voice in a listing of a broker office (gen-0081). Instruction only, not checked.
+# Every tone, warm included, is written in the agency's voice there (Noa's decision, 2026-12-10).
+VOICE_EXAMPLES = ("הדירה שלי", "אני משכיר")
+AGENCY_VOICE_EXAMPLES = ("אנחנו מציעים", "נשמח להראות", "לתיאום צפייה")
+BROKER_VOICE_RULE = (
+    "המודעה מתפרסמת דרך משרד תיווך: כתבו בשם משרד התיווך, למשל "
+    + ", ".join(f'"{example}"' for example in AGENCY_VOICE_EXAMPLES)
+    + ", ולא בשם בעל הדירה, למשל "
+    + " או ".join(f'"{example}"' for example in VOICE_EXAMPLES)
+    + ". הקול לא מוסיף עובדות ולא טענות על המחיר."
+)
+# a1 and a2: grammar the writer copied from the facts (run 2i), each with its feedback.
+GRAMMAR_PATTERNS = (
+    (re.compile(r"(?<![\d.,])1 חדרים"), 'כתבו "חדר אחד" ולא "1 חדרים".'),
+    (re.compile(r"\d+ בניינים"), 'מספר הקומות בבניין נכתב "קומות", לא "בניינים".'),
+)
+
+# The length is drawn per listing (data/text_plan.md, section 7), not a rule. Rules 4 and 5 are
+# instructions only, not checked in code: a description in words is not read by check_text.
+# Rule 6 is checked for the words it names.
 GENERAL_RULES = (
     "כתבו סכומים בספרות בלבד.",
     "אל תכתבו את שכר הדירה.",
     "אל תכתבו שום מספר שלא מופיע למעלה.",
     "אל תוסיפו עובדה או תיאור שאפשר לבדוק ושלא מופיעים למעלה, למשל: " + ", ".join(FORBIDDEN_EXAMPLES) + ".",
     "אל תחזרו על אותה עובדה פעמיים.",
+    "אל תכתבו טענות על המחיר, למשל: " + ", ".join(PRICE_CLAIM_WORDS) + ".",
 )
 
 # The labels of each fact in the instruction, in FACTS order. The floor comes with the number of floors.
@@ -119,6 +146,9 @@ def writer_facts(record) -> dict[str, str]:
         for label in FACT_LABELS[fact]:
             if values[label]:
                 facts[label] = values[label]
+    # Rule d3: a neighborhood named like its street is one name, given once, as the street (gen-0188).
+    if "שכונה" in facts and facts["שכונה"] == facts.get("רחוב"):
+        del facts["שכונה"]
     planted = [feature.word for _, feature in record.text_plan.planted if feature.in_text]
     if planted:
         facts[PLANTED_LABEL] = ", ".join(planted)
@@ -131,6 +161,11 @@ def planted_rule(record) -> Optional[str]:
     if not words:
         return None
     return "אל תכתבו את המילים: " + ", ".join(f'"{word}"' for word in words) + "."
+
+
+def voice_rule(record) -> Optional[str]:
+    """Rule c1: a listing of a broker office is not written in the owner's voice; None for a private owner."""
+    return BROKER_VOICE_RULE if record.truth.publication.advertiser_type == "broker_office" else None
 
 
 def cost_line(cost: str, plan: CostPlan, params: PlanParams) -> str:
@@ -165,8 +200,8 @@ def writer_instruction(record, params: PlanParams) -> str:
     costs = "\n".join(f"- {cost_line(cost, plan, params)}" for cost, plan in record.text_plan.costs)
     style = record.text_plan.style
     styling = f"- אורך: {params.lengths[style.length][1]}\n- טון: {params.tones[style.tone][1]}"
-    planted = planted_rule(record)
-    rules = "\n".join(f"- {rule}" for rule in GENERAL_RULES + ((planted,) if planted else ()))
+    listing_rules = tuple(rule for rule in (planted_rule(record), voice_rule(record)) if rule)
+    rules = "\n".join(f"- {rule}" for rule in GENERAL_RULES + listing_rules)
     return f"{INTRO}\n\nהעובדות:\n{facts}\n\nהעלויות:\n{costs}\n\nהסגנון:\n{styling}\n\nכללים:\n{rules}"
 
 
@@ -241,6 +276,8 @@ def check_text(text: str, record, params: PlanParams) -> list[str]:
         elif not feature.in_text and mentions(text, feature.word):
             failures.append(f'המילה "{feature.word}" לא צריכה להופיע בטקסט.')
 
+    failures += review_failures(text, record)
+
     rent = Fraction(record.truth.field_costs.rent_monthly)
     seen: set[str] = set()
     for raw, value in found:
@@ -251,6 +288,24 @@ def check_text(text: str, record, params: PlanParams) -> list[str]:
             failures.append(f"שכר הדירה ({raw}) לא צריך להופיע בטקסט.")
         else:
             failures.append(f"המספר {raw} לא מופיע ברשימת העובדות.")
+    return failures
+
+
+def review_failures(text: str, record) -> list[str]:
+    """The fixed patterns of docs/data-generation-rules.md: grammar (a1, a2), a price claim (d1),
+    a sentence that says nothing (d2), and a place name given to the writer and written twice (d3)."""
+    failures = [message for pattern, message in GRAMMAR_PATTERNS if pattern.search(text)]
+    claims = [word for word in PRICE_CLAIM_WORDS if mentions(text, word)]
+    if claims:
+        words = ", ".join(f'"{word}"' for word in claims)
+        failures.append(f"אין לכתוב טענות על המחיר, ונמצא: {words}.")
+    for phrase in FILLER_PHRASES:
+        if mentions(text, phrase):
+            failures.append(f'המשפט "{phrase}..." לא אומר שום עובדה. השמיטו אותו.')
+    facts = writer_facts(record)
+    for name in dict.fromkeys(facts[label] for label in ("שכונה", "רחוב") if label in facts):
+        if mention_count(text, name) > 1:
+            failures.append(f'השם "{name}" כתוב יותר מפעם אחת. כתבו אותו פעם אחת.')
     return failures
 
 

@@ -76,9 +76,10 @@ Built area in sqm, by number of rooms. The only anchor in the source is about 75
 | floor, garden_apartment | 0 |
 | floor, roof_or_penthouse | total_floors |
 | elevator, total_floors 5 and up | 100% |
-| elevator, total_floors up to 4 | 40% |
+| elevator, total_floors 3 to 4 | 40% |
+| elevator, total_floors 2 | none |
 
-No towers in V1. No basement floor (-1). The elevator rule makes sure no apartment on floor 5 or higher is without an elevator, which the price rules do not cover.
+No towers in V1. No basement floor (-1). The elevator rule makes sure no apartment on floor 5 or higher is without an elevator, which the price rules do not cover. A building of 2 floors has no elevator: corpus v1 had one (gen-0075), found in the manual review (docs/data-generation-rules.md, b1). The elevator draw is made for every building, so a 2-floor building does not move the draws after it.
 
 ## 6. Protection
 

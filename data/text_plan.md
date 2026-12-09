@@ -145,12 +145,12 @@ The city and the number of rooms are always given to the writer. Each fact below
 
 ## 9. Tone
 
-The tone of the text, drawn per listing. The tone "broker" is drawn only for a listing of a broker office; for a private owner the other rates are scaled to sum to 1. A tone changes the style only: the general rules forbid adding a fact, or a description that can be checked, that is not given. General praise ("מדהימה") is allowed in the enthusiastic tone: it states nothing that can be checked. Our decision, no source. The example "לא כדאי לפספס!!" comes from the author.
+The tone of the text, drawn per listing. The tone "broker" is drawn only for a listing of a broker office; for a private owner the other rates are scaled to sum to 1. A tone changes the style only: the general rules forbid adding a fact, or a description that can be checked, that is not given. General praise ("מדהימה") is allowed in the enthusiastic tone: it states nothing that can be checked. The warm tone asks for one personal or friendly touch, not only the first person: in corpus v1 the warm texts read like any other (docs/data-generation-rules.md, g1). It no longer says "like an owner", so it does not contradict the voice rule for a broker office (c1). Our decision, no source. The example "לא כדאי לפספס!!" comes from the author.
 
 | Tone | Rate | Instruction |
 |---|---|---|
 | matter_of_fact | 30% | ענייני: משפטים מסודרים, בלי התלהבות |
-| warm | 20% | חם: בגוף ראשון, כמו בעל דירה שמספר על הבית שלו |
+| warm | 20% | חם: בגוף ראשון, עם נגיעה אישית או ידידותית אחת, כמו הסיבה להשכרה או משפט של הזמנה, בלי טענות על המחיר ובלי עובדה שאפשר לבדוק |
 | enthusiastic | 20% | נלהב: סימני קריאה, מילות שבח כלליות כמו "מדהימה", וביטויים כמו "לא כדאי לפספס!!" |
 | terse | 15% | לקוני: מילים בודדות ורשימות קצרות, כמעט בלי פעלים |
 | broker | 15% | כמו מודעה של משרד תיווך: מקצועי, מסודר, בגוף שלישי |

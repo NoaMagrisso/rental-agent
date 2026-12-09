@@ -295,6 +295,15 @@ def test_a_building_of_5_floors_or_more_always_has_an_elevator(corpus):
             assert listing.features.elevator == "yes"
 
 
+def test_a_building_of_2_floors_never_has_an_elevator(corpus):
+    # Rule b1 (docs/data-generation-rules.md): an elevator in a 2-floor building (gen-0075, corpus v1).
+    low = [listing for listing, _ in corpus if listing.details.total_floors == 2]
+    assert low
+    for listing in low:
+        assert listing.features.elevator == "no", listing.listing_id
+        assert listing.features.accessible == "no", listing.listing_id
+
+
 def test_features_that_depend_on_other_facts(corpus):
     for listing, _ in corpus:
         f = listing.features
@@ -496,11 +505,12 @@ def test_a_planted_renovated_never_contradicts_the_condition_field(corpus):
             assert listing.details.condition == "renovated", listing.listing_id
 
 
-def test_the_generator_version_is_5():
+def test_the_generator_version_is_6():
     # 1: the first saved corpus (corpus/seed-2126). 2: costs shown by the text plan (step 1a).
     # 3: the style of the text (length, tone, facts mentioned) in the text plan.
     # 4: a long text gets at least 4 facts. 5: planted features (bright, quiet, renovated), drawn last.
-    assert GENERATOR_VERSION == 5
+    # 6: no elevator in a building of 2 floors (review of corpus v1, gen-0075).
+    assert GENERATOR_VERSION == 6
 
 
 def test_the_record_survives_a_json_round_trip(corpus):
@@ -538,8 +548,8 @@ def _rates(sources):
          lambda l, r: l.features.elevator == "yes", lambda l, r: l.features.accessible == "yes"),
         ("master suite from 3 rooms", a(sources, "master_suite, only from 3 rooms"),
          lambda l, r: l.details.rooms >= 3, lambda l, r: l.features.master_suite == "yes"),
-        ("elevator up to 4 floors", a(sources, "elevator, total_floors up to 4"),
-         lambda l, r: l.details.total_floors <= 4, lambda l, r: l.features.elevator == "yes"),
+        ("elevator in 3 to 4 floors", a(sources, "elevator, total_floors 3 to 4"),
+         lambda l, r: 3 <= l.details.total_floors <= 4, lambda l, r: l.features.elevator == "yes"),
         ("studio among 1–1.5 rooms", sources.assumptions[("property_type", "studio_or_loft", "share, 1–1.5 rooms")],
          lambda l, r: l.details.rooms <= 1.5, lambda l, r: l.details.property_type == "studio_or_loft"),
         ("half rooms in groups 1–4", a(sources, "rooms, groups 1–4: half (1.5, 2.5, 3.5, 4.5)"),
