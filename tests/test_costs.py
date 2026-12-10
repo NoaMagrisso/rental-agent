@@ -4,7 +4,7 @@ import pytest
 
 import costs as c
 from costs import monthly_amount, total_monthly_cost
-from schemas import CostItem, Costs
+from schemas import CostItem, Costs, MergedCosts
 
 
 def item(status: str = "unknown", amount=None, period_months=None, months_of_rent=None, wording=None) -> CostItem:
@@ -214,13 +214,16 @@ def test_missing_rent_gives_no_total():
 
 def test_unknown_cost_name_is_rejected():
     with pytest.raises(ValueError):
-        total_monthly_cost(make_costs(), also_include=("parking",))
+        total_monthly_cost(make_costs(), also_include=("electricity",))
 
 
 def test_every_cost_in_the_rules_exists_in_the_schema():
     # Guards the "two lines to add a cost" promise: a rule without a schema field would crash at runtime.
     for name in c.COST_RULES:
-        assert name in Costs.model_fields
+        assert name in MergedCosts.model_fields
+        # Costs is the frozen Hebrew test structure. It may lack only the costs named on purpose.
+        assert name in Costs.model_fields or name in c.NOT_IN_HEBREW_TEST
+
 
 # --- an incomplete total: a charge with no amount (Noa, 2026-12-10) ---
 
@@ -285,3 +288,54 @@ def test_the_display_rounds_to_whole_shekels():
 
 def test_the_display_without_a_rent():
     assert c.display_total(total_monthly_cost(make_costs(rent_monthly=None))) == "לא ידוע: שכר הדירה לא צוין"
+
+
+# --- parking, counted like vaad (Noa, 2026-12-10) ---
+
+
+def make_merged(**overrides) -> MergedCosts:
+    """A listing after ingest: rent 8,000, no broker fee, nothing else known."""
+    values = {
+        "rent_monthly": 8000,
+        "vaad": item("unknown"),
+        "arnona": item("unknown"),
+        "parking": item("unknown"),
+        "broker_fee": item("none"),
+        "sources": {},
+        "conflicts": {},
+    }
+    values.update(overrides)
+    return MergedCosts(**values)
+
+
+def test_parking_with_an_amount_is_added_to_the_total():
+    result = total_monthly_cost(make_merged(parking=item("extra", amount=400, period_months=1)))
+    assert result.total == 8400
+    assert result.lines["parking"].note == c.NOTE_ADDED
+    assert result.complete is True
+
+
+def test_parking_charged_with_no_amount_makes_the_total_incomplete():
+    result = total_monthly_cost(make_merged(parking=item("extra", wording="החניה בתשלום נפרד")))
+    assert result.total == 8000
+    assert result.missing == [c.MissingCost(name="parking", wording="החניה בתשלום נפרד")]
+    assert c.display_total(result) == 'לפחות 8,000 ש"ח לחודש, לא כולל חניה (לפי המודעה: "החניה בתשלום נפרד")'
+
+
+@pytest.mark.parametrize("status", ["included", "none", "unknown"])
+def test_parking_that_is_not_charged_changes_nothing(status):
+    result = total_monthly_cost(make_merged(parking=item(status)))
+    assert result.total == 8000
+    assert result.complete is True
+
+
+def test_the_hebrew_test_structure_gets_no_parking_line():
+    assert "parking" not in total_monthly_cost(make_costs()).lines
+    assert "parking" in total_monthly_cost(make_merged()).lines
+
+
+def test_monthly_figure_follows_the_rule_of_the_cost():
+    assert c.monthly_figure("vaad", item("extra", amount=400, period_months=2), rent=8000) == 200
+    assert c.monthly_figure("broker_fee", item("extra", months_of_rent=1), rent=8400) == 700
+    # Arnona has no default period: an amount with no period gives no monthly figure.
+    assert c.monthly_figure("arnona", item("extra", amount=500), rent=8000) is None

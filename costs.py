@@ -7,7 +7,7 @@ lives in one table, COST_RULES, so adding a cost means adding a row, not new log
 from dataclasses import dataclass, field
 from typing import Optional
 
-from schemas import CostItem, Costs
+from schemas import CostItem, Costs, MergedCosts
 
 LEASE_MONTHS = 12  # a one-time cost is spread over a 12-month lease
 
@@ -18,8 +18,14 @@ LEASE_MONTHS = 12  # a one-time cost is spread over a 12-month lease
 COST_RULES = {
     "vaad":       {"in_total": True,  "one_time": False, "default_period_months": 1,    "default_months_of_rent": None},
     "arnona":     {"in_total": False, "one_time": False, "default_period_months": None, "default_months_of_rent": None},
+    # Parking charged on top of the rent is counted like vaad (Noa, 2026-12-10).
+    "parking":    {"in_total": True,  "one_time": False, "default_period_months": 1,    "default_months_of_rent": None},
     "broker_fee": {"in_total": True,  "one_time": True,  "default_period_months": None, "default_months_of_rent": 1},
 }
+
+# Costs, the frozen structure of the Hebrew test, was sent to the model without parking and stays so.
+# For it, and only for it, these rules are skipped. Any other missing cost is a bug and raises.
+NOT_IN_HEBREW_TEST = ("parking",)
 
 # Notes attached to each cost line. The agent turns them into Hebrew sentences for the renter.
 NOTE_INCLUDED = "included_in_rent"
@@ -106,6 +112,14 @@ def _monthly_and_estimated(item: CostItem, rule: dict, rent: Optional[int]) -> t
     return monthly_amount(amount, period), estimated
 
 
+def monthly_figure(name: str, item: CostItem, rent: Optional[int]) -> Optional[float]:
+    """Monthly figure of one extra cost under its rule, or None when it cannot be computed.
+
+    Used to compare what two sources say about the same cost (merge_costs.py).
+    """
+    return _monthly_and_estimated(item, COST_RULES[name], rent)[0]
+
+
 def _cost_line(item: CostItem, rule: dict, rent: Optional[int], in_total: bool) -> CostLine:
     simple_notes = {"included": NOTE_INCLUDED, "none": NOTE_NONE, "unknown": NOTE_UNKNOWN}
     if item.status in simple_notes:
@@ -120,8 +134,11 @@ def _cost_line(item: CostItem, rule: dict, rent: Optional[int], in_total: bool) 
     return CostLine(item.status, monthly, monthly, note, item.wording)
 
 
-def total_monthly_cost(costs: Costs, also_include: tuple[str, ...] = ()) -> CostBreakdown:
+def total_monthly_cost(costs: Costs | MergedCosts, also_include: tuple[str, ...] = ()) -> CostBreakdown:
     """Compute the monthly cost that is compared with the renter's ceiling.
+
+    costs is either MergedCosts (a listing after ingest, all four costs) or Costs (the frozen
+    Hebrew test, which has no parking and so gets no parking line).
 
     also_include names costs that are outside the total by default but that this
     renter's budget does cover, for example ("arnona",).
@@ -133,6 +150,8 @@ def total_monthly_cost(costs: Costs, also_include: tuple[str, ...] = ()) -> Cost
     lines = {}
     missing = []
     for name, rule in COST_RULES.items():
+        if isinstance(costs, Costs) and name in NOT_IN_HEBREW_TEST:
+            continue
         in_total = rule["in_total"] or name in also_include
         lines[name] = _cost_line(getattr(costs, name), rule, costs.rent_monthly, in_total)
         if in_total and lines[name].note == NOTE_AMOUNT_MISSING:
@@ -146,7 +165,7 @@ def total_monthly_cost(costs: Costs, also_include: tuple[str, ...] = ()) -> Cost
 
 
 # Hebrew names for the renter-facing display.
-COST_NAMES_HE = {"vaad": "ועד בית", "arnona": "ארנונה", "broker_fee": "דמי תיווך"}
+COST_NAMES_HE = {"vaad": "ועד בית", "arnona": "ארנונה", "parking": "חניה", "broker_fee": "דמי תיווך"}
 
 
 def display_total(breakdown: CostBreakdown) -> str:

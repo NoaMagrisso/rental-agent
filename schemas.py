@@ -187,3 +187,77 @@ class Listing(BaseModel):
     entry: Entry
     terms: Terms
     field_costs: FieldCosts
+
+# Where the merged value of a cost came from. "both" = the field and the text agree;
+# "advertiser_type" = decided in code from who posted the listing; "none" = neither source says anything.
+CostSource = Literal["field", "text", "both", "advertiser_type", "none"]
+
+
+class CostConflict(BaseModel):
+    """Two sources that disagree about one cost. Both are kept, so the renter can be shown both.
+
+    amount = both say the charge exists, with different amounts. status = they disagree on whether it
+    is charged. advertiser = a source states a broker fee on a listing posted by a private owner.
+    """
+
+    kind: Literal["amount", "status", "advertiser"]
+    in_field: CostItem
+    in_text: CostItem
+
+
+class MergedCosts(BaseModel):
+    """The costs of one listing after code merged the fields with the text extraction (merge_costs.py).
+
+    Never sent to a model. It has the shape costs.total_monthly_cost reads: the rent and one CostItem
+    per cost. The value of each cost is the one the total uses.
+    """
+
+    rent_monthly: int
+    vaad: CostItem
+    arnona: CostItem
+    parking: CostItem
+    broker_fee: CostItem
+    sources: dict[str, CostSource]  # for every cost: where its value came from
+    conflicts: dict[str, CostConflict]  # only the costs whose sources disagree
+
+
+class IngestedListing(Listing):
+    """A listing after ingest: what the owner gave, next to what the system derived from it."""
+
+    text_costs: TextCosts  # the extractor's answer, as saved by the measured run
+    costs: MergedCosts
+    # None = not extracted yet. An empty list would mean "extracted, and the text names no feature".
+    features_from_text: Optional[list[str]]
+
+
+# What a renter can require or prefer as yes/no. The eleven Features fields, plus four facts read
+# from other fields (search.feature_value). "furnished" is not here: it has four states, not three.
+FeatureName = Literal[
+    "elevator", "storage", "mamad", "mamak", "building_shelter", "air_conditioning", "bars",
+    "accessible", "sun_boiler", "kosher_kitchen", "master_suite",
+    "parking", "balcony", "pets_allowed", "roommates_allowed", "long_term",
+]
+
+
+class Criteria(BaseModel):
+    """What the renter asked for, as the search reads it (search.py).
+
+    Hard requirements filter (FR-4). Preferences only rank. An empty value means "not asked":
+    no requirement, never a guess. Enforced in code; the model only fills this in.
+    """
+
+    # Hard requirements.
+    cities: list[City] = []  # any of these; empty = any city
+    neighborhoods: list[str] = []  # any of these, as written in data/locations.json; empty = any
+    rooms_min: Optional[float] = None
+    rooms_max: Optional[float] = None
+    # The ceiling is compared with the total monthly cost (FR-1), not with the rent.
+    max_total_monthly: Optional[int] = None
+    budget_includes_arnona: bool = False  # the renter said the budget covers arnona too
+    min_area_sqm: Optional[int] = None
+    entry_by: Optional[date] = None  # the renter must be able to move in on or before this date
+    must_have: list[FeatureName] = []
+    # Preferences: they change the order, never the list.
+    nice_to_have: list[FeatureName] = []
+    # What the renter described that has no field ("bright and quiet"). Read by the similarity search.
+    free_text: Optional[str] = None
