@@ -480,7 +480,7 @@ Each level answers a different question.
 
 | Level | Question | How | Status |
 |---|---|---|---|
-| a) Component | Does the extractor recover each field correctly? | Accuracy per field and per text state, against the answer sheet, compared by code | Planned now (step 3a) |
+| a) Component | Does the extractor recover each field correctly? | Accuracy per field and per text state, against the answer sheet, compared by code. The model reads the text only; it is scored against what the text says, and the merge with the field is a later step in code (Noa's decision, 2026-12-10) | Built, not run (step 3a, 2026-12-10) |
 | b) End-to-end | Does a request such as "3 rooms in Givatayim with parking, bright" return the right listings, and where do they rank? | Recall in the top 5, k = 5 (our decision, no source) until the displayed list length is set (section 10.2). Independent of how the agent is built | Planned after the agent |
 | c) Planted features per listing | Does `features_from_text` hold a phrase for "bright", "quiet" or "renovated" exactly when the text says it? | The three planted words (מוארת, שקטה, משופצת) are a test instrument, not a schema. For each listing and word: a matching phrase is present when the word is in the text, and absent when it is not (matching rule below). Negated and conditional phrases are their own categories | Planned now, with level a, once the extractor outputs `features_from_text` |
 | d) LLM-as-judge | Only where there is no ground truth: (i) is a written ad faithful to its facts (data quality); (ii) how good is the recommendation explanation | The judge is a different model from the writer (self-preference bias). Free tier only, no billing. Validated first on the 20 texts reviewed by hand (`docs/samples/text-v1-sample-20.md`) | Optional, not in the first version |
@@ -518,7 +518,7 @@ Status: planned now, with level c. The whole rule is our decision, no source. It
 
    The noun "שיפוץ" is **not** a listed form: "דורשת שיפוץ" means the opposite of renovated. The verb forms are exact strings, like the other forms; no other verb form matches.
 4. **Negation:** a match is negated if one of these words comes before it in the same phrase, after the same prefix removal: לא, ללא, אין, בלי, אינה, אינו, איננה. A negated match does not count as the feature being present.
-5. **Conditional:** a match that the phrase limits by a condition, such as "שקטה בדרך כלל" or "מוארת בבוקר", is conditional. It is its own category: counted neither as present nor as absent (Noa's decision, 2026-12-10). Not set yet: the closed list of words that mark a condition, and which category wins when a phrase is both negated and conditional (open, for Noa, below).
+5. **Conditional:** a match that the phrase limits by a condition, such as "שקטה בדרך כלל" or "מוארת בבוקר", is conditional. It is its own category: counted neither as present nor as absent (Noa's decision, 2026-12-10). The words that mark a condition are a short closed list, built by reading the 200 texts of corpus v1 (no model, no network). The list is under Noa's review and is not in code yet. A phrase that is both negated and conditional ("לא שקטה בדרך כלל") counts as negated: negation wins (Noa's decision, 2026-12-10).
 6. **Scope:** the rule does not check what the word describes. "רחוב שקט" counts as quiet (Noa's decision, 2026-12-10).
 7. **Outcome per listing and word:** present (at least one match that is neither negated nor conditional), negated (only negated matches), conditional (only conditional matches), or absent (no match). In the comparison with the plan, negated counts as not present. This gives: correct present, missed, false present, and correct absent. Negated and conditional outcomes are also counted and reported as their own categories, split by what was expected; conditional outcomes are kept out of the four counts above.
 8. **Nothing fuzzy:** no synonyms, no edit distance, no embedding similarity, no model-based matching. Any of these needs Noa's approval first.
@@ -529,10 +529,8 @@ Status: planned now, with level c. The whole rule is our decision, no source. It
 - **Verb forms:** "שופצה" and "שופץ" are added as exact listed forms. No fuzzy matching. The noun "שיפוץ" is not added (rule 3).
 - **Scope:** "רחוב שקט" counts as quiet (rule 6).
 
-#### Open questions (for Noa)
-
-- **The words that mark a condition:** a closed list is needed before rule 5 can be scored in code. The two examples above ("בדרך כלל", "בבוקר") are examples, not the list.
-- **Negated and conditional together**, such as "לא שקטה בדרך כלל": which category?
+- **The words that mark a condition:** a short closed list built from the 200 texts of corpus v1, by reading only. Under Noa's review; not in code yet.
+- **Negated and conditional together** ("לא שקטה בדרך כלל"): negation wins; the phrase counts as negated.
 
 #### Trace review
 
@@ -587,7 +585,7 @@ For the interview, evaluation, traces and the README come before extra integrati
 #### Conflicts with earlier decisions (decided, Noa, 2026-12-10)
 
 - **`total_monthly_cost` wraps `costs.py` as it is.** The earlier wording "rent + arnona + vaad" is dropped, because it differed from FR-1 and from the decision on broker fees in section 9 (2026-11-21). The tool follows `COST_RULES`: arnona is shown separately and is not in the total by default; the broker fee is in the total, spread over 12 months; an unknown amount is marked, never assumed. The tool adds no rule of its own.
-- **`distance_to` is straight-line only, from fixed known points** (for example train stations), with no geocoding. Walking time (it needs the street network) and free-form points such as "work" (they need geocoding, UC-8) stay in V2. This keeps the decision of 2026-11-18 (straight-line first) and adds no external dependency. Not set yet: which fixed points, and where their coordinates come from. A fetch from the network (for example Overpass) needs Noa's explicit approval for that run, as `fetch_streets.py` did.
+- **`distance_to` is straight-line only, from fixed known points** (for example train stations), with no geocoding. Walking time (it needs the street network) and free-form points such as "work" (they need geocoding, UC-8) stay in V2. This keeps the decision of 2026-11-18 (straight-line first) and adds no external dependency. Which fixed points, and where their coordinates come from, is postponed until the MCP server is built (Noa's decision, 2026-12-10). Coordinates from the network (for example Overpass) only with Noa's explicit approval for that run, as with `fetch_streets.py`.
 
 ### 9.3 Guardrails
 
