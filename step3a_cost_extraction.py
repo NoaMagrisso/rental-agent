@@ -40,8 +40,14 @@ COSTS = ("vaad", "arnona", "parking", "broker_fee")
 # Version 2 (Noa, 2026-12-10), exactly two changes: the rule "a listing published by the owner means
 # no broker fee" is removed (the extractor reads the text only: none only when the text says so),
 # and WORDING_RULE is added.
-EXTRACTOR_PROMPT_VERSION = 2
+# Version 3 (Noa, 2026-12-10), exactly one change: VAGUE_CHARGE_RULE is added (the meaning of the L03
+# decision of step 0.3, the same as scoring rule 2).
+EXTRACTOR_PROMPT_VERSION = 3
 WORDING_RULE = "- When the listing describes a cost in words without a number, copy those words from the listing into 'wording'.\n"
+VAGUE_CHARGE_RULE = (
+    "- When the listing describes the vaad or the arnona only in vague words, without a number, the charge exists "
+    "and its amount is not stated: answer 'extra' with amount null, and keep those words in 'wording'.\n"
+)
 PROMPT_TEMPLATE = (
     "Extract the costs from this Hebrew rental listing. "
     "If something is not written, answer 'unknown' or null. Do not guess.\n"
@@ -49,6 +55,7 @@ PROMPT_TEMPLATE = (
     "- 'included' only if the listing names that cost as included, or says the price includes everything. "
     "A general phrase that some bills or expenses are included does not say which ones: answer 'unknown'.\n"
     + WORDING_RULE
+    + VAGUE_CHARGE_RULE
     + "\nListing:\n{listing_text}"
 )
 
@@ -199,7 +206,8 @@ NOTES = [
     "Read every failure against the listing text before changing the prompt or the answer sheet.",
     "Extractor prompt 2 made two changes in one run (the owner rule removed, the wording line added), "
     "accepted by Noa on 2026-12-10. They touch different fields, with one known exception: a change in the "
-    "broker fee wording cannot be traced to one of the two.",
+    "broker fee wording cannot be traced to one of the two. "
+    "Extractor prompt 3 added exactly one line: a vague vaad or arnona is 'extra' with no amount, the words kept.",
 ]
 
 

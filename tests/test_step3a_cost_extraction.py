@@ -270,6 +270,7 @@ def test_the_report_names_the_known_exception_of_prompt_2():
     rows = scored_rows()
     report = s3a.render_report(s3a.summarize(rows), rows, {"extractor_prompt_version": 2})
     assert "broker fee wording" in report and "two changes" in report
+    assert "Extractor prompt 3" in report  # the history of the prompt changes, so a reader of a v3 report is not misled
 
 
 def test_a_cell_with_no_listings_is_shown_as_a_dash():
@@ -303,15 +304,28 @@ OWNER_RULE = (
 )
 
 
-def test_version_2_is_version_1_with_exactly_two_changes():
+def version_2_template():
     # Version 1 was prompt v2 of the Hebrew test, as it was. Version 2 (Noa, 2026-12-10): the owner
-    # rule is removed (decision 2), and one line asks to copy a vague wording (decision 1).
-    assert s3a.EXTRACTOR_PROMPT_VERSION == 2
+    # rule removed, and one line asking to copy a vague wording.
     assert OWNER_RULE in step0_hebrew_test.PROMPT_TEMPLATE
-    assert s3a.PROMPT_TEMPLATE == step0_hebrew_test.PROMPT_TEMPLATE.replace(OWNER_RULE, s3a.WORDING_RULE)
+    return step0_hebrew_test.PROMPT_TEMPLATE.replace(OWNER_RULE, s3a.WORDING_RULE)
 
 
-def test_version_2_has_no_owner_rule_and_asks_for_the_wording():
+def test_version_3_is_version_2_with_exactly_one_line_added():
+    # Version 3 (Noa, 2026-12-10): one change only, the line on a vague vaad or arnona.
+    assert s3a.EXTRACTOR_PROMPT_VERSION == 3
+    assert s3a.PROMPT_TEMPLATE == version_2_template().replace(s3a.WORDING_RULE, s3a.WORDING_RULE + s3a.VAGUE_CHARGE_RULE)
+
+
+def test_the_vague_charge_rule_says_extra_with_no_amount_for_vaad_and_arnona_only():
+    rule = s3a.VAGUE_CHARGE_RULE
+    assert rule.startswith("- ") and rule.endswith("\n")
+    assert "vaad" in rule and "arnona" in rule and "'extra'" in rule and "'wording'" in rule
+    assert "parking" not in rule and "broker" not in rule
+    assert rule.isascii()  # English only: no Hebrew example in a prompt rule
+
+
+def test_the_prompt_still_has_no_owner_rule_and_asks_for_the_wording():
     assert "owner" not in s3a.PROMPT_TEMPLATE
     assert "'wording'" in s3a.WORDING_RULE
     assert s3a.WORDING_RULE.startswith("- ") and s3a.WORDING_RULE.endswith("\n")
@@ -450,7 +464,7 @@ def test_the_run_record_names_the_version_and_counts_every_attempt():
     rows = scored_rows()
     progress = {"totals": {**fake_stats(), "api_calls": 205}, "attempts_by_listing": {"a": 3, "b": 1}}
     record = s3a.build_run_record(rows, {"a": {}, "b": {}}, progress, "2026-12-10T12:00:00")
-    assert record["extractor_prompt_version"] == 2
+    assert record["extractor_prompt_version"] == 3
     assert record["scoring_rule"] == 2
     assert record["requests"]["api_calls"] == 205
     assert record["requests"]["listings_with_retries"] == {"a": 3}
