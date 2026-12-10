@@ -666,6 +666,74 @@ Status: planned (2026-12-10). Not built. Each guardrail gets a small test.
 - **Guardrail 2:** a number is grounded if it matches a structured field, a value computed by a tool, or a value that appears in that listing's own text. So a vaad written only in the text, or a total monthly cost from the tool, is not rejected. This agrees with NFR-3 and the decision in 9.1.
 - **Guardrail 5:** the line is people versus apartment. Personal characteristics of people are never a filter or a ranking signal. Conditions of the apartment itself, such as pets allowed or roommates, are ordinary filters. The character of a neighborhood stays in V3 (section 9).
 
+### 9.4 Building the agent: decisions (Noa, 2026-12-10)
+
+Status: decided (2026-12-10), after the plan for building the agent. Each item is a new decision with its date. None of them overwrites an earlier decision; where one replaces an earlier choice, it says which.
+
+#### Costs
+
+- **A conflict between the field and the text:** the higher amount enters the total, the conflict is marked, and both amounts are shown. Built (`merge_costs.py`). Amounts are compared as monthly figures, so 700 a month and 1,400 for two months agree.
+- **Broker fee by advertiser:** a private advertiser means no broker fee. A broker office with no stated amount is a charge, estimated as one month of rent (the 2026-11-21 decision) and shown as an estimate. A broker office that states "no fee", or an amount, keeps what it states. Built. This carries out the decision of 9.1 ("the code decides whether a broker fee exists from the advertiser type").
+- **Parking charged on top of the rent:** in the total when the amount is known; the total is marked incomplete when the amount is missing, like vaad. Built (a row in `COST_RULES`).
+- **One source says a cost is charged and the other says it is not:** the reading that costs the renter more is used and the conflict is marked. Proposed by Claude Code as an extension of "the higher amount", approved by Noa (2026-12-10). Corpus v1 has no such case, so the rule is tested on made-up items only.
+- **Known limitation, for the README:** parking charged on top of the rent enters the total for every renter, also one with no car. It stays so for now (Noa, 2026-12-10). Improvement for later: count parking only when the renter asks for it.
+
+#### The agent
+
+- **One model request per turn for understanding the request:** the criteria and the renter's profile come from the same call. This replaces, for now, the split into separate orchestrator and profile-extractor calls (section 9, 2026-11-20). Reason: the free quota. Price: one step does two things, so each is harder to measure alone.
+- **Storage:** a JSON file now, SQLite later if needed. This replaces, for now, the choice of SQLite in section 8.3. Reason: 200 listings are loaded into memory and no query needs a database.
+- **Two stages.**
+  - **e1, first:** a fixed pipeline: understand the request, search and rank in code, explain. It is the safe core and must work end to end before anything else.
+  - **e2, after e1 works:** a small bounded loop around e1 with exactly two model decisions: ask the renter a clarifying question when needed information is missing (a LangGraph interrupt, `ask_user`), and relax one requirement or ask the renter to narrow when the search returns zero or too many listings. Ranking, filtering and every displayed number stay in code; the model decides only what to do next.
+  - **Rules for e2:** a cap on steps and on model requests per turn, and a daily counter. Tests use a fake model that plays a scripted sequence, one script per branch. The JSONL run log and the trace review cover every step. If the model fails or a cap is reached, the retrieval results are shown without an explanation. If time is short, e1 is enough.
+  - **Requests per turn (planned, not measured):** e1 uses 2 (understanding; one explanation request). In e2 an ordinary turn uses the same 2; a turn where the search returns zero or too many listings uses 3; a turn that ends in a clarifying question uses 1. Proposed cap: 4 per turn. Against 500 requests a day that is 250 ordinary turns, or 125 at the cap.
+  - **Open in e2:** whether the decision to ask a clarifying question comes out of the same call that understands the request (no extra request) or out of a call of its own.
+- **Explanation:** for 3 listings, in one request. This settles "how many selected listings the explanation step reads" (9.1).
+- **`features_from_text`:** its run is planned as extractor version 4, on a day when the quota allows. Until then the field is stored as null ("not extracted"), never as an empty list.
+
+#### Retrieval: sentence-level embeddings (Noa, 2026-12-10)
+
+Status: a chosen direction, not proven. The only measurement so far is a six-query smoke test.
+
+- **Decision:** embeddings at sentence level, not one vector per listing. Every sentence of a listing text is encoded as its own vector (later also every phrase of `features_from_text`), and a listing is scored by its best matching sentence for the query. The similarity is combined with the rules score, as decided on 2026-11-21.
+- **Reason:** in the smoke test of step 2.0, one vector per listing gave precision at 5 between 0.00 and 1.00 over six queries, with chance at about 0.17. A single vector is an average of the whole text, so one word barely moves it.
+- **Prefixes:** with multilingual-e5-base a query is encoded as "query: " plus the text and a listing sentence as "passage: " plus the text. The smoke test already used both (checked in its script).
+- **How it is measured, in step 2.2, with no model requests:** against the planted words, on the same queries, three variants: the whole-text vector (the baseline, kept), the best sentence, and the mean of the top two sentences.
+- **If the sentence level shows no gain,** a new decision is logged with its date. It is not kept silently.
+- **Measured (step 2.2, 2026-12-10, one run, 15 hand-written queries, 183 active listings, no model requests;** `results/2026-12-10_221818_retrieval-eval_multilingual-e5-base.md`**):**
+
+  | Variant | Precision at 5, all 15 | Paraphrase queries (6) | Exact-word queries (3) | MRR, all |
+  |---|---|---|---|---|
+  | Whole text (baseline) | 0.45 | 0.20 | 0.93 | 0.70 |
+  | Best sentence | 0.44 | 0.33 | 0.73 | 0.64 |
+  | Mean of the top two sentences | 0.56 | 0.47 | 0.87 | 0.76 |
+
+  Chance is 0.14 to 0.19. Recall at 5 is at most 0.19, because 26 to 35 listings are relevant to each query.
+- **What the run shows:** the best sentence alone, the scoring this decision named, shows no gain over the whole text across all queries (0.44 against 0.45): better on paraphrases, worse on queries with the planted word itself. The mean of the top two sentences is the best of the three in this run, across all queries and on paraphrases. Query by query against the whole text: the top-two mean is higher on 7 queries, lower on 3 and equal on 5; the best sentence is higher on 6, lower on 6 and equal on 3.
+- **Why the best sentence fails, seen in the top results:** a single short sentence matches the form of the query more than its meaning. "דירה משופצת" brings "הדירה מוארת." almost as high as "הדירה משופצת."; "שמש נכנסת לכל החדרים" brings sentences about a sun boiler ("דוד שמש").
+- **Open, Noa's decision:** which variant the agent uses. The code default is still the best sentence, as decided; the measurement favours the mean of the top two. 15 queries and one run are a small base: a difference of 0.1 in precision at 5 is half a listing per query.
+
+#### The vector index (Noa, 2026-12-10)
+
+Status: decided. Nothing here is measured; the alternatives were considered, not tried.
+
+- **Storage:** a NumPy matrix saved as `.npy`, plus a mapping from each sentence to its listing. Exact cosine search (a matrix product on normalized vectors). No vector DB.
+- **Considered and rejected for this size:** Chroma, FAISS and LlamaIndex. The corpus is 200 listings and a few thousand sentences at most; an exact search over that is one small matrix product, and a library would add a dependency and an API to explain without changing a result.
+- **Hard filters run first, in code.** Similarity is computed only on the listings that remain.
+- **One function wraps the similarity search,** so a vector DB (pgvector, Chroma, FAISS) can replace it at scale without touching the filters or the ranking.
+- **At scale:** approximate search (ANN, for example HNSW) instead of exact. Before switching, measure the recall of the approximate search against the exact one on the same queries. Not needed and not done here.
+
+#### Guardrails and tools
+
+- **Guardrail 2, a fourth allowed source:** a number the renter gave in their own request (for example the ceiling) may appear in the explanation. The three sources of 9.3 stay. The displayed price is still built in code, not written by the model.
+- **`distance_to` is postponed** and is first in line to be cut after `draft_inquiry`. No coordinates are invented.
+- **Scope for now:** the pipeline up to a first real run, then `create_visit_event` behind its interrupt, CI, and a README skeleton. Cut first, in this order: `draft_inquiry`, `distance_to`, the `features_from_text` run, the whole second stage (a ready-made tracing tool, a judge).
+
+#### Evaluation
+
+- **Evaluation requests:** Claude Code proposes them, Noa edits them.
+- **Precision at 5 is reported next to recall at 5.** When more than 5 listings are relevant, recall at 5 has a ceiling below 1, so it cannot be read alone. This adds to the metrics of section 10.7 (Recall@k and MRR), which stay.
+
 ## ‏10. הערכה ומדדי הצלחה (Evaluation & Success Metrics)‏
  
 ‏סטטוס: אושר (2026-11-21). הסעיף מפרט איך נמדדים התנאים 4 עד 9 שבסעיף 1.5. אין כאן יעדים מספריים חדשים: הם ייקבעו אחרי מדידה ראשונה.‏
