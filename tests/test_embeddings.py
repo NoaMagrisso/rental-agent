@@ -111,7 +111,16 @@ def test_top_two_mean_averages_the_two_best_sentences(encoder, index):
     sentence_scores = np.sort(index.sentence_vectors[1:5] @ encoder(["query: אור"])[0])[::-1]
     assert scores["long"] == pytest.approx((sentence_scores[0] + sentence_scores[1]) / 2)
     # A listing with a single sentence: that sentence alone.
-    assert scores["short"] == pytest.approx(e.similarity(index, "אור", encoder, ["short"])["short"])
+    best = e.similarity(index, "אור", encoder, ["short"], variant="best_sentence")
+    assert scores["short"] == pytest.approx(best["short"])
+
+
+def test_the_default_form_is_the_mean_of_the_top_two_sentences(encoder, index):
+    """Noa's decision of 2026-12-10, after the measurement of step 2.2."""
+    ids = ["short", "long", "other"]
+    assert e.DEFAULT_VARIANT == "top_two_mean"
+    assert e.similarity(index, "אור", encoder, ids) == e.similarity(index, "אור", encoder, ids, variant="top_two_mean")
+    assert e.similarity(index, "אור", encoder, ids) != e.similarity(index, "אור", encoder, ids, variant="best_sentence")
 
 
 def test_only_the_listings_asked_for_are_scored(encoder, index):

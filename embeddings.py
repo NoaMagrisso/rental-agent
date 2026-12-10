@@ -1,9 +1,11 @@
 """Sentence-level embeddings of the listing texts: split, index, similarity. Knows nothing about apartments.
 
-Every sentence of a text is encoded as its own vector, and a listing is scored by its best
-matching sentence for the query (Noa, 2026-12-10). One vector for a whole text is an average of
-everything it says, so one word barely moves it; that vector is kept here as the baseline
-("whole_text"), to be measured against the sentence level, not assumed worse.
+Every sentence of a text is encoded as its own vector, and a listing is scored by the mean of
+its two best matching sentences for the query (Noa, 2026-12-10, after the measurement of step
+2.2: 15 queries, one run, weak evidence). One vector for a whole text is an average of everything
+it says, so one word barely moves it; that vector is kept here as the baseline ("whole_text").
+The best single sentence is kept too: it was the first choice, and it measured no better than
+the whole text.
 
 The index is two NumPy matrices saved as .npy and a mapping from each sentence to its listing.
 The search is exact: vectors have length 1, so a dot product is the cosine. No vector DB: with
@@ -31,6 +33,7 @@ PASSAGE_PREFIX = "passage: "
 
 # How a listing is scored from its vectors. whole_text is the baseline: one vector per listing.
 VARIANTS = ("whole_text", "best_sentence", "top_two_mean")
+DEFAULT_VARIANT = "top_two_mean"
 
 # Texts in, one vector of length 1 per text out.
 Encode = Callable[[list[str]], np.ndarray]
@@ -78,7 +81,7 @@ def build_index(texts: dict[str, str], encode: Encode, model: str, listings_sha2
 
 
 def similarity(
-    index: SentenceIndex, query: str, encode: Encode, listing_ids: list[str], variant: str = "best_sentence"
+    index: SentenceIndex, query: str, encode: Encode, listing_ids: list[str], variant: str = DEFAULT_VARIANT
 ) -> dict[str, float]:
     """The cosine similarity of the query to each listing asked for, and only to those.
 
