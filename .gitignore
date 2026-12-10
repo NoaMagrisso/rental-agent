@@ -9,3 +9,5 @@ corpus/*-trial/
 corpus/*-focus/
 # Run logs of writer prompt 1 hold an absolute path (with the user name). From prompt 2 the path is relative.
 results/*_text-stage-1.json
+# The embeddings index: vectors built on this machine from the ingested listings. Rebuilt by eval_retrieval.py.
+/index

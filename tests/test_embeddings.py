@@ -1,0 +1,153 @@
+"""Unit tests for the sentence index, with a fake embedding model. No torch, no download, no network."""
+
+import numpy as np
+import pytest
+
+import embeddings as e
+from fake_encoder import FakeEncoder
+
+WORDS = ["אור", "שקט", "מעלית", "מחסן", "חניה", "מרפסת"]
+
+# Three made-up listings. "long" says the bright thing in one sentence out of four.
+TEXTS = {
+    "short": "דירה עם אור.",
+    "long": "יש מעלית ומחסן. יש חניה ומרפסת. הרבה אור. יש מעלית.",
+    "other": "רחוב שקט. יש מעלית.",
+}
+
+
+@pytest.fixture
+def encoder() -> FakeEncoder:
+    return FakeEncoder(WORDS)
+
+
+@pytest.fixture
+def index(encoder) -> e.SentenceIndex:
+    return e.build_index(TEXTS, encoder, model="fake", listings_sha256="abc")
+
+
+# --- splitting a text into sentences ---
+
+
+def test_a_text_is_split_at_sentence_ends():
+    assert e.split_sentences("דירה מוארת. יש מעלית! מתאים לזוג? כן") == ["דירה מוארת.", "יש מעלית!", "מתאים לזוג?", "כן"]
+
+
+def test_a_decimal_point_does_not_end_a_sentence():
+    assert e.split_sentences("דירת 2.5 חדרים בשטח 60 מ\"ר. קומה 3.") == ["דירת 2.5 חדרים בשטח 60 מ\"ר.", "קומה 3."]
+
+
+def test_repeated_marks_and_new_lines():
+    assert e.split_sentences("דירה מדהימה!! חייבים לראות\nקומה 2") == ["דירה מדהימה!!", "חייבים לראות", "קומה 2"]
+
+
+def test_a_text_with_no_sentence_end_is_one_sentence():
+    assert e.split_sentences("דירת 3 חדרים בגבעתיים") == ["דירת 3 חדרים בגבעתיים"]
+
+
+def test_empty_pieces_are_dropped_and_a_text_always_gives_a_sentence():
+    assert e.split_sentences("  שקטה.   \n\n מוארת.  ") == ["שקטה.", "מוארת."]
+    assert e.split_sentences("...") == ["..."]  # nothing to split: the text itself
+
+
+# --- building the index ---
+
+
+def test_every_sentence_gets_a_vector_and_points_to_its_listing(index):
+    assert index.listing_ids == ["short", "long", "other"]
+    assert index.sentences == [
+        "דירה עם אור.",
+        "יש מעלית ומחסן.", "יש חניה ומרפסת.", "הרבה אור.", "יש מעלית.",
+        "רחוב שקט.", "יש מעלית.",
+    ]
+    assert index.sentence_listing.tolist() == [0, 1, 1, 1, 1, 2, 2]
+    assert index.sentence_vectors.shape == (7, len(WORDS) + 1)
+    assert index.text_vectors.shape == (3, len(WORDS) + 1)  # the whole-text baseline, one per listing
+
+
+def test_listing_texts_are_encoded_with_the_passage_prefix(encoder, index):
+    assert len(encoder.seen) == 7 + 3
+    assert all(text.startswith("passage: ") for text in encoder.seen)
+    assert "passage: הרבה אור." in encoder.seen
+    assert "passage: " + TEXTS["long"] in encoder.seen
+
+
+def test_vectors_have_length_one(index):
+    assert np.allclose(np.linalg.norm(index.sentence_vectors, axis=1), 1.0)
+    assert np.allclose(np.linalg.norm(index.text_vectors, axis=1), 1.0)
+
+
+def test_the_index_records_what_it_was_built_from(index):
+    assert (index.model, index.listings_sha256) == ("fake", "abc")
+
+
+# --- similarity ---
+
+
+def test_the_query_is_encoded_with_the_query_prefix(encoder, index):
+    encoder.seen.clear()
+    e.similarity(index, "אור", encoder, ["short"])
+    assert encoder.seen == ["query: אור"]
+
+
+def test_best_sentence_is_the_highest_sentence_of_each_listing(encoder, index):
+    scores = e.similarity(index, "אור", encoder, ["short", "long", "other"], variant="best_sentence")
+    sentence_scores = index.sentence_vectors @ encoder(["query: אור"])[0]
+    assert scores["short"] == pytest.approx(sentence_scores[0])
+    assert scores["long"] == pytest.approx(max(sentence_scores[1:5]))
+    assert scores["other"] == pytest.approx(max(sentence_scores[5:7]))
+
+
+def test_one_sentence_about_the_query_is_found_inside_a_long_text(encoder, index):
+    """The reason for the sentence level: the whole text averages the one matching sentence away."""
+    whole = e.similarity(index, "אור", encoder, ["short", "long"], variant="whole_text")
+    best = e.similarity(index, "אור", encoder, ["short", "long"], variant="best_sentence")
+    assert whole["long"] < 0.5 < whole["short"]
+    assert best["long"] > 0.9 and best["short"] > 0.9
+
+
+def test_top_two_mean_averages_the_two_best_sentences(encoder, index):
+    scores = e.similarity(index, "אור", encoder, ["short", "long"], variant="top_two_mean")
+    sentence_scores = np.sort(index.sentence_vectors[1:5] @ encoder(["query: אור"])[0])[::-1]
+    assert scores["long"] == pytest.approx((sentence_scores[0] + sentence_scores[1]) / 2)
+    # A listing with a single sentence: that sentence alone.
+    assert scores["short"] == pytest.approx(e.similarity(index, "אור", encoder, ["short"])["short"])
+
+
+def test_only_the_listings_asked_for_are_scored(encoder, index):
+    assert set(e.similarity(index, "אור", encoder, ["long"])) == {"long"}
+    assert e.similarity(index, "אור", encoder, []) == {}
+
+
+def test_an_unknown_listing_or_variant_is_an_error(encoder, index):
+    with pytest.raises(KeyError):
+        e.similarity(index, "אור", encoder, ["not-in-the-index"])
+    with pytest.raises(ValueError):
+        e.similarity(index, "אור", encoder, ["short"], variant="median")
+
+
+def test_the_same_query_twice_gives_the_same_scores(encoder, index):
+    ids = ["short", "long", "other"]
+    assert e.similarity(index, "שקט", encoder, ids) == e.similarity(index, "שקט", encoder, ids)
+
+
+# --- saving and loading ---
+
+
+def test_a_saved_index_loads_back_the_same(index, tmp_path):
+    e.save_index(index, tmp_path / "index")
+    assert sorted(p.name for p in (tmp_path / "index").iterdir()) == ["index.json", "sentence_vectors.npy", "text_vectors.npy"]
+    loaded = e.load_index(tmp_path / "index", model="fake", listings_sha256="abc")
+    assert loaded.listing_ids == index.listing_ids
+    assert loaded.sentences == index.sentences
+    assert loaded.sentence_listing.tolist() == index.sentence_listing.tolist()
+    assert np.array_equal(loaded.sentence_vectors, index.sentence_vectors)
+    assert np.array_equal(loaded.text_vectors, index.text_vectors)
+
+
+def test_an_index_of_other_listings_or_another_model_is_refused(index, tmp_path):
+    e.save_index(index, tmp_path)
+    with pytest.raises(ValueError, match="other listings"):
+        e.load_index(tmp_path, model="fake", listings_sha256="something-else")
+    with pytest.raises(ValueError, match="another model"):
+        e.load_index(tmp_path, model="real", listings_sha256="abc")

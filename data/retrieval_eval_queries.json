@@ -1,0 +1,80 @@
+{
+  "note": "Queries for the free retrieval measurement (eval_retrieval.py). Proposed by Claude Code, to be edited by Noa. A listing is relevant to a query when the planted word of the query's feature is written in its text. kind: exact = the query contains the planted word itself; same_root = another word of the same Hebrew root, labelled by hand; paraphrase = neither. Not taken from any listing.",
+  "queries": [
+    {
+      "feature": "bright",
+      "kind": "exact",
+      "text": "דירה מוארת"
+    },
+    {
+      "feature": "bright",
+      "kind": "same_root",
+      "text": "דירה עם הרבה אור טבעי"
+    },
+    {
+      "feature": "bright",
+      "kind": "same_root",
+      "text": "בית מלא אור"
+    },
+    {
+      "feature": "bright",
+      "kind": "paraphrase",
+      "text": "שמש נכנסת לכל החדרים"
+    },
+    {
+      "feature": "bright",
+      "kind": "paraphrase",
+      "text": "דירה שלא חשוך בה באמצע היום"
+    },
+    {
+      "feature": "quiet",
+      "kind": "exact",
+      "text": "דירה שקטה"
+    },
+    {
+      "feature": "quiet",
+      "kind": "same_root",
+      "text": "דירה שלווה, שאפשר לישון בה בשקט"
+    },
+    {
+      "feature": "quiet",
+      "kind": "same_root",
+      "text": "רחוב שקט בלי תנועה"
+    },
+    {
+      "feature": "quiet",
+      "kind": "paraphrase",
+      "text": "מקום רגוע בלי רעש מהרחוב"
+    },
+    {
+      "feature": "quiet",
+      "kind": "paraphrase",
+      "text": "בלי רעש של מכוניות ושכנים"
+    },
+    {
+      "feature": "renovated",
+      "kind": "exact",
+      "text": "דירה משופצת"
+    },
+    {
+      "feature": "renovated",
+      "kind": "same_root",
+      "text": "דירה שעברה שיפוץ לאחרונה"
+    },
+    {
+      "feature": "renovated",
+      "kind": "same_root",
+      "text": "אחרי שיפוץ מלא"
+    },
+    {
+      "feature": "renovated",
+      "kind": "paraphrase",
+      "text": "הכל חדש אחרי חידוש יסודי"
+    },
+    {
+      "feature": "renovated",
+      "kind": "paraphrase",
+      "text": "מטבח ואמבטיה חדשים, במצב מצוין"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# The local embedding model, needed only to build the index and to run the agent's similarity search.
+# Not needed by the unit tests or by CI, which use a fake encoder (tests/fake_encoder.py).
+# The model itself, intfloat/multilingual-e5-base (about 1.1 GB), is downloaded once from Hugging Face.
+-r requirements.txt
+sentence-transformers==6.3.0
+torch==2.15.0
