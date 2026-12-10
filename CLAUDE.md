@@ -55,6 +55,7 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 
 - `python generate_text_corpus.py` calls the model (one request per batch of 5, plus retries). Never run it without Noa's explicit approval for that run, with the count and the tag she approved.
 - `python step3a_cost_extraction.py` calls the model (200 requests, one per listing of `corpus/seed-2126-text-v1/`). Never run it without Noa's explicit approval. Up to 3 attempts per listing, a retry only on 503, any other error stops the run, a hard cap of 350 requests across resumes (`cache/step3a-extractor-<version>-progress.json`). A resume is part of the same approved run.
+- `python step3a_cost_extraction.py --rescore results/<run>.json` scores a saved run again with the current scoring rule. No model, no network.
 - `python fetch_streets.py` goes to the network (Overpass API). Never run it without Noa's explicit approval for that run.
 - The free tier allows 15 requests per minute and 500 per day. One test run is 10 model calls. Ask before running the model test more than once.
 - A 503 from the provider is a temporary overload, not a bug. The client retries up to 5 times.
@@ -103,7 +104,7 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
 | `tests/test_schemas.py` | Unit tests for `schemas.py`. |
 | `tests/test_locations.py`, `tests/locations_sample.json` | Unit tests for `locations.py`, with a small made-up locations file. |
-| `step3a_cost_extraction.py` | Step 3a: the model reads the listing text only and answers `TextCosts`; plain code compares each cost with what the text says (from the plan in `answers.json`), per state and per part, and writes a JSON and a markdown report to `results/`. `EXTRACTOR_PROMPT_VERSION`. Checks the schema with the SDK locally before any call. **Calls the model**, in `main` only. |
+| `step3a_cost_extraction.py` | Step 3a: the model reads the listing text only and answers `TextCosts`; plain code compares each cost with what the text says (from the plan in `answers.json`), per state and per part, and writes a JSON and a markdown report to `results/`. `EXTRACTOR_PROMPT_VERSION`. Checks the schema with the SDK locally before any call. `SCORING_RULE` (2: a vague vaad or arnona is extra with no amount); every report shows the score under rule 1 too. `--rescore <results.json>` scores a saved run again, without the model. **Calls the model**, in `main` only. |
 | `tests/test_step3a_cost_extraction.py` | Unit tests for step 3a, with a fake extractor: the expected answer per state, the comparison, the report, the prompt (text only), stop, resume and the request cap. No model, no network. |
 | `step0_hebrew_test.py` | Runs the extraction on the test listings, compares to the answer sheet, saves the run. |
 | `step0_hello_model.py` | First experiment: one sample listing. |

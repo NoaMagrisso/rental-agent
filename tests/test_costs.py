@@ -174,6 +174,16 @@ def test_arnona_amount_without_period_is_not_guessed():
     assert result.lines["arnona"].note == c.NOTE_AMOUNT_MISSING
 
 
+def test_vague_arnona_is_a_charge_with_no_amount_even_when_requested():
+    # A vague arnona (Noa, 2026-12-10, as the L03 decision) is extra with no amount. It is never
+    # added as zero or as a small fixed amount: the line is marked as missing its amount and keeps the words.
+    result = total_monthly_cost(make_costs(arnona=item("extra", wording="ארנונה סבירה לאזור")), also_include=("arnona",))
+    assert result.lines["arnona"].added_to_total == 0
+    assert result.lines["arnona"].monthly is None
+    assert result.lines["arnona"].note == c.NOTE_AMOUNT_MISSING
+    assert result.lines["arnona"].wording == "ארנונה סבירה לאזור"
+
+
 def test_unknown_arnona_is_never_added_even_when_requested():
     result = total_monthly_cost(make_costs(), also_include=("arnona",))
     assert result.total == 8000

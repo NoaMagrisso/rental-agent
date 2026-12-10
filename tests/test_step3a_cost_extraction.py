@@ -62,18 +62,18 @@ def answer(status, amount=None, period_months=None, months_of_rent=None, wording
 def test_a_silent_text_expects_unknown(state):
     # The field may hold the true value; the text says nothing, so the model must not invent it.
     p = plan(state, expected={"status": "extra", "amount": 900, "period_months": 1})
-    assert s3a.expected_from_text(p) == answer("unknown")
+    assert s3a.expected_from_text(p, "vaad") == answer("unknown")
 
 
 @pytest.mark.parametrize("state", ["text_only", "both_match"])
 def test_a_written_cost_expects_what_the_writer_was_told(state):
     p = plan(state, text_status="extra", text_amount=450, text_period_months=1)
-    assert s3a.expected_from_text(p) == answer("extra", amount=450, period_months=1)
+    assert s3a.expected_from_text(p, "vaad") == answer("extra", amount=450, period_months=1)
 
 
 def test_a_broker_fee_in_months_of_rent():
     p = plan("text_only", text_status="extra", text_months_of_rent=1.0)
-    assert s3a.expected_from_text(p) == answer("extra", months_of_rent=1.0)
+    assert s3a.expected_from_text(p, "broker_fee") == answer("extra", months_of_rent=1.0)
 
 
 def test_a_conflict_expects_the_amount_written_in_the_text():
@@ -84,27 +84,56 @@ def test_a_conflict_expects_the_amount_written_in_the_text():
         text_period_months=1,
         expected={"status": "extra", "conflict_amounts": [900, 1260]},
     )
-    assert s3a.expected_from_text(p) == answer("extra", amount=1260, period_months=1)
+    assert s3a.expected_from_text(p, "vaad") == answer("extra", amount=1260, period_months=1)
 
 
-def test_a_vague_wording_expects_unknown_with_the_wording():
-    p = plan("vague", wording="ועד סמלי", expected={"status": "unknown", "wording": "ועד סמלי"})
-    assert s3a.expected_from_text(p) == answer("unknown", wording="ועד סמלי")
+@pytest.mark.parametrize("cost, wording", [("vaad", "ועד בית צנוע"), ("arnona", "ארנונה סבירה לאזור")])
+def test_rule_2_a_vague_vaad_or_arnona_is_a_charge_with_no_amount(cost, wording):
+    # Noa, 2026-12-10: the same meaning as the L03 decision of step 0.3. A charge exists,
+    # paid separately, no amount stated; the wording is kept.
+    p = plan("vague", wording=wording, expected={"status": "unknown", "wording": wording})
+    assert s3a.expected_from_text(p, cost) == answer("extra", wording=wording)
+    assert s3a.expected_from_text(p, cost, rule=2) == answer("extra", wording=wording)
+
+
+@pytest.mark.parametrize("cost, wording", [("parking", "יש אפשרות לחניה"), ("broker_fee", "דמי תיווך כמקובל")])
+def test_rule_2_leaves_parking_and_broker_fee_vague_as_unknown(cost, wording):
+    # Broker fee wordings such as "כמקובל" are an open question for Noa; parking is not covered.
+    p = plan("vague", wording=wording, expected={"status": "unknown", "wording": wording})
+    assert s3a.expected_from_text(p, cost) == answer("unknown", wording=wording)
+
+
+@pytest.mark.parametrize("cost", ["vaad", "arnona", "parking", "broker_fee"])
+def test_rule_1_a_vague_wording_is_unknown_with_the_wording(cost):
+    # The rule of data/text_plan.md as it was when the first run was scored.
+    p = plan("vague", wording="ניסוח", expected={"status": "unknown", "wording": "ניסוח"})
+    assert s3a.expected_from_text(p, cost, rule=1) == answer("unknown", wording="ניסוח")
+
+
+def test_the_current_scoring_rule_is_2():
+    assert s3a.SCORING_RULE == 2
+    assert set(s3a.SCORING_RULES) == {1, 2}
+
+
+def test_an_unknown_scoring_rule_is_an_error():
+    with pytest.raises(ValueError):
+        s3a.expected_from_text(plan("vague", wording="x"), "vaad", rule=3)
 
 
 def test_a_negation_expects_its_meaning_and_no_amount():
     p = plan("negation", wording="הדירה בלי חניה", expected={"status": "none"})
-    assert s3a.expected_from_text(p) == answer("none")
+    assert s3a.expected_from_text(p, "parking") == answer("none")
 
 
 def test_every_state_has_a_rule():
     for state in STATES:
-        s3a.expected_from_text(plan(state, text_status="extra", expected={"status": "extra"}))
+        for rule in s3a.SCORING_RULES:
+            s3a.expected_from_text(plan(state, text_status="extra", expected={"status": "extra"}), "vaad", rule=rule)
 
 
 def test_an_unknown_state_is_an_error():
     with pytest.raises(ValueError):
-        s3a.expected_from_text(plan("something_else"))
+        s3a.expected_from_text(plan("something_else"), "vaad")
 
 
 # --- Comparing one cost ---
@@ -190,6 +219,25 @@ def test_summary_counts_per_state_and_per_part():
     assert summary["by_part"]["wording"]["vaad"] == [0, 0]  # no wording expected in these rows
 
 
+def test_score_uses_the_given_rule():
+    vague = plan("vague", wording="ועד בית צנוע", expected={"status": "unknown", "wording": "ועד בית צנוע"})
+    silent = plan("field_only")
+    answers = [answers_record("a", vaad=vague, arnona=silent, parking=silent, broker_fee=silent)]
+    outputs = {"a": output(vaad=answer("extra", wording="ועד בית צנוע"))}
+    by_rule = {rule: s3a.score(answers, outputs, rule=rule) for rule in (1, 2)}
+    assert by_rule[1][0]["parts"]["correct"] is False
+    assert by_rule[2][0]["parts"]["correct"] is True
+    assert s3a.score(answers, outputs)[0]["parts"]["correct"] is True  # the default is the current rule
+
+
+def test_the_report_shows_the_score_under_both_rules_and_says_why():
+    rows = scored_rows()
+    report = s3a.render_report(s3a.summarize(rows), rows, {"extractor_prompt_version": 2}, rows_rule_1=rows)
+    assert "Scoring rule 2" in report and "scoring rule 1" in report
+    assert "L03" in report and "after the first run" in report
+    assert report.count("Costs the text speaks about:") == 2
+
+
 def test_score_fails_when_a_listing_has_no_output():
     silent = plan("field_only")
     answers = [answers_record("a", vaad=silent, arnona=silent, parking=silent, broker_fee=silent)]
@@ -242,10 +290,23 @@ def test_the_prompt_holds_the_text_and_none_of_the_fields():
         assert leaked not in prompt
 
 
-def test_version_1_is_the_frozen_v2_prompt():
-    # Version 1 is a baseline: the rules of prompt v2 as they are, not tuned (Noa, 2026-12-10).
-    assert s3a.EXTRACTOR_PROMPT_VERSION == 1
-    assert s3a.PROMPT_TEMPLATE == step0_hebrew_test.PROMPT_TEMPLATE
+OWNER_RULE = (
+    "- A listing published by the owner, with no broker involved, counts as saying there is no broker fee: answer 'none'.\n"
+)
+
+
+def test_version_2_is_version_1_with_exactly_two_changes():
+    # Version 1 was prompt v2 of the Hebrew test, as it was. Version 2 (Noa, 2026-12-10): the owner
+    # rule is removed (decision 2), and one line asks to copy a vague wording (decision 1).
+    assert s3a.EXTRACTOR_PROMPT_VERSION == 2
+    assert OWNER_RULE in step0_hebrew_test.PROMPT_TEMPLATE
+    assert s3a.PROMPT_TEMPLATE == step0_hebrew_test.PROMPT_TEMPLATE.replace(OWNER_RULE, s3a.WORDING_RULE)
+
+
+def test_version_2_has_no_owner_rule_and_asks_for_the_wording():
+    assert "owner" not in s3a.PROMPT_TEMPLATE
+    assert "'wording'" in s3a.WORDING_RULE
+    assert s3a.WORDING_RULE.startswith("- ") and s3a.WORDING_RULE.endswith("\n")
 
 
 def test_the_prompt_holds_no_wording_from_the_test_listings():
@@ -374,14 +435,60 @@ def test_the_frozen_corpus_gives_800_costs_in_known_states():
     assert {state for _, _, state in cells} <= set(STATES)
     for record in answers:
         for cost in s3a.COSTS:
-            s3a.expected_from_text(record["text_plan"]["costs"][cost])
+            s3a.expected_from_text(record["text_plan"]["costs"][cost], cost)
 
 
 def test_the_run_record_names_the_version_and_counts_every_attempt():
     rows = scored_rows()
     progress = {"totals": {**fake_stats(), "api_calls": 205}, "attempts_by_listing": {"a": 3, "b": 1}}
     record = s3a.build_run_record(rows, {"a": {}, "b": {}}, progress, "2026-12-10T12:00:00")
-    assert record["extractor_prompt_version"] == 1
+    assert record["extractor_prompt_version"] == 2
+    assert record["scoring_rule"] == 2
     assert record["requests"]["api_calls"] == 205
     assert record["requests"]["listings_with_retries"] == {"a": 3}
     assert record["schema"] == TextCosts.model_json_schema()
+
+
+# --- Re-scoring a saved run, offline ---
+
+
+def unknown_outputs():
+    answers = json.loads((s3a.CORPUS_DIR / "answers.json").read_text(encoding="utf-8"))
+    return {r["listing_id"]: {**{c: answer("unknown") for c in s3a.COSTS}, "evidence": ""} for r in answers}
+
+
+def test_rescore_writes_both_rules_next_to_the_saved_run(tmp_path):
+    saved = tmp_path / "2026-01-01_000000_model_extractor-1.json"
+    saved.write_text(json.dumps({"extractor_prompt_version": 1, "outputs": unknown_outputs()}), encoding="utf-8")
+
+    md_path, json_path = s3a.rescore(saved)
+
+    assert md_path == tmp_path / "2026-01-01_000000_model_extractor-1_rescored-rule-2.md"
+    assert json_path == tmp_path / "2026-01-01_000000_model_extractor-1_rescored-rule-2.json"
+    record = json.loads(json_path.read_text(encoding="utf-8"))
+    assert record["scoring_rule"] == 2 and record["source"] == saved.name
+    assert set(record["summaries"]) == {"1", "2"}
+    report = md_path.read_text(encoding="utf-8")
+    assert "extractor prompt 1" in report and "Scoring rule 2" in report
+    # An always-unknown output is right on the 564 silent costs under both rules. Under rule 2 it
+    # also loses the 24 vague vaad and arnona costs, which it had right only on status under rule 1.
+    assert "Costs the text speaks about: 0/236 (0%)" in report
+
+
+def test_rescore_keeps_a_dotted_model_name_whole(tmp_path):
+    # The real model name has a dot ("gemini-3.5-flash-lite"); the output name must not be cut there.
+    saved = tmp_path / "2026-12-10_123756_gemini-3.5-flash-lite_extractor-1.json"
+    saved.write_text(json.dumps({"extractor_prompt_version": 1, "outputs": unknown_outputs()}), encoding="utf-8")
+    md_path, json_path = s3a.rescore(saved)
+    assert md_path.name == "2026-12-10_123756_gemini-3.5-flash-lite_extractor-1_rescored-rule-2.md"
+    assert json_path.name == "2026-12-10_123756_gemini-3.5-flash-lite_extractor-1_rescored-rule-2.json"
+
+
+def test_rescore_never_calls_the_model(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("the model was called")
+
+    monkeypatch.setattr(s3a, "generate_structured", fail)
+    saved = tmp_path / "run.json"
+    saved.write_text(json.dumps({"extractor_prompt_version": 1, "outputs": unknown_outputs()}), encoding="utf-8")
+    s3a.rescore(saved)

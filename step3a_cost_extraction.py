@@ -15,9 +15,13 @@ of every process of this run. A stopped run resumes from the disk cache.
 
 Run (calls the model, only with Noa's explicit approval):
     python step3a_cost_extraction.py
+
+Re-score a saved run with the current scoring rule (no model, no network):
+    python step3a_cost_extraction.py --rescore results/<run>.json
 """
 
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -32,17 +36,33 @@ RESULTS_DIR = Path("results")
 COSTS = ("vaad", "arnona", "parking", "broker_fee")
 
 # Bump the version by hand every time PROMPT_TEMPLATE or TextCosts changes.
-# Version 1 is a baseline: the rules of prompt v2 (step0_hebrew_test.py) as they are, not tuned.
-EXTRACTOR_PROMPT_VERSION = 1
+# Version 1 was the rules of prompt v2 (step0_hebrew_test.py) as they are: a baseline.
+# Version 2 (Noa, 2026-12-10), exactly two changes: the rule "a listing published by the owner means
+# no broker fee" is removed (the extractor reads the text only: none only when the text says so),
+# and WORDING_RULE is added.
+EXTRACTOR_PROMPT_VERSION = 2
+WORDING_RULE = "- When the listing describes a cost in words without a number, copy those words from the listing into 'wording'.\n"
 PROMPT_TEMPLATE = (
     "Extract the costs from this Hebrew rental listing. "
     "If something is not written, answer 'unknown' or null. Do not guess.\n"
     "Rules for the status of a cost:\n"
     "- 'included' only if the listing names that cost as included, or says the price includes everything. "
     "A general phrase that some bills or expenses are included does not say which ones: answer 'unknown'.\n"
-    "- A listing published by the owner, with no broker involved, counts as saying there is no broker fee: answer 'none'.\n\n"
-    "Listing:\n{listing_text}"
+    + WORDING_RULE
+    + "\nListing:\n{listing_text}"
 )
+
+# What the text alone says about a vague wording. The rule changed after the first run (Noa, 2026-12-10).
+# 1: every vague wording is unknown, with the wording kept (data/text_plan.md as it was on 2026-12-08).
+# 2: a vague vaad or arnona is a charge with no amount: extra, no amount, the wording kept. This is the
+#    meaning of the L03 decision of step 0.3 ("there is a vaad, small, paid separately"), which predates
+#    the run. Parking and broker fee wordings stay unknown (broker fee wordings are an open question).
+SCORING_RULES = {
+    1: "a vague wording is unknown, with the wording kept",
+    2: "a vague vaad or arnona is extra with no amount, the wording kept; other vague wordings stay unknown",
+}
+SCORING_RULE = 2
+VAGUE_CHARGE_COSTS = ("vaad", "arnona")
 
 # The quota policy approved for this run (Noa, 2026-12-10).
 MAX_ATTEMPTS = 3
@@ -74,8 +94,10 @@ def build_prompt(listing: dict) -> str:
     return PROMPT_TEMPLATE.format(listing_text=listing["owner_description"])
 
 
-def expected_from_text(cost_plan: dict) -> dict:
-    """What the text alone says about one cost, from its plan in answers.json."""
+def expected_from_text(cost_plan: dict, cost: str, rule: int = SCORING_RULE) -> dict:
+    """What the text alone says about one cost, from its plan in answers.json, under a scoring rule."""
+    if rule not in SCORING_RULES:
+        raise ValueError(f"unknown scoring rule {rule!r}")
     state = cost_plan["state"]
     answer = dict.fromkeys(ANSWER_KEYS)
     if state in ("field_only", "not_mentioned"):
@@ -89,7 +111,8 @@ def expected_from_text(cost_plan: dict) -> dict:
             months_of_rent=cost_plan["text_months_of_rent"],
         )
     elif state == "vague":
-        answer.update(status="unknown", wording=cost_plan["wording"])
+        charge = rule >= 2 and cost in VAGUE_CHARGE_COSTS
+        answer.update(status="extra" if charge else "unknown", wording=cost_plan["wording"])
     elif state == "negation":
         answer["status"] = cost_plan["expected"]["status"]
     else:
@@ -109,7 +132,9 @@ def compare(expected: dict, got: dict) -> dict:
     return parts
 
 
-def score(answers: list[dict], outputs: dict[str, dict], texts: dict[str, str] | None = None) -> list[dict]:
+def score(
+    answers: list[dict], outputs: dict[str, dict], texts: dict[str, str] | None = None, rule: int = SCORING_RULE
+) -> list[dict]:
     """One row per listing and cost. A listing without an output is an error, never skipped."""
     rows = []
     for record in answers:
@@ -117,7 +142,7 @@ def score(answers: list[dict], outputs: dict[str, dict], texts: dict[str, str] |
         output = outputs[listing_id]
         for cost in COSTS:
             cost_plan = record["text_plan"]["costs"][cost]
-            expected = expected_from_text(cost_plan)
+            expected = expected_from_text(cost_plan, cost, rule)
             got = {key: output[cost][key] for key in ANSWER_KEYS}
             rows.append(
                 {
@@ -175,8 +200,12 @@ NOTES = [
 ]
 
 
-def render_report(summary: dict, rows: list[dict], meta: dict) -> str:
-    """Markdown: a table per state and cost, a table per part, the failures, and the notes."""
+def render_report(summary: dict, rows: list[dict], meta: dict, rows_rule_1: list[dict] | None = None) -> str:
+    """Markdown: a table per state and cost, a table per part, the failures, and the notes.
+
+    rows and summary are scored with the current rule. rows_rule_1, when given, are the same
+    outputs scored with rule 1, shown as totals next to the current ones.
+    """
     header = "| " + " | ".join(COSTS) + " |"
     separator = "|---" * (len(COSTS) + 1) + "|"
     lines = [f"# Step 3a: cost extraction from text, extractor prompt {meta['extractor_prompt_version']}", ""]
@@ -184,14 +213,28 @@ def render_report(summary: dict, rows: list[dict], meta: dict) -> str:
     def total(selected):
         return _cell(sum(row["parts"]["correct"] for row in selected), len(selected))
 
-    silent = [row for row in rows if row["state"] in SILENT_STATES]
-    spoken = [row for row in rows if row["state"] not in SILENT_STATES]
-    lines += [
-        f"Overall: {total(rows)} costs correct.",
-        f"Costs the text speaks about: {total(spoken)}.",
-        f"Costs the text is silent about: {total(silent)}.",
-        "",
-    ]
+    def totals(selected):
+        spoken = [row for row in selected if row["state"] not in SILENT_STATES]
+        silent = [row for row in selected if row["state"] in SILENT_STATES]
+        return [
+            f"Overall: {total(selected)} costs correct.",
+            f"Costs the text speaks about: {total(spoken)}.",
+            f"Costs the text is silent about: {total(silent)}.",
+        ]
+
+    if rows_rule_1 is not None:
+        lines += [f"Scoring rule {SCORING_RULE} (current): {SCORING_RULES[SCORING_RULE]}.", ""]
+    lines += totals(rows) + [""]
+    if rows_rule_1 is not None:
+        lines += [f"The same outputs under scoring rule 1 ({SCORING_RULES[1]}):", ""]
+        lines += totals(rows_rule_1) + [""]
+        lines += [
+            "The scoring rule changed after the first run (Noa, 2026-12-10). Rule 2 gives a vague vaad or "
+            "arnona the meaning of the L03 decision of step 0.3, which predates the run: a charge exists, paid "
+            "separately, no amount stated. Rule 1 was the wording of data/text_plan.md, which disagreed with it. "
+            "The tables below use rule 2.",
+            "",
+        ]
 
     lines += ["## By state and cost", "", "| State " + header, separator]
     for state in STATES:
@@ -279,6 +322,7 @@ def build_run_record(rows: list[dict], outputs: dict, progress: dict, run_at: st
         "run_at": run_at,
         "model": MODEL_ID,
         "extractor_prompt_version": EXTRACTOR_PROMPT_VERSION,
+        "scoring_rule": SCORING_RULE,
         "prompt_template": PROMPT_TEMPLATE,
         "schema": TextCosts.model_json_schema(),
         "corpus_dir": CORPUS_DIR.as_posix(),
@@ -292,13 +336,53 @@ def build_run_record(rows: list[dict], outputs: dict, progress: dict, run_at: st
             "request_cap": REQUEST_CAP,
         },
         "summary": summarize(rows),
-        "rows": [{key: value for key, value in row.items() if key != "text"} for row in rows],
+        "rows": _without_text(rows),
         "outputs": outputs,
         "notes": NOTES,
     }
 
 
+def _without_text(rows: list[dict]) -> list[dict]:
+    return [{key: value for key, value in row.items() if key != "text"} for row in rows]
+
+
+def rescore(saved_path: Path) -> tuple[Path, Path]:
+    """Score the outputs of a saved run again, with the current rule and with rule 1. No model call.
+
+    Writes <run>_rescored-rule-<N>.md and .json next to the saved run, which is left as it is.
+    """
+    saved = json.loads(Path(saved_path).read_text(encoding="utf-8"))
+    listings = json.loads((CORPUS_DIR / "listings.json").read_text(encoding="utf-8"))
+    answers = json.loads((CORPUS_DIR / "answers.json").read_text(encoding="utf-8"))
+    texts = {listing["listing_id"]: listing["owner_description"] for listing in listings}
+    outputs = saved["outputs"]
+    rows = score(answers, outputs, texts, rule=SCORING_RULE)
+    rows_rule_1 = score(answers, outputs, texts, rule=1)
+    meta = {"extractor_prompt_version": saved["extractor_prompt_version"]}
+    report = render_report(summarize(rows), rows, meta, rows_rule_1=rows_rule_1)
+
+    # Built as strings, not with with_suffix: the model name holds a dot ("gemini-3.5-...").
+    stem = f"{Path(saved_path).stem}_rescored-rule-{SCORING_RULE}"
+    md_path = Path(saved_path).with_name(f"{stem}.md")
+    json_path = Path(saved_path).with_name(f"{stem}.json")
+    record = {
+        "source": Path(saved_path).name,
+        "extractor_prompt_version": saved["extractor_prompt_version"],
+        "scoring_rule": SCORING_RULE,
+        "scoring_rules": SCORING_RULES,
+        "summaries": {"1": summarize(rows_rule_1), str(SCORING_RULE): summarize(rows)},
+        "rows": _without_text(rows),
+    }
+    json_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    md_path.write_text(report, encoding="utf-8")
+    return md_path, json_path
+
+
 def main() -> None:
+    if len(sys.argv) == 3 and sys.argv[1] == "--rescore":
+        md_path, json_path = rescore(Path(sys.argv[2]))
+        print(f"Re-scored without the model: {md_path} and {json_path}")
+        return
     check_schema_with_sdk()
     listings = json.loads((CORPUS_DIR / "listings.json").read_text(encoding="utf-8"))
     answers = json.loads((CORPUS_DIR / "answers.json").read_text(encoding="utf-8"))
@@ -316,8 +400,10 @@ def main() -> None:
 
     outputs, progress = extract_all(listings, extract, PROGRESS_FILE, stats)
     rows = score(answers, outputs, texts)
+    rows_rule_1 = score(answers, outputs, texts, rule=1)
     record = build_run_record(rows, outputs, progress, run_at.isoformat(timespec="seconds"))
-    report = render_report(record["summary"], rows, record)
+    record["summary_rule_1"] = summarize(rows_rule_1)
+    report = render_report(record["summary"], rows, record, rows_rule_1=rows_rule_1)
 
     RESULTS_DIR.mkdir(exist_ok=True)
     stem = f"{run_at:%Y-%m-%d_%H%M%S}_{MODEL_ID}_extractor-{EXTRACTOR_PROMPT_VERSION}"
