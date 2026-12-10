@@ -559,6 +559,54 @@ Status: optional, only after a first version of our own.
 - Conditions before choosing any of them: a free plan without a payment method; a new account, with its API key in `.env` only, which needs Noa's explicit approval, since traces leave the machine; and the time it costs.
 - Order: first our own simple version (the JSONL log and a metrics script), then connect one tool if time allows.
 
+### 9.1a Why an extractor, and what the measurements taught us
+
+Status: decided (2026-12-10). This section explains the reasoning behind decisions already recorded in section 9 and 9.1. It adds no new decision. A later change is logged as a new decision, with its date.
+
+#### The problem and the alternatives
+
+A renter asks in two kinds of terms. Hard facts: "up to 7,500 a month", "with parking", "no broker fee". Soft descriptions: "bright", "a quiet street". Hard facts must be exact: 7,800 is not "up to 7,500", and the total monthly cost has to be computed, not estimated. Soft descriptions are open: no fixed list of fields covers them. In a listing, both kinds can appear only in the owner's free text.
+
+| Approach | How it works | Strength | Weakness |
+|---|---|---|---|
+| Similarity only | Embeddings of the raw listing text, compared with the request | Simple; flexible for free descriptions | Imprecise on numbers and constraints: "up to 7,500" and "no elevator" are close in meaning to "7,800" and "with elevator". Cannot compute a total cost |
+| The agent reads all raw texts | On every query, a model reads every listing | Very flexible | Expensive and slow; exceeds the free quota (500 requests a day); hard to measure |
+| Regex and rules over the text | Fixed patterns find costs and features | Free and fast | Brittle on free Hebrew: every new wording needs a new rule |
+| **Extractor + code + embeddings (chosen)** | A model reads each listing once and fills closed cost fields and an open `features_from_text` list; code filters, computes and ranks; embeddings match soft descriptions | Exact on facts, flexible on soft descriptions, measurable | A one-time extraction cost per listing, and the extractor itself must be measured |
+
+The weaknesses in the table are reasoning, not measurements. Only the chosen approach was built and measured in this project.
+
+Hard facts are done in code, where they can be tested: filters, the total cost (`costs.py`), conflicts between a field and the text. Soft descriptions go through embeddings and `features_from_text`. Real listing platforms usually have structured fields, so the extractor does not replace them: it completes what appears only in the description.
+
+#### Reasoning behind the decisions
+
+**The extractor reads the text only.** The code merges its answer with the structured fields and flags a conflict. If both were in the input, the model could copy the field, and the run would measure copying, not reading. In corpus v1, in 511 of the 800 cost cells the field shows the cost and the text says nothing about it (state field_only); for these, the correct text-only answer is "unknown". The merge is a separate step in code, with unit tests.
+
+**The broker fee rule "an owner's listing means none" was removed** (extractor prompt 2). It depended on guessing who wrote the text from its voice. In a text-only extractor, a text that is silent about the broker fee means "unknown". The 10 answers of run 1 that were wrong against the truth came from data defect c1: broker office listings written in an owner's voice (`docs/data-generation-rules.md`). The code, not the model, will decide whether a broker fee exists, from the existing field `publication.advertiser_type`, when it merges fields and text.
+
+**A vague vaad or arnona ("modest", "symbolic") means a charge exists, with no amount stated.** This is decision L03 (step 0.3). It is never counted as zero or as a small fixed amount. The total is marked incomplete, a lower bound, and shows the listing's own wording, quoted as the listing's claim (`costs.display_total`).
+
+**An unknown cost is a note, not an incomplete total.** When neither the field nor the text says whether a cost exists, the explanation says "not stated in the listing". Nothing in the listing says a charge exists, so the total is not marked incomplete. Planned with the agent.
+
+**The scoring rule for vague wording changed after the first run.** Rule 1 expected "unknown", from `data/text_plan.md`; rule 2 expects "extra" with no amount. Changing a scoring rule after seeing results is a risk, because it can be tuned to the results. The reason here is that decision L03 predates the run, and the answer sheet contradicted it. Every report shows the score under both rules, and run 1 was re-scored offline, without the model.
+
+**No phone numbers are generated.** The data is synthetic; a generated number could belong to a real person, and no message must reach one.
+
+#### What the measurements taught us
+
+All numbers are from step 3a on corpus `seed-2126-text-v1` (200 listings, 800 cost cells), one run per prompt.
+
+- **The overall score hides the weakness.** An extractor that answers "unknown" to everything scores 564 of 800 (70%) with no reading at all, because the text is silent on 564 cells. So the report scores separately the costs the text states (236) and the costs the text is silent on (564).
+- **Run 1** (extractor prompt 1, scoring rule 1): stated 206 of 236 (87%), silent 517 of 564 (92%). Re-scored under rule 2: stated 210 of 236 (89%).
+- **Run 2** (extractor prompt 2, scoring rule 2): stated 213 of 236 (90%), silent 563 of 564. Two changes in this run: the broker fee rule removed, and a line asking to copy a vague wording into `wording`.
+- **Both systematic failures came from our instructions and our data, not from the model's reading.** (1) 47 broker fee answers "none" on a silent text came from our owner rule, and 10 of them were wrong against the truth because of data defect c1. After removing the rule: 153 of 154 and 13 of 13; the one left is data defect i1, where the model was right. (2) For a vague vaad or arnona, the model answered "unknown" in 14 of 24 cases, because the prompt never said that a vague wording means a charge exists. Extractor prompt 3 adds that line; it has not been run, so whether it fixes this is not seen.
+- **Numbers and negations are read almost without error.** The failures were in the two places that need interpretation: a rule inferred from the voice of the text, and the meaning of a vague wording.
+- **The scores may be optimistic.** A model from the same family wrote the texts the extractor reads.
+
+#### Interview sentence
+
+"I weighed similarity-only search against an extractor: similarity fits descriptions, but not numbers and negation, so I combined an extractor, code and embeddings. I measured the extractor against an answer sheet, found two systematic failures by error analysis, fixed one and measured the fix, and built the fix for the second."
+
 ### 9.2 MCP tools
 
 Status: planned (2026-12-10), optional, after the basic agent works. Not built. Items marked "decided" are decided on 2026-12-10. A later change is logged as a new decision.
