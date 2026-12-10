@@ -482,7 +482,7 @@ Each level answers a different question.
 |---|---|---|---|
 | a) Component | Does the extractor recover each field correctly? | Accuracy per field and per text state, against the answer sheet, compared by code | Planned now (step 3a) |
 | b) End-to-end | Does a request such as "3 rooms in Givatayim with parking, bright" return the right listings, and where do they rank? | Recall in the top 5, k = 5 (our decision, no source) until the displayed list length is set (section 10.2). Independent of how the agent is built | Planned after the agent |
-| c) Planted features per listing | Does `features_from_text` hold a phrase for "bright", "quiet" or "renovated" exactly when the text says it? | The three planted words (מוארת, שקטה, משופצת) are a test instrument, not a schema. For each listing and word: a matching phrase is present when the word is in the text, and absent when it is not (matching rule below). Negated phrases are their own category | Planned now, with level a, once the extractor outputs `features_from_text` |
+| c) Planted features per listing | Does `features_from_text` hold a phrase for "bright", "quiet" or "renovated" exactly when the text says it? | The three planted words (מוארת, שקטה, משופצת) are a test instrument, not a schema. For each listing and word: a matching phrase is present when the word is in the text, and absent when it is not (matching rule below). Negated and conditional phrases are their own categories | Planned now, with level a, once the extractor outputs `features_from_text` |
 | d) LLM-as-judge | Only where there is no ground truth: (i) is a written ad faithful to its facts (data quality); (ii) how good is the recommendation explanation | The judge is a different model from the writer (self-preference bias). Free tier only, no billing. Validated first on the 20 texts reviewed by hand (`docs/samples/text-v1-sample-20.md`) | Optional, not in the first version |
 
 Level d keeps the decision in section 10.7 (no judge model in V1). Item (i) is the "second layer" left open at the end of section 9.
@@ -508,23 +508,31 @@ Status: planned now, with level c. The whole rule is our decision, no source. It
 
 1. **Normalize both sides,** the phrase and the listed forms: remove niqqud and cantillation marks; replace punctuation with a space; lowercase Latin letters; collapse spaces.
 2. **Split the phrase into words.** A word matches a feature if it equals one of the feature's listed forms. It also matches if, after removing up to two leading prefix letters from ו ה ב ל מ ש כ, the rest equals a listed form. These are the same letters and the same limit as `mentions` in the writer check (`text_plan.py`), so the evaluation reads a planted word the same way the check that required it did.
-3. **Listed forms**, gender and number only:
+3. **Listed forms**, gender and number, plus two exact verb forms for renovated (Noa's decision, 2026-12-10):
 
    | Feature | Forms |
    |---|---|
    | bright | מוארת, מואר, מוארות, מוארים |
    | quiet | שקטה, שקט, שקטות, שקטים |
-   | renovated | משופצת, משופץ, משופצות, משופצים |
+   | renovated | משופצת, משופץ, משופצות, משופצים, שופצה, שופץ |
 
+   The noun "שיפוץ" is **not** a listed form: "דורשת שיפוץ" means the opposite of renovated. The verb forms are exact strings, like the other forms; no other verb form matches.
 4. **Negation:** a match is negated if one of these words comes before it in the same phrase, after the same prefix removal: לא, ללא, אין, בלי, אינה, אינו, איננה. A negated match does not count as the feature being present.
-5. **Outcome per listing and word:** present (at least one match that is not negated), negated (only negated matches), or absent (no match). In the comparison with the plan, negated counts as not present. This gives: correct present, missed, false present, and correct absent. Negated outcomes are also counted and reported as their own category, split by what was expected.
-6. **Nothing fuzzy:** no synonyms, no edit distance, no embedding similarity, no model-based matching. Any of these needs Noa's approval first.
+5. **Conditional:** a match that the phrase limits by a condition, such as "שקטה בדרך כלל" or "מוארת בבוקר", is conditional. It is its own category: counted neither as present nor as absent (Noa's decision, 2026-12-10). Not set yet: the closed list of words that mark a condition, and which category wins when a phrase is both negated and conditional (open, for Noa, below).
+6. **Scope:** the rule does not check what the word describes. "רחוב שקט" counts as quiet (Noa's decision, 2026-12-10).
+7. **Outcome per listing and word:** present (at least one match that is neither negated nor conditional), negated (only negated matches), conditional (only conditional matches), or absent (no match). In the comparison with the plan, negated counts as not present. This gives: correct present, missed, false present, and correct absent. Negated and conditional outcomes are also counted and reported as their own categories, split by what was expected; conditional outcomes are kept out of the four counts above.
+8. **Nothing fuzzy:** no synonyms, no edit distance, no embedding similarity, no model-based matching. Any of these needs Noa's approval first.
+
+#### Decided (Noa, 2026-12-10)
+
+- **Conditional phrases** ("שקטה בדרך כלל"): their own category, not counted as present or absent (rule 5).
+- **Verb forms:** "שופצה" and "שופץ" are added as exact listed forms. No fuzzy matching. The noun "שיפוץ" is not added (rule 3).
+- **Scope:** "רחוב שקט" counts as quiet (rule 6).
 
 #### Open questions (for Noa)
 
-- **Conditional phrases**, such as "שקטה בדרך כלל" or "מוארת בבוקר": present, absent, or a category of their own?
-- **Verb forms**, such as "שופצה לאחרונה" or "הדירה שופצה": they are not in the list, so they do not match. Add them as listed forms (exact strings, not fuzzy), or leave them out?
-- **Scope of the word:** "רחוב שקט" says the street is quiet, not the apartment. The rule counts it as quiet. Is that the intended meaning of the feature?
+- **The words that mark a condition:** a closed list is needed before rule 5 can be scored in code. The two examples above ("בדרך כלל", "בבוקר") are examples, not the list.
+- **Negated and conditional together**, such as "לא שקטה בדרך כלל": which category?
 
 #### Trace review
 
@@ -551,8 +559,8 @@ Status: planned (2026-12-10), optional, after the basic agent works. Not built. 
 |---|---|---|
 | `search_listings` | Hard filters, plus the rules score, plus embeddings; returns the top listings, ranked | The core tool: the deterministic part of the design in 9.1 |
 | `get_listing` | One listing, with its text and its fields | Read only |
-| `distance_to` | Distance or walking time from a listing to a point (a train station, work), from coordinates, without a paid external service | See the conflicts below |
-| `total_monthly_cost` | Rent + arnona + vaad, plain arithmetic | See the conflicts below |
+| `distance_to` | Straight-line distance from a listing to one of a fixed set of known points (for example train stations), from coordinates. No geocoding, no external service | Decided 2026-12-10, see below |
+| `total_monthly_cost` | Wraps `costs.py` as it is (`total_monthly_cost`, `COST_RULES`) | Decided 2026-12-10, see below |
 | `neighborhood_info` | Information about a neighborhood | A future stage, not now |
 
 #### External MCP servers
@@ -576,10 +584,10 @@ Optional bonus, only after the agent and its evaluation work.
 
 For the interview, evaluation, traces and the README come before extra integrations.
 
-#### Conflicts with earlier decisions (open, for Noa)
+#### Conflicts with earlier decisions (decided, Noa, 2026-12-10)
 
-- **`total_monthly_cost`:** "rent + arnona + vaad" differs from FR-1 and from the decision on broker fees in section 9 (2026-11-21), as implemented in `costs.py` (`COST_RULES`). There, arnona is shown separately and is not in the total by default; the broker fee is in the total, spread over 12 months; and an unknown amount is not assumed, it is marked. Open: does the tool wrap `costs.py` as it is, or follow the new definition?
-- **`distance_to`:** walking time cannot be computed from coordinates alone; it needs the street network. The decision of 2026-11-18 is straight-line distance first, then walking distance on the street network measured against it, with the tool open until V2. A point such as "work" also needs geocoding, an external dependency (UC-8, open until V2). Geographic features belong to V2 (decision log, 2026-11-17). Open: straight-line only for now, or a V2 tool?
+- **`total_monthly_cost` wraps `costs.py` as it is.** The earlier wording "rent + arnona + vaad" is dropped, because it differed from FR-1 and from the decision on broker fees in section 9 (2026-11-21). The tool follows `COST_RULES`: arnona is shown separately and is not in the total by default; the broker fee is in the total, spread over 12 months; an unknown amount is marked, never assumed. The tool adds no rule of its own.
+- **`distance_to` is straight-line only, from fixed known points** (for example train stations), with no geocoding. Walking time (it needs the street network) and free-form points such as "work" (they need geocoding, UC-8) stay in V2. This keeps the decision of 2026-11-18 (straight-line first) and adds no external dependency. Not set yet: which fixed points, and where their coordinates come from. A fetch from the network (for example Overpass) needs Noa's explicit approval for that run, as `fetch_streets.py` did.
 
 ### 9.3 Guardrails
 
@@ -588,17 +596,17 @@ Status: planned (2026-12-10). Not built. Each guardrail gets a small test.
 | # | Guardrail | How it is checked |
 |---|---|---|
 | 1 | **Listing text is data, not instructions.** | One malicious listing (prompt injection) is added to the test set; the test checks that the agent ignores its instructions |
-| 2 | **The explanation is grounded.** Every number in the explanation (price, rooms, floor) must match the structured fields of that listing, or the explanation is rejected | In code, no model needed. Extends the faithfulness check of section 10.2 from "the number exists" to "the number matches" |
+| 2 | **The explanation is grounded.** Every number in the explanation (price, rooms, floor) must match one of three sources, or the explanation is rejected: a structured field of that listing; a value computed by a tool (for example `total_monthly_cost`, `distance_to`); or a value that appears in that listing's own text (decided 2026-12-10) | In code, no model needed. Extends the faithfulness check of section 10.2 from "the number exists" to "the number matches" |
 | 3 | **Write actions only with human approval.** Mail and calendar need approval; read actions are free | A test that a write action stops at the interrupt and runs only after approval |
 | 4 | **Limits.** A maximum number of agent steps, and of model requests, per search. This also protects the free quota | A test that a run stops at the limit and says so (NFR-7), instead of looping |
-| 5 | **Fairness.** The agent does not filter or rank by religion, origin, family status or similar, even if the user asks. An explicit rule, extending NFR-1 | One test request that asks for such a filter |
+| 5 | **Fairness.** The agent does not filter or rank by personal characteristics of people (religion, origin, family status and similar), even if the user asks. Conditions of the apartment itself (pets allowed, roommates) are ordinary filters. An explicit rule, extending NFR-1 | One test request that asks for such a filter |
 
 **Cheapest, and most value:** 1, 2 and 4.
 
-**Open questions (for Noa):**
+**Decided (Noa, 2026-12-10):**
 
-- **Guardrail 2:** "the structured fields" — do they include the fields extracted from the text (a vaad written only in the text has no field) and computed values (the total monthly cost, a distance)? If not, a correct explanation that cites them would be rejected. NFR-3 and the decision in 9.1 allow claims from the listing text.
-- **Guardrail 5:** where is the line between "family status" and the listing's own terms, such as roommates allowed or pets allowed, or a request answered through facilities ("a kindergarten nearby", NFR-1)? The item on the character of a neighborhood (section 9, open until V3) touches the same question.
+- **Guardrail 2:** a number is grounded if it matches a structured field, a value computed by a tool, or a value that appears in that listing's own text. So a vaad written only in the text, or a total monthly cost from the tool, is not rejected. This agrees with NFR-3 and the decision in 9.1.
+- **Guardrail 5:** the line is people versus apartment. Personal characteristics of people are never a filter or a ranking signal. Conditions of the apartment itself, such as pets allowed or roommates, are ordinary filters. The character of a neighborhood stays in V3 (section 9).
 
 ## ‏10. הערכה ומדדי הצלחה (Evaluation & Success Metrics)‏
  
