@@ -197,6 +197,9 @@ NOTES = [
     f"* marks a cell with fewer than {SMALL_CELL} costs (our decision, no source).",
     "period_months is reported apart and does not decide whether a cost is correct: the text was not checked for it.",
     "Read every failure against the listing text before changing the prompt or the answer sheet.",
+    "Extractor prompt 2 made two changes in one run (the owner rule removed, the wording line added), "
+    "accepted by Noa on 2026-12-10. They touch different fields, with one known exception: a change in the "
+    "broker fee wording cannot be traced to one of the two.",
 ]
 
 

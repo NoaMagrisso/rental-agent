@@ -264,6 +264,14 @@ def test_the_report_separates_the_costs_the_text_speaks_about():
     assert "Costs the text is silent about: 5/6 (83%)" in report
 
 
+def test_the_report_names_the_known_exception_of_prompt_2():
+    # Two prompt changes in one run (Noa, 2026-12-10): a change in the broker fee wording cannot be
+    # traced to one of them.
+    rows = scored_rows()
+    report = s3a.render_report(s3a.summarize(rows), rows, {"extractor_prompt_version": 2})
+    assert "broker fee wording" in report and "two changes" in report
+
+
 def test_a_cell_with_no_listings_is_shown_as_a_dash():
     rows = scored_rows()
     report = s3a.render_report(s3a.summarize(rows), rows, {"extractor_prompt_version": 1})
