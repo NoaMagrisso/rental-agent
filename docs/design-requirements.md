@@ -474,6 +474,14 @@ Status: decided (2026-12-10). The design decision and the extractor decision bel
 - **It is not `extracted_features`.** That field (section 7.1) stays as planned, for features from images in V3.
 - **A change to the model's input.** Adding `features_from_text` to the extraction schema changes what the model receives, so it is measured like a prompt change (CLAUDE.md): first a run that shows whether the cost fields moved, with nothing else changed.
 
+#### Decisions after the first step 3a run (Noa, 2026-12-10)
+
+- **A vague vaad or arnona is a charge with no amount:** status "extra", no amount, the wording kept. This is the meaning of the L03 decision of step 0.3. The size the wording hints at stays only in the wording, which the explanation may show; it is never turned into zero or into a fixed amount, and the total marks the line as missing its amount (`costs.py`, `NOTE_AMOUNT_MISSING`). Vague parking wordings stay unknown. Vague broker fee wordings (such as "כמקובל") are an open question.
+- **The extractor reads only the text.** "none" for a broker fee only when the text says so; otherwise unknown. The prompt rule "a listing published by the owner means no broker fee" is removed (extractor prompt 2).
+- **Planned, not now: the code decides whether a broker fee exists from the advertiser type,** not the model. The extractor stays text-only. Note: listings already carry a structured `publication.advertiser_type` (`private` or `broker_office`, schemas.py); what is planned is that the cost code uses it. Open for Noa: use that existing field, or a new one in a future data version.
+- **The 10 broker fee answers of run 1 that were wrong against the truth come from data defect c1** (agency listings written in an owner's voice; `docs/data-generation-rules.md`), together with the removed prompt rule, not from a misreading of the text.
+- **Listings have no phone field today, and no phone numbers are to be generated.**
+
 #### Evaluation levels
 
 Each level answers a different question.
