@@ -16,6 +16,7 @@ from schemas import (
     Location,
     Publication,
     Terms,
+    TextCosts,
     YesNoUnknown,
 )
 
@@ -457,3 +458,13 @@ def test_a_listing_survives_a_round_trip_through_json():
     # The generator saves listings as JSON, so loading them back must give the same listing.
     listing = make_listing(entry=make_entry(entry_date="2027-01-15"))
     assert Listing.model_validate_json(listing.model_dump_json()) == listing
+
+
+def test_text_costs_holds_the_four_costs_and_no_rent():
+    # Step 3a reads the costs from the text only. The rent is never in the text (check_text forbids it).
+    assert cost_names(TextCosts) == {"vaad", "arnona", "parking", "broker_fee"}
+    assert set(TextCosts.model_fields) == {"vaad", "arnona", "parking", "broker_fee", "evidence"}
+
+
+def test_text_costs_has_the_same_costs_as_the_fields():
+    assert cost_names(TextCosts) == cost_names(FieldCosts)

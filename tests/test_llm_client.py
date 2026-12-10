@@ -112,6 +112,37 @@ def test_a_provider_error_has_no_answer_and_adds_no_tokens(fake):
     assert tokens() == (80, 8, 90, 0)
 
 
+def test_max_attempts_limits_the_retries(fake):
+    client = fake(errors.ServerError(503, {}), errors.ServerError(503, {}), errors.ServerError(503, {}))
+    with pytest.raises(RuntimeError, match="after 3 attempts"):
+        llm_client.generate_structured("p", Answer, max_attempts=3)
+    assert client.calls == 3
+    assert llm_client.stats["api_calls"] == 3
+
+
+def test_a_status_outside_the_retry_codes_stops_at_once(fake):
+    client = fake(errors.ClientError(429, {}), response('{"value": 6}', usage(1, 1, 2)))
+    with pytest.raises(errors.ClientError):
+        llm_client.generate_structured("p", Answer, retry_status_codes={503})
+    assert client.calls == 1
+
+
+def test_invalid_output_stops_at_once_when_not_retried(fake, tmp_path):
+    client = fake(response('{"value": "not a number"}', usage(10, 2, 12)), response('{"value": 7}', usage(1, 1, 2)))
+    with pytest.raises(RuntimeError, match="did not match the schema"):
+        llm_client.generate_structured("p", Answer, retry_invalid_output=False)
+    assert client.calls == 1
+    assert tokens() == (10, 2, 12, 0)  # the answer was spent, so it is counted
+    assert not (tmp_path / "cache").exists()  # an invalid answer is never cached
+
+
+def test_the_defaults_still_retry_up_to_five_times(fake):
+    client = fake(*[errors.ServerError(503, {}) for _ in range(5)])
+    with pytest.raises(RuntimeError, match="after 5 attempts"):
+        llm_client.generate_structured("p", Answer)
+    assert client.calls == 5
+
+
 def test_the_token_counters_exist():
     for name in ("prompt_tokens", "output_tokens", "total_tokens", "calls_without_usage"):
         assert name in llm_client.stats

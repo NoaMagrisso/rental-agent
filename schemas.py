@@ -42,6 +42,22 @@ class Costs(BaseModel):
     evidence: str = Field(description="Short Hebrew quote the answer relies on")
 
 
+class TextCosts(BaseModel):
+    """Costs found in the listing text only (step 3a). Sent to the model: a change here is a change to its input.
+
+    The same four costs as FieldCosts, so the two can be set side by side. No rent: the rent is
+    always in its field and never in the text. Costs stays as it is, for the frozen Hebrew test (v2).
+    """
+
+    vaad: CostItem = Field(description="Building maintenance fee (vaad bayit)")
+    arnona: CostItem = Field(description="Municipal tax (arnona)")
+    parking: CostItem = Field(
+        description="Parking spot. none = the listing says explicitly that the apartment has no parking spot."
+    )
+    broker_fee: CostItem = Field(description="Broker fee (dmei tivuch) paid by the renter")
+    evidence: str = Field(description="Short Hebrew quote the answer relies on")
+
+
 class FieldCosts(BaseModel):
     """Costs as filled in the structured fields of a listing.
 

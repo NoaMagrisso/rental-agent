@@ -26,7 +26,7 @@ load_dotenv()
 MODEL_ID = "gemini-3.5-flash-lite"
 
 MAX_ATTEMPTS = 5
-FIRST_WAIT_SECONDS = 5.0  # doubles after every failed attempt: 5s, 10s
+FIRST_WAIT_SECONDS = 5.0  # doubles after every failed attempt: 5s, 10s, 20s, 40s
 
 # Temporary problems on the provider side. Waiting and retrying can help.
 # 429 = rate limit, 5xx = provider overloaded or failing.
@@ -107,6 +107,9 @@ def generate_structured(
     schema: type[SchemaT],
     model: str = MODEL_ID,
     use_cache: bool = True,
+    max_attempts: int = MAX_ATTEMPTS,
+    retry_status_codes: set[int] | frozenset[int] = RETRYABLE_STATUS_CODES,
+    retry_invalid_output: bool = True,
 ) -> SchemaT:
     """Send a prompt and return the answer as a validated `schema` object.
 
@@ -116,6 +119,11 @@ def generate_structured(
     Retries on temporary provider errors and on output that fails validation.
     Any other error (bad request, wrong API key) is raised immediately,
     because retrying the same request would fail the same way.
+
+    A caller that must protect the daily quota can narrow this: fewer attempts
+    (max_attempts), retry only some status codes (retry_status_codes), and stop
+    at once on output that fails validation (retry_invalid_output=False).
+    Every attempt is counted in stats["api_calls"].
     """
     cache_file = _cache_path(prompt, schema, model)
 
@@ -126,7 +134,7 @@ def generate_structured(
 
     wait_seconds = FIRST_WAIT_SECONDS
 
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    for attempt in range(1, max_attempts + 1):
         _wait_for_rate_limit()
         try:
             stats["api_calls"] += 1
@@ -156,18 +164,20 @@ def generate_structured(
             return result
 
         except errors.APIError as error:
-            if error.code not in RETRYABLE_STATUS_CODES:
+            if error.code not in retry_status_codes:
                 raise
             reason = f"provider returned {error.code}"
             last_error: Exception = error
 
         except ValidationError as error:
             reason = "model output did not match the schema"
+            if not retry_invalid_output:
+                raise RuntimeError(f"Model call stopped after attempt {attempt} ({reason})") from error
             last_error = error
 
-        if attempt == MAX_ATTEMPTS:
+        if attempt == max_attempts:
             raise RuntimeError(
-                f"Model call failed after {MAX_ATTEMPTS} attempts ({reason})"
+                f"Model call failed after {max_attempts} attempts ({reason})"
             ) from last_error
 
         print(f"  attempt {attempt} failed ({reason}), retrying in {wait_seconds:.0f}s")

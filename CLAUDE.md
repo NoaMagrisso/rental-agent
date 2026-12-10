@@ -54,12 +54,14 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 ```
 
 - `python generate_text_corpus.py` calls the model (one request per batch of 5, plus retries). Never run it without Noa's explicit approval for that run, with the count and the tag she approved.
+- `python step3a_cost_extraction.py` calls the model (200 requests, one per listing of `corpus/seed-2126-text-v1/`). Never run it without Noa's explicit approval. Up to 3 attempts per listing, a retry only on 503, any other error stops the run, a hard cap of 350 requests across resumes (`cache/step3a-extractor-<version>-progress.json`). A resume is part of the same approved run.
 - `python fetch_streets.py` goes to the network (Overpass API). Never run it without Noa's explicit approval for that run.
 - The free tier allows 15 requests per minute and 500 per day. One test run is 10 model calls. Ask before running the model test more than once.
 - A 503 from the provider is a temporary overload, not a bug. The client retries up to 5 times.
 - Before running the model test after a schema change, check that the Google SDK accepts the schema. It supports `ge` and `le` on numbers, not `gt` or `lt`.
 - Every model run is saved under `results/` and those files are committed. `cache/` is not in git.
 - Bump `PROMPT_VERSION` by hand whenever `PROMPT_TEMPLATE` changes.
+- Bump `EXTRACTOR_PROMPT_VERSION` (in `step3a_cost_extraction.py`) by hand whenever its `PROMPT_TEMPLATE` or `TextCosts` changes.
 - Bump `WRITER_PROMPT_VERSION` (in `text_stage.py`) by hand whenever the writer instruction changes.
 - Bump `GENERATOR_VERSION` (in `generator.py`) by hand whenever a change can change a listing for the same seed: the order of the draws, a rule, an rng.
 - `generate_corpus.py` refuses to write into a corpus directory that holds files. Use `--overwrite` only with Noa's approval: a saved corpus is a committed, measured state.
@@ -68,9 +70,9 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 
 | File | Role |
 |---|---|
-| `llm_client.py` | The only file that talks to the model SDK. Retry, cache, rate limit, and counters in `stats`: calls, cache hits, tokens (prompt, output, total) and `calls_without_usage`. Knows nothing about apartments. |
-| `tests/test_llm_client.py` | Unit tests for the token counters, with a fake client. Skipped (`importorskip`) when the Google SDK is not installed. |
-| `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model; a change here is a change to the model's input), and `Listing` with its parts (only what the owner gave). |
+| `llm_client.py` | The only file that talks to the model SDK. Retry (a caller can narrow it: `max_attempts`, `retry_status_codes`, `retry_invalid_output`), cache, rate limit, and counters in `stats`: calls, cache hits, tokens (prompt, output, total) and `calls_without_usage`. Knows nothing about apartments. |
+| `tests/test_llm_client.py` | Unit tests for the token counters and the retry parameters, with a fake client. Skipped (`importorskip`) when the Google SDK is not installed. |
+| `schemas.py` | Shared data structures: `CostItem`, `Costs` (sent to the model by the Hebrew test; a change here is a change to the model's input), `TextCosts` (the four costs read from the text in step 3a, no rent; also sent to the model), and `Listing` with its parts (only what the owner gave). |
 | `costs.py` | Deterministic cost rules. Never calls the model. |
 | `locations.py` | Loads `data/locations.json` and checks that a neighborhood belongs to its city and a street to its neighborhood. |
 | `pricing.py` | Reads `data/price_source.md`: the rent table (section 1), arnona and vaad (section 2), the coefficients, rounding and price row by street (section 4). A cell it cannot read raises an error; "—" and "היצע נדיר" are valid and mean "not produced". Also `price_listing`: one price with its breakdown. |
@@ -101,6 +103,8 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 | `tests/test_costs.py` | Unit tests for `costs.py`. |
 | `tests/test_schemas.py` | Unit tests for `schemas.py`. |
 | `tests/test_locations.py`, `tests/locations_sample.json` | Unit tests for `locations.py`, with a small made-up locations file. |
+| `step3a_cost_extraction.py` | Step 3a: the model reads the listing text only and answers `TextCosts`; plain code compares each cost with what the text says (from the plan in `answers.json`), per state and per part, and writes a JSON and a markdown report to `results/`. `EXTRACTOR_PROMPT_VERSION`. Checks the schema with the SDK locally before any call. **Calls the model**, in `main` only. |
+| `tests/test_step3a_cost_extraction.py` | Unit tests for step 3a, with a fake extractor: the expected answer per state, the comparison, the report, the prompt (text only), stop, resume and the request cap. No model, no network. |
 | `step0_hebrew_test.py` | Runs the extraction on the test listings, compares to the answer sheet, saves the run. |
 | `step0_hello_model.py` | First experiment: one sample listing. |
 | `data/hebrew_test_listings.json` | The listings. The only thing the model sees. |
