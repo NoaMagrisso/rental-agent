@@ -4,7 +4,7 @@ Every cost has the same shape (schemas.CostItem). What differs between costs
 lives in one table, COST_RULES, so adding a cost means adding a row, not new logic.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from schemas import CostItem, Costs
@@ -43,12 +43,33 @@ class CostLine:
 
 
 @dataclass
+class MissingCost:
+    """A charge the listing says exists, counted in the total, but with no amount.
+
+    wording is the listing's own words about it (for example "ועד בית צנוע"). It is shown as
+    the listing's claim and is never turned into a number.
+    """
+
+    name: str
+    wording: Optional[str]
+
+
+@dataclass
 class CostBreakdown:
-    """The monthly cost of a listing, split into its parts."""
+    """The monthly cost of a listing, split into its parts.
+
+    When a cost in the total has no amount, total is a lower bound: complete is False and the
+    cost is listed in missing (Noa, 2026-12-10). Nothing is assumed for it.
+    """
 
     total: Optional[float]  # what is compared with the renter's ceiling; None if the rent is unknown
     rent: Optional[int]
     lines: dict[str, CostLine]
+    missing: list[MissingCost] = field(default_factory=list)
+
+    @property
+    def complete(self) -> bool:
+        return not self.missing
 
 
 def monthly_amount(amount: Optional[float], period_months: Optional[int]) -> Optional[float]:
@@ -110,12 +131,37 @@ def total_monthly_cost(costs: Costs, also_include: tuple[str, ...] = ()) -> Cost
             raise ValueError(f"unknown cost name: {name}")
 
     lines = {}
+    missing = []
     for name, rule in COST_RULES.items():
         in_total = rule["in_total"] or name in also_include
         lines[name] = _cost_line(getattr(costs, name), rule, costs.rent_monthly, in_total)
+        if in_total and lines[name].note == NOTE_AMOUNT_MISSING:
+            missing.append(MissingCost(name=name, wording=lines[name].wording))
 
     if costs.rent_monthly is None:
-        return CostBreakdown(total=None, rent=None, lines=lines)
+        return CostBreakdown(total=None, rent=None, lines=lines, missing=missing)
 
     total = costs.rent_monthly + sum(line.added_to_total for line in lines.values())
-    return CostBreakdown(total=total, rent=costs.rent_monthly, lines=lines)
+    return CostBreakdown(total=total, rent=costs.rent_monthly, lines=lines, missing=missing)
+
+
+# Hebrew names for the renter-facing display.
+COST_NAMES_HE = {"vaad": "ועד בית", "arnona": "ארנונה", "broker_fee": "דמי תיווך"}
+
+
+def display_total(breakdown: CostBreakdown) -> str:
+    """The total as the renter sees it, in Hebrew, rounded to whole shekels for display only.
+
+    An incomplete total is shown as "at least", followed by each missing cost with the listing's
+    own wording, quoted as the listing's claim.
+    """
+    if breakdown.total is None:
+        return "לא ידוע: שכר הדירה לא צוין"
+    amount = f'{round(breakdown.total):,} ש"ח לחודש'
+    if breakdown.complete:
+        return amount
+    parts = []
+    for cost in breakdown.missing:
+        reason = f'לפי המודעה: "{cost.wording}"' if cost.wording else "הסכום לא צוין במודעה"
+        parts.append(f"לא כולל {COST_NAMES_HE[cost.name]} ({reason})")
+    return f"לפחות {amount}, " + ", ".join(parts)

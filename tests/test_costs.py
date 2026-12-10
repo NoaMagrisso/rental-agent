@@ -221,3 +221,67 @@ def test_every_cost_in_the_rules_exists_in_the_schema():
     # Guards the "two lines to add a cost" promise: a rule without a schema field would crash at runtime.
     for name in c.COST_RULES:
         assert name in Costs.model_fields
+
+# --- an incomplete total: a charge with no amount (Noa, 2026-12-10) ---
+
+
+def test_a_charge_with_no_amount_makes_the_total_incomplete():
+    result = total_monthly_cost(make_costs(rent_monthly=7300, vaad=item("extra", wording="ועד בית צנוע")))
+    assert result.total == 7300  # a lower bound: what is known, nothing assumed for the vaad
+    assert result.complete is False
+    assert result.missing == [c.MissingCost(name="vaad", wording="ועד בית צנוע")]
+
+
+def test_a_total_with_every_amount_known_is_complete():
+    result = total_monthly_cost(make_costs(vaad=item("extra", amount=300)))
+    assert result.complete is True
+    assert result.missing == []
+
+
+def test_the_wording_is_never_turned_into_a_number():
+    # Even a wording that holds a number stays words: it is the listing's claim, not an amount.
+    result = total_monthly_cost(make_costs(rent_monthly=7300, vaad=item("extra", wording="בערך 300")))
+    assert result.total == 7300
+    assert result.complete is False
+
+
+def test_a_cost_outside_the_total_does_not_make_it_incomplete():
+    listing = make_costs(arnona=item("extra", wording="ארנונה סבירה לאזור"))
+    assert total_monthly_cost(listing).complete is True
+    requested = total_monthly_cost(listing, also_include=("arnona",))
+    assert requested.complete is False
+    assert requested.missing == [c.MissingCost(name="arnona", wording="ארנונה סבירה לאזור")]
+
+
+def test_an_unknown_cost_does_not_make_the_total_incomplete():
+    # Only a charge the listing says exists, with no amount. Whether "unknown" should also count
+    # is an open question for Noa (2026-12-10).
+    assert total_monthly_cost(make_costs(vaad=item("unknown"))).complete is True
+
+
+def test_an_assumed_broker_fee_has_an_amount_and_keeps_the_total_complete():
+    assert total_monthly_cost(make_costs(broker_fee=item("extra"))).complete is True
+
+
+def test_the_display_of_an_incomplete_total_shows_the_listing_wording():
+    result = total_monthly_cost(make_costs(rent_monthly=7300, vaad=item("extra", wording="ועד בית צנוע")))
+    assert c.display_total(result) == 'לפחות 7,300 ש"ח לחודש, לא כולל ועד בית (לפי המודעה: "ועד בית צנוע")'
+
+
+def test_the_display_without_a_wording_says_the_amount_was_not_given():
+    result = total_monthly_cost(make_costs(rent_monthly=7300, vaad=item("extra")))
+    assert c.display_total(result) == 'לפחות 7,300 ש"ח לחודש, לא כולל ועד בית (הסכום לא צוין במודעה)'
+
+
+def test_the_display_of_a_complete_total():
+    result = total_monthly_cost(make_costs(rent_monthly=7300, vaad=item("extra", amount=300)))
+    assert c.display_total(result) == '7,600 ש"ח לחודש'
+
+
+def test_the_display_rounds_to_whole_shekels():
+    result = total_monthly_cost(make_costs(rent_monthly=7300, broker_fee=item("extra", amount=1000)))
+    assert c.display_total(result) == '7,383 ש"ח לחודש'  # 7300 + 1000 / 12 = 7383.33
+
+
+def test_the_display_without_a_rent():
+    assert c.display_total(total_monthly_cost(make_costs(rent_monthly=None))) == "לא ידוע: שכר הדירה לא צוין"
