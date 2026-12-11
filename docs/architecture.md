@@ -100,42 +100,61 @@ python -m pytest tests/test_architecture_diagram.py
 
 ## 2. Data, tools and guardrails
 
+Left to right: the local files the agent reads, the four steps of the agent, and what a turn reaches. Each guardrail is a hexagon, next to what it guards.
+
 ```mermaid
+---
+config:
+  flowchart:
+    rankSpacing: 35
+    nodeSpacing: 30
+---
 flowchart LR
-	subgraph local_data["Local data: files on this machine"]
-		listings[("ingested/seed-2126-text-v1/listings.json<br/>200 synthetic listings, costs merged at ingest")]
-		index[("index/seed-2126-text-v1/*.npy<br/>sentence embeddings, multilingual-e5-base, run locally")]
-		runs[("runs/agent-runs.jsonl<br/>the run log: one JSON line per turn")]
+	%% The order of the boxes and of the arrows sets the layout. Look at the drawn diagram after any change here.
+	subgraph model_calls["Model calls"]
+		request_caps{{"request caps [code]<br/>4 per turn, 100 per day"}}:::code
+		fairness{{"no filtering or ranking<br/>by personal<br/>characteristics<br/>[rule in both prompts]"}}:::model
+		llm("language model<br/>gemini-3.5-flash-lite"):::model
 	end
 
-	agent("LangGraph agent, stage e1<br/>agent.py<br/>understand, search, route, explain")
-	llm("language model<br/>gemini-3.5-flash-lite, free tier<br/>through llm_client.py"):::model
-
-	subgraph mcp_server["Our own MCP server [planned: the server is not built]"]
-		search_listings("search_listings<br/>the code exists: search.py<br/>the MCP tool is planned"):::code
-		total_monthly_cost("total_monthly_cost<br/>the code exists: costs.py<br/>the MCP tool is planned"):::code
-		create_visit_event("create_visit_event [planned]<br/>write-like"):::planned
-		draft_inquiry("draft_inquiry [planned]<br/>write-like, first to be cut"):::planned
+	subgraph data_read["Local data, read"]
+		listings[("listings.json<br/>200 synthetic listings")]
+		index[("index/*.npy<br/>sentence embeddings")]
 	end
 
-	subgraph guards["Guardrails"]
-		number_check{{"number check on the model's sentence [code]<br/>a number with no source: no sentence is shown"}}:::code
-		request_caps{{"request caps [code]<br/>4 requests and 8 steps per turn,<br/>100 requests per day"}}:::code
-		fairness{{"no filtering or ranking by personal characteristics<br/>[a rule in both prompts, no check in code]"}}:::model
-		approval{{"human approval, an interrupt,<br/>before any write-like tool [planned]"}}:::planned
+	subgraph agent["LangGraph agent, stage e1"]
+		understand("understand<br/>[model]"):::model
+		search("search<br/>[code]"):::code
+		route("route<br/>[code]"):::code
+		explain("explain<br/>[model + code]"):::model
+		number_check{{"number check [code]<br/>on the model's sentence"}}:::code
 	end
 
-	listings -->|"read"| agent
-	index -->|"read"| agent
-	agent -->|"writes every step"| runs
-	agent -->|"2 requests in an ordinary turn"| llm
-	agent -.->|"planned: tool calls.<br/>Today: direct calls to search.py and costs.py"| mcp_server
+	subgraph data_written["Local data, written"]
+		runs[("runs/agent-runs.jsonl<br/>the run log")]
+	end
 
-	number_check -.->|"checks what the model wrote"| agent
-	request_caps -.->|"before every model step"| llm
-	fairness -.->|"in the prompts of understand and explain"| llm
-	approval -.->|"planned"| create_visit_event
-	approval -.->|"planned"| draft_inquiry
+	subgraph mcp_server["MCP server [planned]"]
+		search_listings("search_listings<br/>code: search.py"):::code
+		total_monthly_cost("total_monthly_cost<br/>code: costs.py"):::code
+		approval{{"human approval,<br/>an interrupt<br/>[planned]"}}:::planned
+		create_visit_event("create_visit_event<br/>[planned, write-like]"):::planned
+		draft_inquiry("draft_inquiry<br/>[planned, write-like]"):::planned
+	end
+
+	understand -->|"request"| request_caps
+	explain -->|"request"| request_caps
+	request_caps --> llm
+	fairness --- llm
+	listings -->|"read"| search
+	index -->|"read"| search
+	understand --> search --> route --> explain
+	explain --- number_check
+	explain -->|"logs"| runs
+	search -.-> search_listings
+	search -.-> total_monthly_cost
+	approval -.-> create_visit_event
+	approval -.-> draft_inquiry
 
 	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
 	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
@@ -143,12 +162,14 @@ flowchart LR
 	style mcp_server stroke:#757575,stroke-dasharray: 5 5
 ```
 
-Notes:
+How to read it:
 
-- **Everything is local except the language model.** The listings, the embedding index and the run log are files. The embedding model runs on the CPU from a local copy. The only thing that leaves the machine is a request to the language model.
-- **The MCP server is planned.** Today the agent calls `search.py` and `costs.py` directly, as Python functions. `search_listings` and `total_monthly_cost` are planned as thin MCP tools over that same code. `create_visit_event` and `draft_inquiry` do not exist; `draft_inquiry` is the first to be cut if time is short.
-- **The number check** (guardrail 2 of design 9.3) is code: every number in the model's sentence must match a field of the same listing, a value the cost code computed, a cost the extractor read from the listing's text, or a number the renter wrote. If one number has no source, no sentence of the model is shown for any listing. It checks numbers, not claims made in words.
-- **The request caps** (guardrail 4) are code: a model step starts only if all its attempts fit under the cap of the turn and the cap of the day. A turn that reaches a cap stops and says so.
+- **The lines.** A solid arrow is something the code does today. A dotted arrow is planned. A plain line, with no arrowhead, ties a guardrail to what it guards.
+- **Everything is local except the language model.** The agent reads `ingested/seed-2126-text-v1/listings.json` (200 synthetic listings, their costs merged at ingest) and `index/seed-2126-text-v1/*.npy` (sentence embeddings of multilingual-e5-base, which runs on the CPU from a local copy). The only thing that leaves the machine is a request to the language model (gemini-3.5-flash-lite, free tier, through `llm_client.py`): two in an ordinary turn, one from `understand` and one from `explain`.
+- **The run log** is `runs/agent-runs.jsonl`: one JSON line per turn, with every step of the turn. The arrow leaves `explain`, the last step, because the line is written when the turn ends.
+- **The request caps** (guardrail 4 of design 9.3) are code, and every request passes them: a model step starts only if all its attempts fit under the cap of the turn (4 requests, 8 steps) and the cap of the day (100 requests). A turn that reaches a cap stops and says so.
+- **The number check** (guardrail 2) is code, inside the step `explain`: every number in the model's sentence must match a field of the same listing, a value the cost code computed, a cost the extractor read from the listing's text, or a number the renter wrote. If one number has no source, no sentence of the model is shown for any listing. It checks numbers, not claims made in words.
 - **Fairness** (guardrail 5) is a rule in the two prompts: people are never something to search or rank by. No code checks it. The search is not given the renter's profile.
+- **The MCP server is planned.** Today the step `search` calls `search.py`, which calls `costs.py`, as Python functions. The two dotted arrows from `search` are those same calls, to the MCP tools that are planned over that code. `create_visit_event` and `draft_inquiry` do not exist; `draft_inquiry` is the first to be cut if time is short.
 - **Human approval** (guardrail 3) is planned together with the first write-like tool. No tool writes anything today.
 - **Not drawn:** guardrail 1 (the text of a listing is data, never instructions), and the ingest that builds `listings.json` once, offline (`ingest.py`).
