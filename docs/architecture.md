@@ -111,6 +111,10 @@ config:
 ---
 flowchart LR
 	%% The order of the boxes and of the arrows sets the layout. Look at the drawn diagram after any change here.
+	%% Empty space in the bottom-right corner, where GitHub puts its zoom buttons. It holds nothing.
+	zoom_margin["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]
+	style zoom_margin fill:none,stroke:none
+
 	subgraph model_calls["Model calls"]
 		request_caps{{"request caps [code]<br/>4 per turn, 100 per day"}}:::code
 		fairness{{"no filtering or ranking<br/>by personal<br/>characteristics<br/>[rule in both prompts]"}}:::model
@@ -142,6 +146,7 @@ flowchart LR
 		draft_inquiry("draft_inquiry<br/>[planned, write-like]"):::planned
 	end
 
+	fairness ~~~ zoom_margin
 	understand -->|"request"| request_caps
 	explain -->|"request"| request_caps
 	request_caps --> llm
@@ -173,3 +178,4 @@ How to read it:
 - **The MCP server is planned.** Today the step `search` calls `search.py`, which calls `costs.py`, as Python functions. The two dotted arrows from `search` are those same calls, to the MCP tools that are planned over that code. `create_visit_event` and `draft_inquiry` do not exist; `draft_inquiry` is the first to be cut if time is short.
 - **Human approval** (guardrail 3) is planned together with the first write-like tool. No tool writes anything today.
 - **Not drawn:** guardrail 1 (the text of a listing is data, never instructions), and the ingest that builds `listings.json` once, offline (`ingest.py`).
+- **The empty space under "Model calls" is deliberate.** GitHub puts its zoom buttons in the bottom-right corner of a diagram, and they covered that box. An invisible node (`zoom_margin`) keeps the corner empty.
