@@ -180,12 +180,10 @@ def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
         return Answer(outcome, notes=[f"{LIMIT_REACHED[turn.stopped]} {NOT_SEARCHED}"])
 
     criteria = turn.understood.criteria
+    about_renter = list(turn.understood.understanding.profile.about_renter)
     answer = Answer(
         outcome,
-        understood={
-            "criteria": criteria.model_dump(mode="json"),
-            "about_renter": list(turn.understood.understanding.profile.about_renter),
-        },
+        understood={"criteria": criteria.model_dump(mode="json"), "about_renter": about_renter},
         pool=turn.result.pool,
         funnel=[asdict(row) for row in turn.result.funnel],
     )
@@ -195,7 +193,8 @@ def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
         # A cap stopped the turn before the explanation: the listings found are shown with what code built.
         explained = turn.explained or ex.Explained(turn.result.found[: ex.MAX_LISTINGS], {}, [])
         answer.summary = results_header(turn.result, len(explained.listings))
-        answer.cards = ex.cards(explained, criteria)
+        # The profile is read here only, for the notes on the cards (Noa, 2026-12-11). The search never gets it.
+        answer.cards = ex.cards(explained, criteria, about_renter)
         if explained.problems:
             answer.notes.append(ex.NO_EXPLANATION)
     if turn.stopped:

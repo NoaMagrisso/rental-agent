@@ -35,6 +35,11 @@ rejected sentence is a later improvement.
 What the check does not see: a number written in words ("ארבעת אלפים"); which fact a number belongs
 to (a 3 that is the floor passes as the number of rooms); any claim made in words; and whether the
 model wrote one sentence or more.
+
+A note for this renter (attention_lines; Noa, 2026-12-11): when the renter told of a pet and the
+listing says pets are not allowed, the card says so. Code builds the note, from the renter's
+profile and the field of the listing. It is a note only: the search is not given the profile, so
+nothing is filtered or ranked by it, and the model neither writes the note nor is told of it.
 """
 
 import re
@@ -150,6 +155,18 @@ PREFERENCES_MET = "העדפות שמתקיימות"
 BUDGET_OPEN = "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב)"
 ENTRY_NOT_WRITTEN = f"תאריך הכניסה ({NOT_WRITTEN})"
 ENTRY_LATER_BUT_FLEXIBLE = "תאריך הכניסה (מאוחר מהתאריך שהתבקש, והמודעה אומרת שהתאריך גמיש)"
+
+# A note for this renter (attention_lines). The profile is short free phrases the model reported in the
+# renter's own words (understand.RenterProfile), with no field for a pet, so code looks in each phrase
+# for one of these words. A closed list: our decision, no source. Proposed by Claude Code; Noa edits it.
+PET_WORDS = ("כלב", "כלבה", "כלבים", "חתול", "חתולה", "חתולים", "חיית מחמד", "חיות מחמד")
+# One of these before the pet word, in the same phrase, and the phrase is not read as telling of a pet.
+NEGATION_WORDS = ("אין", "לא", "ללא", "בלי")
+# A word counts as a whole word, possibly after up to two of these prefix letters: the rule of
+# text_plan.mentions, written again here because this side does not import the data generation code.
+PREFIX_LETTERS = "ובהלמשכ"
+MAX_PREFIX_LETTERS = 2
+PETS_NOT_ALLOWED = "חיות מחמד אסורות בדירה"
 
 
 class ListingExplanation(BaseModel):
@@ -347,6 +364,40 @@ def open_lines(item: Found) -> list[str]:
     return [open_requirement(name, item) for name in item.unknown]
 
 
+# --- a note for this renter: what they told about themselves against a term of the listing ---
+
+
+def _any_word(words: tuple[str, ...]) -> re.Pattern:
+    """One of the words as a whole word, possibly after prefix letters."""
+    choice = "|".join(re.escape(word) for word in words)
+    return re.compile(rf"(?<![א-ת])[{PREFIX_LETTERS}]{{0,{MAX_PREFIX_LETTERS}}}(?:{choice})(?![א-ת])")
+
+
+_PET = _any_word(PET_WORDS)
+_NEGATION = _any_word(NEGATION_WORDS)
+
+
+def tells_of_a_pet(phrase: str) -> bool:
+    """True when the phrase names a pet and no negation word comes before it.
+
+    Word matching, not understanding: a phrase that names a pet in other words is missed, and a
+    negation of something else before the pet word hides it. In doubt there is no note.
+    """
+    pet = _PET.search(phrase)
+    return pet is not None and _NEGATION.search(phrase[: pet.start()]) is None
+
+
+def attention_lines(item: Found, about_renter: list[str]) -> list[str]:
+    """Notes for this renter about one listing, from the profile and the fields of the listing.
+
+    One note today: the renter told of a pet, and the listing says pets are not allowed. A listing
+    that does not say ("unknown") gets no note: the card already shows that it is not written.
+    """
+    if item.listing.terms.pets_allowed == "no" and any(tells_of_a_pet(phrase) for phrase in about_renter):
+        return [PETS_NOT_ALLOWED]
+    return []
+
+
 # --- what the model is told about a listing ---
 
 
@@ -519,11 +570,12 @@ def explain(request: str, found: list[Found], explainer: Explainer, run: RunLog,
     return Explained(selected, {listing_id: texts[listing_id] for listing_id in listing_ids if texts[listing_id]}, [])
 
 
-def cards(explained: Explained, criteria: Criteria) -> list[Card]:
+def cards(explained: Explained, criteria: Criteria, about_renter: list[str]) -> list[Card]:
     """Everything the renter is shown about each selected listing, as data (answer.Card).
 
     All of it is built in code, from the listing and from what the search decided, except from_text:
     the model's sentence, which is here only when the whole answer passed the check.
+    about_renter is the renter's profile (understand.RenterProfile), read only for the notes.
     """
     return [
         Card(
@@ -531,6 +583,7 @@ def cards(explained: Explained, criteria: Criteria) -> list[Card]:
             lines=card_lines(item),
             meets=reason_lines(item, criteria),
             open=open_lines(item),
+            attention=attention_lines(item, about_renter),
             from_text=explained.explanations.get(item.listing.listing_id),
         )
         for item in explained.listings

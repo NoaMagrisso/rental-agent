@@ -214,6 +214,71 @@ def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats
     assert "10.1.2027" not in explainer.prompts[0] and "כפי שהתבקש" not in explainer.prompts[0]
 
 
+# --- a note for this renter, from the profile (Noa, 2026-12-11): a note only ---
+
+PETS_NOTE = "חיות מחמד אסורות בדירה"
+
+
+def pets_agent(tmp_path, stats, about_renter, texts=None, **options):
+    """Two listings that meet the request: the cheaper one does not allow pets, the other does."""
+    listings = [
+        make("no_pets", rent=8000, terms={"pets_allowed": "no"}),
+        make("pets", rent=8100, terms={"pets_allowed": "yes"}),
+    ]
+    understander = FakeUnderstander(stats, answer(about_renter=about_renter, **THREE_ROOMS))
+    explainer = FakeExplainer(stats, {"no_pets": "", "pets": ""} if texts is None else texts)
+    return agent_of(tmp_path, listings, understander, explainer, stats, **options), explainer
+
+
+def test_a_renter_who_told_of_a_dog_sees_a_note_on_the_listing_that_does_not_allow_pets(tmp_path, stats):
+    agent, _ = pets_agent(tmp_path, stats, ["יש לי כלב"])
+    result = agent.turn("s1", REQUEST)
+    assert [(card.listing_id, card.attention) for card in result.cards] == [("no_pets", [PETS_NOTE]), ("pets", [])]
+    shown = aw.as_text(result)
+    assert shown.count(f"   {aw.ATTENTION_LABEL}: {PETS_NOTE}\n") == 1
+    [record] = records(tmp_path)
+    assert f"{aw.ATTENTION_LABEL}: {PETS_NOTE}" in record["result"]["shown_text"]  # the reviewer reads it too
+
+
+def test_the_note_filters_nothing_ranks_nothing_and_is_not_told_to_the_model(tmp_path, stats):
+    with_dog, dog_explainer = pets_agent(tmp_path / "dog", stats, ["יש לי כלב"])
+    other_stats = {key: 0 for key in rl.USAGE_KEYS}
+    without, plain_explainer = pets_agent(tmp_path / "plain", other_stats, [])
+    noted, plain = with_dog.turn("s1", REQUEST), without.turn("s1", REQUEST)
+
+    # The listing that does not allow pets is still found, and still first: it is the cheaper one.
+    assert [card.listing_id for card in noted.cards] == [card.listing_id for card in plain.cards] == ["no_pets", "pets"]
+    assert (noted.outcome, noted.summary, noted.funnel, noted.pool) == (plain.outcome, plain.summary, plain.funnel, plain.pool)
+    assert noted.understood["criteria"] == plain.understood["criteria"]
+    assert noted.understood["criteria"]["must_have"] == []  # the dog added no requirement
+    for with_note, plain_card in zip(noted.cards, plain.cards):
+        assert (with_note.lines, with_note.meets, with_note.open, with_note.from_text) == (
+            plain_card.lines, plain_card.meets, plain_card.open, plain_card.from_text
+        )
+    assert [card.attention for card in plain.cards] == [[], []]
+
+    # The model: the same prompt with or without the dog, and the same two requests.
+    assert dog_explainer.prompts == plain_explainer.prompts and len(dog_explainer.prompts) == 1
+    [dog_record], [plain_record] = records(tmp_path / "dog"), records(tmp_path / "plain")
+    assert dog_record["totals"]["model_requests"] == plain_record["totals"]["model_requests"] == 2
+    assert step_named(dog_record, "search")["detail"] == step_named(plain_record, "search")["detail"]
+
+
+def test_the_note_is_shown_also_when_the_sentence_of_the_model_is_not(tmp_path, stats):
+    # The number check drops the model's sentences; the note is code, and stays.
+    agent, _ = pets_agent(tmp_path, stats, ["יש לי כלב"], texts={"no_pets": 'רק 5,000 ש"ח.', "pets": ""})
+    result = agent.turn("s1", REQUEST)
+    assert ex.NO_EXPLANATION in result.notes
+    assert [card.attention for card in result.cards] == [[PETS_NOTE], []]
+
+
+def test_the_note_is_shown_also_when_a_cap_stops_the_turn_before_the_explanation(tmp_path, stats):
+    agent, explainer = pets_agent(tmp_path, stats, ["יש לי כלב"], max_requests=2)
+    result = agent.turn("s1", REQUEST)
+    assert explainer.prompts == []
+    assert [card.attention for card in result.cards] == [[PETS_NOTE], []]
+
+
 # --- the router: empty in e1 ---
 
 

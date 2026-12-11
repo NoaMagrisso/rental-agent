@@ -119,8 +119,8 @@ def path(tmp_path):
     return tmp_path / "runs" / "agent-runs.jsonl"
 
 
-def cards(explained: ex.Explained, criteria: Criteria = Criteria()) -> list[aw.Card]:
-    return ex.cards(explained, criteria)
+def cards(explained: ex.Explained, criteria: Criteria = Criteria(), about_renter=()) -> list[aw.Card]:
+    return ex.cards(explained, criteria, list(about_renter))
 
 
 def card_text(explained: ex.Explained, criteria: Criteria = Criteria()) -> str:
@@ -541,6 +541,88 @@ def test_the_preferences_the_listing_meets_are_the_last_reason_and_only_those():
 def test_a_listing_that_meets_no_preference_has_no_line_of_preferences():
     criteria = Criteria(nice_to_have=["elevator"])
     assert ex.reason_lines(found(make(), criteria=criteria)[0], criteria) == []
+
+
+# --- a note for this renter: what they told about themselves against a term of the listing ---
+# Noa, 2026-12-11. A note only: built in code from the profile and the field of the listing. It
+# filters nothing and ranks nothing, and the model neither writes it nor is told of it.
+
+NO_PETS = {"pets_allowed": "no"}
+PETS_NOTE = "חיות מחמד אסורות בדירה"
+
+
+def test_a_renter_who_told_of_a_dog_gets_a_note_on_a_listing_that_does_not_allow_pets():
+    assert ex.attention_lines(one(make(terms=NO_PETS)), ["יש לי כלב"]) == [PETS_NOTE]
+
+
+@pytest.mark.parametrize("pets_allowed", ["yes", "unknown"])
+def test_there_is_no_note_when_the_listing_allows_pets_or_does_not_say(pets_allowed):
+    # "Not written" is not "not allowed": the card already says it is not written.
+    assert ex.attention_lines(one(make(terms={"pets_allowed": pets_allowed})), ["יש לי כלב"]) == []
+
+
+@pytest.mark.parametrize("about_renter", [[], ["עובדת מהבית"], ["סטודנטית", "לא מעשנת"]])
+def test_there_is_no_note_when_the_renter_told_of_no_pet(about_renter):
+    assert ex.attention_lines(one(make(terms=NO_PETS)), about_renter) == []
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "יש לי כלב", "יש לנו כלבה", "שני כלבים קטנים", "מגדלת חתול", "יש לי חתולה", "שלושה חתולים",
+        "יש לי חיית מחמד", "עם חיות מחמד",
+        "גרה עם הכלב שלי",  # a prefix letter
+        "זוג וחתול",  # a prefix letter
+        "יש לי כלב, לא נובח",  # the negation comes after the pet, so it is not about it
+    ],
+)
+def test_a_phrase_that_names_a_pet_gives_the_note(phrase):
+    assert ex.attention_lines(one(make(terms=NO_PETS)), [phrase]) == [PETS_NOTE]
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "אין לי כלב", "לא מגדלת חתול", "בלי חיות מחמד", "ללא כלבים", "אין לנו ילדים ואין כלב",
+        "עובדת בכלבו",  # the letters of a pet word inside another word
+    ],
+)
+def test_a_phrase_that_denies_a_pet_or_only_holds_its_letters_gives_no_note(phrase):
+    assert ex.attention_lines(one(make(terms=NO_PETS)), [phrase]) == []
+
+
+def test_every_phrase_is_read_on_its_own_and_the_note_is_said_once():
+    item = one(make(terms=NO_PETS))
+    assert ex.attention_lines(item, ["עובדת מהבית", "יש לי כלב", "ויש גם חתול"]) == [PETS_NOTE]
+    assert ex.attention_lines(item, ["אין לי חתול", "יש לי כלב"]) == [PETS_NOTE]
+
+
+def test_the_cards_carry_the_note_only_for_the_listing_it_is_about_and_nothing_else_changes(path, stats):
+    results = found(make("a", rent=8000, terms=NO_PETS), make("b", rent=8100, terms={"pets_allowed": "yes"}))
+    explained = run_explain(path, results, FakeExplainer(stats, {"a": "לפי המודעה, מוארת.", "b": ""}), stats)
+    noted, plain = cards(explained, about_renter=["יש לי כלב"]), cards(explained)
+    assert [(card.listing_id, card.attention) for card in noted] == [("a", [PETS_NOTE]), ("b", [])]
+    assert [card.attention for card in plain] == [[], []]
+    # The listing that does not allow pets is still shown, in its place, with the same card.
+    for with_note, without in zip(noted, plain):
+        assert (with_note.listing_id, with_note.lines, with_note.meets, with_note.open, with_note.from_text) == (
+            without.listing_id, without.lines, without.meets, without.open, without.from_text
+        )
+
+
+def test_the_note_is_on_the_card_also_when_the_sentence_of_the_model_is_dropped(path, stats):
+    results = found(make("a", terms=NO_PETS))
+    explained = run_explain(path, results, FakeExplainer(stats, {"a": 'שכר הדירה 7,100 ש"ח.'}), stats)
+    [card] = cards(explained, about_renter=["יש לי כלב"])
+    assert card.from_text is None and card.attention == [PETS_NOTE]
+    assert f"   {aw.ATTENTION_LABEL}: {PETS_NOTE}\n" in aw.as_text(aw.Answer(outcome="answered", cards=[card]))
+
+
+def test_the_model_is_not_told_of_the_note():
+    # The facts of a listing are the same whatever the renter told: fact_lines is not given the profile.
+    prompt = ex.build_prompt("דירה בתל אביב. יש לי כלב.", found(make(terms=NO_PETS)))
+    assert PETS_NOTE not in prompt and aw.ATTENTION_LABEL not in prompt
+    assert "חיות מחמד מותרות: לא" in prompt  # the term itself is a fact of the listing, as before
 
 
 def test_the_facts_of_the_model_say_nothing_about_the_requirements_of_the_renter():

@@ -6,7 +6,8 @@ agent (Noa, 2026-12-11).
 
 Everything here is plain data: strings, numbers, lists and dicts, so dataclasses.asdict gives JSON.
 Every string a renter reads was built in code, except Card.from_text: that one sentence is the
-model's, and it is here only after the number check passed (explain.py).
+model's, and it is here only after the number check passed (explain.py). Card.attention is code
+too: a note for this renter, from what they told about themselves and a field of the listing.
 
 This file knows nothing about listings, the search or a model.
 """
@@ -18,6 +19,7 @@ from typing import Optional
 # Written by Claude Code; Noa edits them.
 WHY_LABEL = "למה היא ברשימה"
 OPEN_LABEL = "מה נשאר פתוח"
+ATTENTION_LABEL = "לתשומת לב"
 FROM_TEXT_LABEL = "מהטקסט של המודעה"
 
 INDENT = "   "
@@ -31,6 +33,9 @@ class Card:
     lines: list[str]  # what the listing says: the place, the size, the costs, the terms (explain.card_lines)
     meets: list[str] = field(default_factory=list)  # why it is in the list: the requirements it meets, said in code
     open: list[str] = field(default_factory=list)  # the requirements it leaves open, and why, said in code
+    # Notes for this renter, said in code: something the renter told about themselves meets a term of the
+    # listing (explain.attention_lines). A note only: the listing was found and ranked without it.
+    attention: list[str] = field(default_factory=list)
     from_text: Optional[str] = None  # the model's one sentence about what only the listing's text says; None = none shown
 
 
@@ -57,6 +62,7 @@ def _card_text(rank: int, card: Card) -> str:
         if lines:
             block.append(f"{INDENT}{label}:")
             block += [f"{INDENT}- {line}" for line in lines]
+    block += [f"{INDENT}{ATTENTION_LABEL}: {line}" for line in card.attention]
     if card.from_text:
         block.append(f"{INDENT}{FROM_TEXT_LABEL}: {card.from_text}")
     return "\n".join(block)
