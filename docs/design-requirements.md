@@ -649,7 +649,7 @@ For the interview, evaluation, traces and the README come before extra integrati
 
 ### 9.3 Guardrails
 
-Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake model, and its open questions were decided the same day (see the end of this section); the others are not built. Each guardrail gets a small test.
+Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake model, and its open questions were decided the same day (see the end of this section). Guardrail 4 was built on 2026-12-11 with the e1 pipeline (see 9.4), tested with fake models: a turn that reaches a cap stops, logs a `limit` step and says so to the renter. Guardrails 3 and 5 are not built; guardrail 1 has unit tests only. Each guardrail gets a small test.
 
 | # | Guardrail | How it is checked |
 |---|---|---|
@@ -703,6 +703,7 @@ Status: decided (2026-12-10), after the plan for building the agent. Each item i
   - **Requests per turn (planned, not measured):** e1 uses 2 (understanding; one explanation request). In e2 an ordinary turn uses the same 2; a turn where the search returns zero or too many listings uses 3; a turn that ends in a clarifying question uses 1. Proposed cap: 4 per turn. Against 500 requests a day that is 250 ordinary turns, or 125 at the cap.
   - **Open in e2:** whether the decision to ask a clarifying question comes out of the same call that understands the request (no extra request) or out of a call of its own.
 - **The run log (built 2026-12-10, before the agent):** one JSON line per turn (`run_log.py`): the request, every step with its kind, time and model usage, flags for a reviewer, errors, the outcome and totals. Written also when the turn fails. `review_traces.py` shows a summary, the runs that need a look, or one run as a timeline. This is the JSONL log and the trace-review script of 9.1, and the record FR-10 asks for. Logs of interactive sessions stay out of git (`runs/`); logs of evaluation runs go under `results/`.
+- **e1 as built (2026-12-11), with fake models, no model request made:** `agent.py`, a LangGraph graph of four nodes, understand → search → route → explain. `route` is an empty router: it always answers "continue" and makes no model request; e2 replaces its decision with a model decision. The understanding step (`understand.py`) is one request per turn; the model fills a schema of its own (`RequestCriteria`: the entry date in parts, places outside the data named apart) and code converts and checks it (`to_criteria`), repairing nothing. Every step is in the run log. Guardrail 4 is built (`request_budget.py`): 4 requests and 8 steps per turn, 100 requests per day by our own counter, up to 2 attempts per model step with a retry only on 503. The conversation state is plain JSON, kept in memory (`InMemorySaver`), not on SQLite as section 8.3 names: open, Noa's decision. The numbers of the caps, the must-have rule and the entry-date assumptions are listed as open questions in the build log (step 3.2).
 - **Explanation:** for 3 listings, in one request. This settles "how many selected listings the explanation step reads" (9.1).
 - **`features_from_text`:** its run is planned as extractor version 4, on a day when the quota allows. Until then the field is stored as null ("not extracted"), never as an empty list.
 
