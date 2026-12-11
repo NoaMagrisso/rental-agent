@@ -11,5 +11,5 @@ corpus/*-focus/
 results/*_text-stage-1.json
 # The embeddings index: vectors built on this machine from the ingested listings. Rebuilt by eval_retrieval.py.
 /index
-# The run log of interactive sessions with the agent. Logs of evaluation runs are saved under results/ and committed.
+# The run log of the agent. It holds the renter's messages as written; Noa picks what to commit (2026-12-11).
 /runs
