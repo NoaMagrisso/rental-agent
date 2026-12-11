@@ -24,6 +24,18 @@ FEATURE_NAMES = {
 }
 CITY_NAMES = {"tel_aviv": "תל אביב", "ramat_gan": "רמת גן", "givatayim": "גבעתיים"}
 
+# Everything a renter can require or prefer as yes/no (schemas.FeatureName): the eleven features,
+# and five facts read from other fields. A separate table, so FEATURE_NAMES stays what the writer
+# of the listing texts was given.
+REQUIREMENT_NAMES = {
+    **FEATURE_NAMES,
+    "parking": "חניה",
+    "balcony": "מרפסת",
+    "pets_allowed": "חיות מחמד מותרות",
+    "roommates_allowed": "שותפים מותרים",
+    "long_term": "שכירות לטווח ארוך",
+}
+
 # A number: digits, possibly with commas or points inside. A comma followed by exactly three
 # digits separates thousands; any other comma or a point is a decimal mark.
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")

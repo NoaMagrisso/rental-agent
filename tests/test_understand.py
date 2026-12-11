@@ -1,0 +1,316 @@
+"""Unit tests for the understanding step, with a fake model. No model, no network.
+
+The fake model returns what a test scripts. The tests show what the code does with the answer:
+what it turns into search criteria, and what it refuses.
+"""
+
+import json
+from datetime import date, datetime
+
+import pytest
+
+import review_traces as rt
+import run_log as rl
+import understand as un
+from schemas import Criteria
+
+TODAY = date(2026, 12, 11)
+LOCATIONS = {
+    "tel_aviv": {"פלורנטין": ["ויטל"], "יפו": ["יפת"]},
+    "givatayim": {"בורוכוב": ["כצנלסון"]},
+    "ramat_gan": {"לב העיר": ["ביאליק"]},
+}
+NOTHING = dict(
+    cities=[], neighborhoods=[], unknown_places=[], rooms_min=None, rooms_max=None, max_total_monthly=None,
+    budget_includes_arnona=False, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
+    entry_year=None, must_have=[], nice_to_have=[], free_text=None,
+)
+
+
+def asked(**given) -> un.RequestCriteria:
+    """What the model reported. Everything the test does not give was not said by the renter."""
+    return un.RequestCriteria(**{**NOTHING, **given})
+
+
+def answer(about_renter: list[str] | None = None, **given) -> un.Understanding:
+    return un.Understanding(criteria=asked(**given), profile={"about_renter": about_renter or []})
+
+
+def criteria_of(**given) -> Criteria:
+    criteria, problems = un.to_criteria(asked(**given), TODAY, LOCATIONS)
+    assert problems == []
+    return criteria
+
+
+def problems_of(**given) -> list[str]:
+    criteria, problems = un.to_criteria(asked(**given), TODAY, LOCATIONS)
+    assert criteria is None
+    return problems
+
+
+class FakeUnderstander:
+    """A fake model: returns the scripted answers in order, or raises. Counts like llm_client."""
+
+    def __init__(self, stats: dict, *answers):
+        self.stats = stats
+        self.answers = list(answers)
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str) -> un.Understanding:
+        self.prompts.append(prompt)
+        self.stats["api_calls"] += 1
+        item = self.answers.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        self.stats["prompt_tokens"] += 700
+        self.stats["output_tokens"] += 100
+        self.stats["total_tokens"] += 800
+        return item
+
+
+@pytest.fixture
+def stats() -> dict:
+    return {key: 0 for key in rl.USAGE_KEYS}
+
+
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "runs" / "agent-runs.jsonl"
+
+
+def run_understand(path, message: str, understander, stats: dict, previous=None) -> un.Understood:
+    with rl.RunLog(path, "s1", 1, message, clock=lambda: 100.0, now=lambda: datetime(2026, 12, 11, 10, 0, 0)) as run:
+        understood = un.understand(message, previous, understander, run, stats, TODAY, LOCATIONS)
+        run.finish("answered")
+    return understood
+
+
+def logged(path) -> dict:
+    [record] = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return record
+
+
+# --- the structure the model fills ---
+
+
+def test_the_model_reports_every_field_the_search_reads():
+    # Criteria is what the search reads; RequestCriteria is what the model fills. They must stay in step.
+    reported = set(un.RequestCriteria.model_fields)
+    read_by_search = set(Criteria.model_fields)
+    assert read_by_search - reported == {"entry_by"}  # the date is built in code from the parts below
+    assert reported - read_by_search == {"unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year"}
+
+
+def test_every_field_must_be_answered_so_not_said_is_written_on_purpose():
+    for model in (un.RequestCriteria, un.RenterProfile, un.Understanding):
+        assert all(field.is_required() for field in model.model_fields.values()), model.__name__
+
+
+# --- from the model's answer to search criteria, in code ---
+
+
+def test_a_request_with_nothing_said_gives_criteria_that_require_nothing():
+    assert criteria_of() == Criteria()
+
+
+def test_what_the_renter_said_is_carried_over_as_it_is():
+    criteria = criteria_of(
+        cities=["tel_aviv", "givatayim"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3.5,
+        max_total_monthly=8000, budget_includes_arnona=True, min_area_sqm=60,
+        must_have=["elevator"], nice_to_have=["balcony", "parking"], free_text="מוארת ושקטה",
+    )
+    assert criteria == Criteria(
+        cities=["tel_aviv", "givatayim"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3.5,
+        max_total_monthly=8000, budget_includes_arnona=True, min_area_sqm=60,
+        must_have=["elevator"], nice_to_have=["balcony", "parking"], free_text="מוארת ושקטה",
+    )
+
+
+def test_an_empty_free_text_is_nothing_said():
+    assert criteria_of(free_text="  ").free_text is None
+
+
+def test_a_feature_named_twice_is_one_requirement():
+    assert criteria_of(must_have=["elevator", "elevator", "mamad"]).must_have == ["elevator", "mamad"]
+
+
+# --- the entry date: the model reports the parts the renter said, code builds the date ---
+
+
+def test_a_full_date_is_that_date():
+    assert criteria_of(entry_day=15, entry_month=2, entry_year=2027).entry_by == date(2027, 2, 15)
+
+
+def test_a_month_with_no_day_means_until_the_end_of_that_month():
+    assert criteria_of(entry_month=2, entry_year=2027).entry_by == date(2027, 2, 28)
+    assert criteria_of(entry_month=2, entry_year=2028).entry_by == date(2028, 2, 29)  # a leap year
+
+
+def test_a_date_with_no_year_is_the_next_such_date_from_today():
+    assert criteria_of(entry_month=1).entry_by == date(2027, 1, 31)  # January has passed this year
+    assert criteria_of(entry_month=12).entry_by == date(2026, 12, 31)  # this month is not over
+    assert criteria_of(entry_day=20, entry_month=12).entry_by == date(2026, 12, 20)
+    assert criteria_of(entry_day=5, entry_month=12).entry_by == date(2027, 12, 5)  # the 5th has passed
+
+
+def test_today_itself_has_not_passed():
+    assert criteria_of(entry_day=11, entry_month=12).entry_by == TODAY
+
+
+def test_immediate_entry_means_today():
+    assert criteria_of(entry_immediate=True).entry_by == TODAY
+
+
+def test_no_entry_date_said_means_no_requirement():
+    assert criteria_of().entry_by is None
+
+
+@pytest.mark.parametrize(
+    "parts, problem",
+    [
+        (dict(entry_day=5), "an entry day or year with no month"),
+        (dict(entry_year=2027), "an entry day or year with no month"),
+        (dict(entry_day=30, entry_month=2, entry_year=2027), "not a date: day 30, month 2, year 2027"),
+        (dict(entry_immediate=True, entry_month=3), "both an immediate entry and an entry date"),
+    ],
+)
+def test_entry_parts_that_do_not_make_a_date_are_refused(parts, problem):
+    assert problems_of(**parts) == [problem]
+
+
+# --- what the code refuses: a hard requirement must never be dropped or bent silently ---
+
+
+def test_a_place_outside_the_data_is_refused_and_named():
+    assert problems_of(unknown_places=["חולון"]) == ["a place that is not in the data: חולון"]
+
+
+def test_a_neighborhood_the_data_does_not_have_is_refused_even_when_the_model_lists_it():
+    assert problems_of(neighborhoods=["פלורנטין", "שכונה-שאין"]) == ["a place that is not in the data: שכונה-שאין"]
+
+
+def test_the_places_outside_the_data_are_listed_for_the_answer_to_the_renter():
+    request = asked(neighborhoods=["יפו", "שכונה-שאין"], unknown_places=["חולון"])
+    assert un.places_outside_the_data(request, LOCATIONS) == ["חולון", "שכונה-שאין"]
+
+
+@pytest.mark.parametrize(
+    "given, problem",
+    [
+        (dict(rooms_min=4, rooms_max=3), "rooms_min 4 is above rooms_max 3"),
+        (dict(rooms_min=0), "rooms_min must be above zero, got 0"),
+        (dict(max_total_monthly=0), "max_total_monthly must be above zero, got 0"),
+        (dict(min_area_sqm=-5), "min_area_sqm must be above zero, got -5"),
+    ],
+)
+def test_numbers_that_cannot_be_a_requirement_are_refused(given, problem):
+    assert problems_of(**given) == [problem]
+
+
+def test_every_problem_is_reported_not_only_the_first():
+    assert len(problems_of(unknown_places=["חולון"], rooms_min=4, rooms_max=3, entry_day=5)) == 3
+
+
+# --- the prompt ---
+
+
+def test_the_first_prompt_holds_the_rules_the_date_the_known_places_and_the_message():
+    prompt = un.build_prompt("דירת 3 חדרים בפלורנטין", None, TODAY, LOCATIONS)
+    assert un.PROMPT_RULES in prompt
+    assert "2026-12-11" in prompt
+    for city, neighborhoods in LOCATIONS.items():
+        assert city in prompt
+        for neighborhood in neighborhoods:
+            assert neighborhood in prompt
+    assert un.NOTHING_YET in prompt
+    assert f"{un.TEXT_OPEN}\nדירת 3 חדרים בפלורנטין\n{un.TEXT_CLOSE}" in prompt
+
+
+def test_the_prompt_names_every_feature_a_renter_can_ask_for():
+    from typing import get_args
+
+    from schemas import FeatureName
+
+    prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
+    for name in get_args(FeatureName):
+        assert f"- {name}: {un.REQUIREMENT_NAMES[name]}" in prompt
+
+
+def test_a_later_prompt_holds_what_was_understood_so_far_and_only_the_new_message():
+    previous = answer(about_renter=["יש כלב"], cities=["ramat_gan"], max_total_monthly=8000)
+    prompt = un.build_prompt("בעצם חשוב לי גם מעלית", previous, TODAY, LOCATIONS)
+    assert un.NOTHING_YET not in prompt
+    assert json.dumps(previous.model_dump(), ensure_ascii=False) in prompt
+    assert "בעצם חשוב לי גם מעלית" in prompt
+
+
+def test_the_streets_are_not_in_the_prompt():
+    # A renter is asked about cities and neighborhoods; a street is not a requirement the search reads.
+    assert "ויטל" not in un.build_prompt("דירה", None, TODAY, LOCATIONS)
+
+
+# --- the step: one request, the check, the run log ---
+
+
+def test_a_good_answer_gives_criteria_and_is_logged_as_a_model_step_and_a_guardrail_step(path, stats):
+    understander = FakeUnderstander(stats, answer(about_renter=["עובדת מהבית"], cities=["tel_aviv"], rooms_min=3))
+    understood = run_understand(path, "3 חדרים בתל אביב, אני עובדת מהבית", understander, stats)
+
+    assert understood.criteria == Criteria(cities=["tel_aviv"], rooms_min=3)
+    assert understood.understanding.profile.about_renter == ["עובדת מהבית"]
+    assert understood.problems == []
+    assert len(understander.prompts) == 1
+
+    record = logged(path)
+    assert [(step["name"], step["kind"]) for step in record["steps"]] == [
+        ("understand_request", "model"),
+        ("check_criteria", "guardrail"),
+    ]
+    model_step, check_step = record["steps"]
+    assert model_step["usage"]["api_calls"] == 1 and model_step["usage"]["total_tokens"] == 800
+    assert model_step["detail"]["prompt_version"] == un.UNDERSTAND_PROMPT_VERSION
+    assert model_step["detail"]["understanding"]["profile"] == {"about_renter": ["עובדת מהבית"]}
+    assert check_step["detail"]["problems"] == []
+    assert check_step["detail"]["criteria"]["cities"] == ["tel_aviv"]
+    assert not rt.needs_review(record)
+
+
+def test_an_answer_the_code_refuses_gives_no_criteria_and_is_flagged(path, stats):
+    understander = FakeUnderstander(stats, answer(unknown_places=["חולון"]))
+    understood = run_understand(path, "דירה בחולון", understander, stats)
+    assert understood.criteria is None
+    assert understood.problems == ["a place that is not in the data: חולון"]
+    assert understood.understanding is not None  # the model's answer is kept, to tell the renter what was wrong
+
+    check_step = logged(path)["steps"][1]
+    assert check_step["detail"] == {"problems": ["a place that is not in the data: חולון"], "criteria": None}
+    assert len(check_step["flags"]) == 1 and "חולון" in check_step["flags"][0]
+    assert rt.needs_review(logged(path))
+
+
+def test_a_failed_model_request_gives_no_criteria_and_the_error_stays_on_its_step(path, stats):
+    understander = FakeUnderstander(stats, RuntimeError("provider returned 503"))
+    understood = run_understand(path, "דירה", understander, stats)
+    assert understood.understanding is None and understood.criteria is None
+    assert understood.problems == ["the model gave no answer"]
+
+    record = logged(path)
+    model_step, check_step = record["steps"]
+    assert model_step["error"] == {"type": "RuntimeError", "message": "provider returned 503"}
+    assert model_step["usage"]["api_calls"] == 1  # the failed request was spent, and is counted
+    assert check_step["flags"] and record["error"] is None
+
+
+def test_understand_loads_neither_the_model_sdk_nor_the_data_generation_code():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    check = (
+        "import sys, understand; "
+        "print(sorted({'llm_client', 'google.genai', 'generator', 'text_stage', 'text_plan'} & set(sys.modules)))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "[]"
