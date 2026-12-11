@@ -1,9 +1,9 @@
 {
   "corpus": "seed-2126-text-v1",
   "corpus_listings_sha256": "8d892124d2abdd3d024033198c0ba515c1ad2bd5a478a78ca3bcf86c7707bc58",
-  "extractor_run": "2026-12-10_133855_gemini-3.5-flash-lite_extractor-2.json",
-  "extractor_run_sha256": "37894372d2e5c881ab2866724ec1fddf87729b3136690f2dea6ad30ed4d8be3a",
-  "extractor_prompt_version": 2,
+  "extractor_run": "2026-12-11_130401_gemini-3.5-flash-lite_extractor-3.json",
+  "extractor_run_sha256": "25724ccd8a8d931aa345367c2fa83b318f1298c4fdc4caddd2716d7083e38262",
+  "extractor_prompt_version": 3,
   "model": "gemini-3.5-flash-lite",
   "merge_rules_version": 1,
   "features_from_text": "not extracted",
@@ -12,26 +12,26 @@
     "vaad": {
       "both": 13,
       "field": 114,
-      "none": 24,
-      "text": 49
+      "none": 13,
+      "text": 60
     },
     "arnona": {
       "both": 19,
       "field": 108,
-      "none": 16,
-      "text": 57
+      "none": 14,
+      "text": 59
     },
     "parking": {
       "both": 7,
       "field": 147,
-      "none": 18,
-      "text": 28
+      "none": 17,
+      "text": 29
     },
     "broker_fee": {
-      "advertiser_type": 14,
+      "advertiser_type": 13,
       "both": 2,
       "field": 153,
-      "text": 31
+      "text": 32
     }
   },
   "conflicts": {
@@ -46,5 +46,5 @@
     },
     "broker_fee": {}
   },
-  "listings_sha256": "a4ab722cd0edcd793a595120879b2e70cdaa3288e87c4c567c44f49e8dc48f23"
+  "listings_sha256": "caf7428e68b03c3617b9d436efb4c80ca380a89daeaa2e5f0e51ba3aeed75fe5"
 }

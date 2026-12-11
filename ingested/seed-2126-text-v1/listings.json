@@ -102,7 +102,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "החניה אינה כלולה"
+        "wording": "החניה אינה כלולה בשכירות"
       },
       "broker_fee": {
         "status": "unknown",
@@ -134,7 +134,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "החניה אינה כלולה"
+        "wording": "החניה אינה כלולה בשכירות"
       },
       "broker_fee": {
         "status": "extra",
@@ -1338,7 +1338,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "לא כוללת את הוועד"
       },
       "arnona": {
         "status": "unknown",
@@ -1370,7 +1370,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
@@ -1515,7 +1515,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "להשכרה דירת 4 חדרים מוארת בשכונת יד אליהו בתל אביב."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 11450,
@@ -1669,7 +1669,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "דירת 5 חדרים בנחלת יצחק, תל אביב. הדירה נמצאת בקומה קרקע מתוך 2 קומות בבניין, בשטח של 170 מ\"ר."
     },
     "costs": {
       "rent_monthly": 12600,
@@ -1977,7 +1977,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירת 3 חדרים מדהימה ברמת עמידר, רמת גן!"
+      "evidence": "אין אזכור לעלויות במודעה"
     },
     "costs": {
       "rent_monthly": 5750,
@@ -2131,7 +2131,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "השוכר לא משלם עמלה!"
+      "evidence": "השוכר לא משלם עמלה"
     },
     "costs": {
       "rent_monthly": 5050,
@@ -2611,7 +2611,7 @@
         "months_of_rent": null,
         "wording": "כמקובל"
       },
-      "evidence": "ללא תשלומים נוספים מלבד דמי תיווך כמקובל"
+      "evidence": "הנכס מוצע להשכרה ללא תשלומים נוספים מלבד דמי תיווך כמקובל."
     },
     "costs": {
       "rent_monthly": 4200,
@@ -2937,7 +2937,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אני מציע להשכרה את הדירה שלי בגבעתיים"
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 7350,
@@ -3091,7 +3091,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירת 2 חדרים מדהימה ברחוב הזוהר בתל אביב"
+      "evidence": "דירת 2 חדרים מדהימה ברחוב הזוהר בתל אביב!!"
     },
     "costs": {
       "rent_monthly": 10550,
@@ -3229,7 +3229,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ארנונה כמו בשאר הבניין"
+        "wording": "כמו בשאר הבניין"
       },
       "parking": {
         "status": "unknown",
@@ -3245,7 +3245,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ועד הבית הוא 600 ש\"ח לחודש וארנונה כמו בשאר הבניין."
+      "evidence": "ועד הבית הוא 600 ש\"ח לחודש וארנונה כמו בשאר הבניין"
     },
     "costs": {
       "rent_monthly": 9100,
@@ -3261,7 +3261,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ארנונה כמו בשאר הבניין"
+        "wording": "כמו בשאר הבניין"
       },
       "parking": {
         "status": "none",
@@ -3399,7 +3399,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ועד הבית 300 ש\"ח לחודש"
+      "evidence": "ועד הבית 300 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 2850,
@@ -4169,7 +4169,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אני מציע להשכרה את הדירה שלי בתל אביב"
+      "evidence": "אני מציע להשכרה את הדירה שלי בתל אביב בשכונת בבלי ברחוב הזוהר"
     },
     "costs": {
       "rent_monthly": 15250,
@@ -4461,7 +4461,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "סבירה לאזור"
+        "wording": "ארנונה סבירה לאזור"
       },
       "parking": {
         "status": "unknown",
@@ -4493,7 +4493,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "סבירה לאזור"
+        "wording": "ארנונה סבירה לאזור"
       },
       "parking": {
         "status": "none",
@@ -4912,11 +4912,11 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ועד בית נמוך יחסית"
+        "wording": "נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -4944,11 +4944,11 @@
     "costs": {
       "rent_monthly": 12800,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ועד בית נמוך יחסית"
+        "wording": "נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -4972,7 +4972,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "both",
         "parking": "none",
         "broker_fee": "field"
@@ -5093,7 +5093,7 @@
         "months_of_rent": 1.0,
         "wording": null
       },
-      "evidence": "ישנם דמי תיווך בגובה חודש שכירות אחד"
+      "evidence": "ישנם דמי תיווך בגובה חודש שכירות אחד."
     },
     "costs": {
       "rent_monthly": 14200,
@@ -5247,7 +5247,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "השכירות לא כוללת את הוועד"
+      "evidence": "השכירות לא כוללת את הוועד."
     },
     "costs": {
       "rent_monthly": 3500,
@@ -5385,7 +5385,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "הארנונה על חשבון השוכר"
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -5401,7 +5401,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הארנונה על חשבון השוכר"
+      "evidence": "הארנונה על חשבון השוכר."
     },
     "costs": {
       "rent_monthly": 2900,
@@ -5417,7 +5417,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "הארנונה על חשבון השוכר"
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "none",
@@ -6169,7 +6169,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": 1.0,
-        "wording": null
+        "wording": "חודש שכירות אחד"
       },
       "evidence": "אין חניה צמודה. דמי תיווך: חודש שכירות אחד."
     },
@@ -6201,7 +6201,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": 1.0,
-        "wording": null
+        "wording": "חודש שכירות אחד"
       },
       "sources": {
         "vaad": "field",
@@ -6823,7 +6823,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "עבור ועד הבית יש לשלם 2000 ש\"ח לחודש."
+      "evidence": "עבור ועד הבית יש לשלם 2000 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 10750,
@@ -7115,7 +7115,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -7147,7 +7147,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "none",
@@ -7285,7 +7285,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירת 3.5 חדרים מדהימה ברמת גן בקומה 8 מתוך 8 עם מעלית, מחסן, ממ\"ד, דוד שמש, מטבח כשר ויחידת הורים! לא כדאי לפספס!!"
+      "evidence": "דירת 3.5 חדרים מדהימה ברמת גן בקומה 8 מתוך 8 עם מעלית, מחסן, ממ\"ד, דוד שמש, מטבח כשר ויחידת הורים! לא כדאי לפפס!!"
     },
     "costs": {
       "rent_monthly": 8250,
@@ -7593,7 +7593,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "השכירות לא כוללת את הוועד"
+      "evidence": "השכירות לא כוללת את הוועד."
     },
     "costs": {
       "rent_monthly": 8800,
@@ -7747,7 +7747,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "מוצעת להשכרה דירת 1.5 חדרים בשכונת פלורנטין בתל אביב"
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 5750,
@@ -8046,7 +8046,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "החניה אינה כלולה בשכירות"
+        "wording": null
       },
       "broker_fee": {
         "status": "unknown",
@@ -8055,7 +8055,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "החניה אינה כלולה בשכירות"
+      "evidence": "החניה אינה כלולה בשכירות."
     },
     "costs": {
       "rent_monthly": 10150,
@@ -8078,7 +8078,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "החניה אינה כלולה בשכירות"
+        "wording": null
       },
       "broker_fee": {
         "status": "none",
@@ -8363,7 +8363,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ועד הבית היא 400 ש\"ח לחודש"
+      "evidence": "ועלות ועד הבית היא 400 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 4800,
@@ -9305,7 +9305,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ארנונה בסך 790 ש\"ח לחודש."
+      "evidence": "ארנונה בסך 790 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 11500,
@@ -9459,7 +9459,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירה מדהימה להשכרה בתל אביב ברחוב בוגרשוב! יש בה 4 חדרים, מעלית, מקלט בבניין ומיזוג אוויר."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 15200,
@@ -9586,11 +9586,11 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית צנוע"
       },
       "arnona": {
         "status": "extra",
@@ -9613,16 +9613,16 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום ארנונה בסך 730 ש\"ח לחודש"
+      "evidence": "יש בה ועד בית צנוע ותשלום ארנונה בסך 730 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 16650,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית צנוע"
       },
       "arnona": {
         "status": "extra",
@@ -9646,7 +9646,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "none",
         "broker_fee": "field"
@@ -10066,11 +10066,11 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -10098,11 +10098,11 @@
     "costs": {
       "rent_monthly": 3600,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -10126,7 +10126,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
@@ -10247,7 +10247,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום הארנונה הוא 720 ש\"ח לחודש"
+      "evidence": "תשלום הארנונה הוא 720 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 14500,
@@ -10539,7 +10539,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -10571,7 +10571,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -10709,7 +10709,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום ועד הבית הוא 250 ש\"ח לחודש"
+      "evidence": "תשלום ועד הבית הוא 250 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 4150,
@@ -10863,7 +10863,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "אני מציע להשכרה את הדירה שלי בתל אביב. יש בה 2 חדרים והיא מרוהטת חלקית. הנכס כולל מעלית וממ\"ק. בבניין יש גם מקלט. הדירה ממוזגת ונגישה. בנוסף, יש בה מטבח כשר. הדירה שלי גם משופצת."
     },
     "costs": {
       "rent_monthly": 6300,
@@ -11343,7 +11343,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "עלות ועד הבית הינה 340 ש\"ח לחודש"
+      "evidence": "עלות وעד הבית הינה 340 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 8150,
@@ -11778,7 +11778,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -11810,7 +11810,7 @@
     "costs": {
       "rent_monthly": 8700,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -11838,7 +11838,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
@@ -12421,7 +12421,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "להשכרה דירת 1 חדרים ברחוב אבן גבירול בתל אביב. שטח הדירה הוא 34 מ\"ר."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 5350,
@@ -12713,7 +12713,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולמת בנפרד"
       },
       "parking": {
         "status": "unknown",
@@ -12745,7 +12745,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולמת בנפרד"
       },
       "parking": {
         "status": "none",
@@ -12867,7 +12867,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -12899,7 +12899,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "extra",
@@ -13037,7 +13037,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירת 2 חדרים בתל אביב בפלורנטין."
+      "evidence": "דירת 2 חדרים בתל אביב בפלורנטין. קומה 1 מתוך 3. שטח 58 מ\"ר. שקטה."
     },
     "costs": {
       "rent_monthly": 6900,
@@ -13802,7 +13802,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד הבית משולם בנפרד"
       },
       "arnona": {
         "status": "unknown",
@@ -13823,7 +13823,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "עמלת תיווך"
       },
       "evidence": "ועד הבית משולם בנפרד. ההשכרה הינה בכפוף לעמלת תיווך."
     },
@@ -13834,7 +13834,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד הבית משולם בנפרד"
       },
       "arnona": {
         "status": "extra",
@@ -13855,7 +13855,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "עמלת תיווך"
       },
       "sources": {
         "vaad": "text",
@@ -14106,11 +14106,11 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -14133,16 +14133,16 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ארנונה 580 ש\"ח לחודש"
+      "evidence": "ועד בית נמוך יחסית. ארנונה 580 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 9300,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "ועד בית נמוך יחסית"
       },
       "arnona": {
         "status": "extra",
@@ -14166,7 +14166,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
@@ -14595,7 +14595,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ארנונה כמו בשאר הבניין!"
+      "evidence": "ארנונה כמו בשאר הבניין"
     },
     "costs": {
       "rent_monthly": 8700,
@@ -15549,7 +15549,7 @@
         "wording": null
       },
       "broker_fee": {
-        "status": "included",
+        "status": "none",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -15591,7 +15591,7 @@
         "vaad": "field",
         "arnona": "field",
         "parking": "field",
-        "broker_fee": "advertiser_type"
+        "broker_fee": "text"
       },
       "conflicts": {}
     },
@@ -15686,7 +15686,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולם בנפרד"
       },
       "arnona": {
         "status": "unknown",
@@ -15718,7 +15718,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולם בנפרד"
       },
       "arnona": {
         "status": "extra",
@@ -15863,7 +15863,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "אין אזכור לעלויות נוספות בטקסט"
     },
     "costs": {
       "rent_monthly": 11800,
@@ -16463,7 +16463,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -16479,7 +16479,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הארנונה על חשבון השוכר."
+      "evidence": "הארנונה על חשבון השוכר"
     },
     "costs": {
       "rent_monthly": 23550,
@@ -16495,7 +16495,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "extra",
@@ -16633,7 +16633,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "דירת 2.5 חדרים לא מרוהטת ברחוב ההסתדרות בשכונת ההסתדרות בגבעתיים."
     },
     "costs": {
       "rent_monthly": 5600,
@@ -16771,14 +16771,14 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ארנונה סבירה לאזור"
+        "wording": "סבירה לאזור"
       },
       "parking": {
         "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "בעלות נוספת"
+        "wording": null
       },
       "broker_fee": {
         "status": "unknown",
@@ -16803,14 +16803,14 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "ארנונה סבירה לאזור"
+        "wording": "סבירה לאזור"
       },
       "parking": {
         "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "בעלות נוספת"
+        "wording": null
       },
       "broker_fee": {
         "status": "none",
@@ -17285,7 +17285,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הוועד עולה 820 ש\"ח לחודש והארנונה 690 ש\"ח לחודש"
+      "evidence": "הוועד עולה 820 ש\"ח לחודש והארנונה 690 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 6550,
@@ -18209,7 +18209,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אין חניה צמודה."
+      "evidence": "אין חניה צמודה"
     },
     "costs": {
       "rent_monthly": 11850,
@@ -18644,7 +18644,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -18671,12 +18671,12 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "יש חניה ועד בית צנוע"
+      "evidence": "כמו כן יש חניה ועד בית צנוע"
     },
     "costs": {
       "rent_monthly": 10350,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -18704,7 +18704,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "field",
         "parking": "none",
         "broker_fee": "field"
@@ -18963,7 +18963,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "סבירה לאזור"
+        "wording": "ארנונה סבירה לאזור"
       },
       "parking": {
         "status": "unknown",
@@ -18995,7 +18995,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "סבירה לאזור"
+        "wording": "ארנונה סבירה לאזור"
       },
       "parking": {
         "status": "none",
@@ -19287,7 +19287,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ללא תיווך."
+      "evidence": "ללא תיווך"
     },
     "costs": {
       "rent_monthly": 12300,
@@ -19418,7 +19418,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולם בנפרד"
       },
       "arnona": {
         "status": "extra",
@@ -19450,7 +19450,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "משולם בנפרד"
       },
       "arnona": {
         "status": "extra",
@@ -19595,7 +19595,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אני מציע להשכרה דירה בקומה 1 מתוך 6 קומות בתל אביב."
+      "evidence": "אין אזכור לעלויות נוספות בטקסט"
     },
     "costs": {
       "rent_monthly": 5250,
@@ -20057,7 +20057,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום ארנונה עומד על 270 ש\"ח לחודש"
+      "evidence": "ותשלום ארנונה עומד על 270 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 5850,
@@ -20202,7 +20202,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -20216,7 +20216,7 @@
         "wording": null
       },
       "parking": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -20234,7 +20234,7 @@
     "costs": {
       "rent_monthly": 8850,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -20248,7 +20248,7 @@
         "wording": null
       },
       "parking": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -20262,9 +20262,9 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "field",
-        "parking": "none",
+        "parking": "text",
         "broker_fee": "field"
       },
       "conflicts": {}
@@ -20691,7 +20691,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום ארנונה הוא 810 ש\"ח לחודש."
+      "evidence": "תשלום ארנונה הוא 810 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 10200,
@@ -20845,7 +20845,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "עם ועד הבית בסך 860 ש\"ח לחודש. הדירה בלי חניה ואין דמי תיווך."
+      "evidence": "ועד הבית בסך 860 ש\"ח לחודש. הדירה בלי חניה ואין דמי תיווך."
     },
     "costs": {
       "rent_monthly": 8100,
@@ -20999,7 +20999,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "רמת גן. תל יהודה. חיבת ציון. 2 חדרים. מעלית. ממ\"ד. מיזוג אוויר. דוד שמש. מוארת."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 6400,
@@ -21787,7 +21787,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלומי החובה כוללים ועד הבית בסך 680 ש\"ח לחודש. כמו כן יש לשלם ארנונה בסך 490 ש\"ח לחודש."
+      "evidence": "ועד הבית בסך 680 ש\"ח לחודש. כמו כן יש לשלם ארנונה בסך 490 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 9450,
@@ -22838,7 +22838,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -22870,7 +22870,7 @@
     "costs": {
       "rent_monthly": 8500,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -22898,7 +22898,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "text",
         "broker_fee": "field"
@@ -23769,7 +23769,7 @@
         "wording": null
       },
       "arnona": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -23801,7 +23801,7 @@
         "wording": null
       },
       "arnona": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -23823,7 +23823,7 @@
       },
       "sources": {
         "vaad": "field",
-        "arnona": "none",
+        "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
       },
@@ -24246,14 +24246,14 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "השכירות לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -24278,14 +24278,14 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "השכירות לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "none",
@@ -25383,7 +25383,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הארנונה היא 590 ש\"ח לחודש"
+      "evidence": "הארנונה היא 590 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 9100,
@@ -25836,7 +25836,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "חניה בתיאום עם הבעלים"
+        "wording": null
       },
       "broker_fee": {
         "status": "unknown",
@@ -25845,7 +25845,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "ארנונה 380 ש\"ח לחודש. חניה בתיאום עם הבעלים."
+      "evidence": "ארנונה 380 ש\"ח לחודש"
     },
     "costs": {
       "rent_monthly": 4850,
@@ -25868,7 +25868,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": "חניה בתיאום עם הבעלים"
+        "wording": null
       },
       "broker_fee": {
         "status": "extra",
@@ -26126,7 +26126,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -26158,7 +26158,7 @@
     "costs": {
       "rent_monthly": 4000,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -26186,7 +26186,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "field",
         "parking": "field",
         "broker_fee": "field"
@@ -26441,7 +26441,7 @@
         "wording": null
       },
       "arnona": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -26473,7 +26473,7 @@
         "wording": null
       },
       "arnona": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -26495,7 +26495,7 @@
       },
       "sources": {
         "vaad": "field",
-        "arnona": "none",
+        "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
       },
@@ -26592,7 +26592,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "השכירות לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
@@ -26624,7 +26624,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "השכירות לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
@@ -26769,7 +26769,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אני מציע להשכרה את הדירה שלי בגבעתיים שיש בה חדר אחד."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 3250,
@@ -26923,7 +26923,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "אני משכיר את הדירה שלי בתל אביב ברחוב איינשטיין"
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 10100,
@@ -27403,7 +27403,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "דירת 1 חדרים בתל אביב. רחוב הכרמל, כרם התימנים. קומה קומת קרקע מתוך 2, שטח 29 מ\"ר. כולל ממ\"ק, מקלט בבניין, מיזוג אוויר, סורגים, דוד שמש."
+      "evidence": ""
     },
     "costs": {
       "rent_monthly": 6550,
@@ -27695,7 +27695,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -27711,7 +27711,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הארנונה על חשבון השוכר"
+      "evidence": "הארנונה על חשבון השוכר!!"
     },
     "costs": {
       "rent_monthly": 5700,
@@ -27727,7 +27727,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -27842,7 +27842,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
@@ -27874,7 +27874,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "לא כוללת את הוועד"
       },
       "arnona": {
         "status": "extra",
@@ -28998,7 +28998,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -29014,7 +29014,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "הארנונה על חשבון השוכר."
+      "evidence": "הארנונה על חשבון השוכר"
     },
     "costs": {
       "rent_monthly": 7350,
@@ -29030,7 +29030,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -29449,7 +29449,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -29481,7 +29481,7 @@
     "costs": {
       "rent_monthly": 3200,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -29509,7 +29509,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "field",
         "parking": "text",
         "broker_fee": "field"
@@ -30092,7 +30092,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "דירת 2 חדרים בתל אביב. שכונת נווה צדק. קומה 5 מתוך 6 בבניין."
     },
     "costs": {
       "rent_monthly": 11150,
@@ -30373,7 +30373,7 @@
     },
     "text_costs": {
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -30405,7 +30405,7 @@
     "costs": {
       "rent_monthly": 8300,
       "vaad": {
-        "status": "unknown",
+        "status": "extra",
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
@@ -30433,7 +30433,7 @@
         "wording": null
       },
       "sources": {
-        "vaad": "none",
+        "vaad": "text",
         "arnona": "text",
         "parking": "field",
         "broker_fee": "field"
@@ -30554,7 +30554,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": "תשלום ועד הבית עומד על 2040 ש\"ח לחודש"
+      "evidence": "תשלום ועד הבית עומד על 2040 ש\"ח לחודש."
     },
     "costs": {
       "rent_monthly": 11450,
@@ -30692,7 +30692,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "unknown",
@@ -30724,7 +30724,7 @@
         "amount": null,
         "period_months": null,
         "months_of_rent": null,
-        "wording": null
+        "wording": "הארנונה על חשבון השוכר"
       },
       "parking": {
         "status": "none",
@@ -30862,7 +30862,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "להשכרה דירה שקטה בתל אביב הכוללת 4.5 חדרים."
     },
     "costs": {
       "rent_monthly": 11950,
@@ -31170,7 +31170,7 @@
         "months_of_rent": null,
         "wording": null
       },
-      "evidence": ""
+      "evidence": "להשכרה דירת 4 חדרים משופצת בשכונת לב תל אביב ברחוב אלנבי, בשטח של 98 מ\"ר. הדירה נמצאת בקומה 5 מתוך 8 קומות בבניין."
     },
     "costs": {
       "rent_monthly": 17050,
