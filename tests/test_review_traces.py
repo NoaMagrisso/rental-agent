@@ -142,6 +142,28 @@ def test_the_timeline_shows_every_step_in_order_with_time_and_tokens(log_path):
     assert "gen-0019" in text  # the result
 
 
+def test_the_timeline_shows_the_text_the_renter_was_shown_as_it_was_shown(tmp_path):
+    # The agent logs the text of its answer (result.shown_text). It is printed as lines, not as one JSON string.
+    path = tmp_path / "runs" / "agent-runs.jsonl"
+    with rl.RunLog(path, "s1", 1, "דירה", clock=lambda: 1.0) as run:
+        run.finish("answered", shown=["gen-0019"], shown_text='1. תל אביב\n   שכר דירה: 8,000 ש"ח לחודש\n\nהערה.\n')
+    [logged] = rt.load_runs(path)
+    text = rt.timeline(logged)
+    assert (
+        "shown to the renter:\n"
+        "    | 1. תל אביב\n"
+        '    |    שכר דירה: 8,000 ש"ח לחודש\n'
+        "    |\n"
+        "    | הערה.\n"
+    ) in text
+    assert 'result: {"shown": ["gen-0019"]}' in text  # the rest of the result, without the text again
+    assert "\\n" not in text
+
+
+def test_the_timeline_of_a_run_logged_before_the_text_was_kept_has_no_such_part(log_path):
+    assert "shown to the renter" not in rt.timeline(rt.load_runs(log_path)[0])
+
+
 def test_the_timeline_shows_a_flag_and_an_error_where_they_happened(log_path):
     runs = rt.load_runs(log_path)
     flagged = rt.timeline(runs[1])

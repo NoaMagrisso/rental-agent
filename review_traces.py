@@ -5,6 +5,8 @@
     python review_traces.py --review             only the runs that need a look
     python review_traces.py --run <run_id>       one run as a timeline
 
+The timeline of a run ends with the text the renter was shown, when the log holds it.
+
 No model, no network. A run needs a look when it did not end in "answered", when one of its steps
 raised an error (also one the agent handled), or when a step flagged something. Reading those
 runs, one by one, is the trace review of design section 9.1.
@@ -124,8 +126,15 @@ def timeline(run: dict) -> str:
     if run["error"] is not None:
         where = f" in step {run['error']['step']}" if run["error"]["step"] else ""
         lines.append(f"the run stopped{where}: {run['error']['type']}: {run['error']['message']}")
-    if run["result"]:
-        lines.append(f"result: {json.dumps(run['result'], ensure_ascii=False)}")
+    # The text of the answer (the agent logs it since 2026-12-11) is printed as it was shown, line by line.
+    result = dict(run["result"])
+    shown_text = result.pop("shown_text", None)
+    if shown_text is not None:
+        lines.append("shown to the renter:")
+        lines += [f"    | {line}".rstrip() for line in shown_text.splitlines()]
+        lines.append("")
+    if result:
+        lines.append(f"result: {json.dumps(result, ensure_ascii=False)}")
     lines.append(
         f"totals: {totals['ms']:,} ms, {totals['steps']} steps, {totals['model_requests']} model requests, "
         f"{totals['total_tokens']:,} tokens, {totals['flags']} flags"

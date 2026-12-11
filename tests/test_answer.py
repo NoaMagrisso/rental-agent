@@ -1,0 +1,114 @@
+"""Unit tests for the agent's answer as data (answer.Answer, answer.Card) and its rendering as plain text.
+
+Made-up cards. No listings, no model, no network.
+"""
+
+import json
+from dataclasses import asdict
+
+import answer as aw
+
+LINES = ["תל אביב, פלורנטין, ויטל", 'שכר דירה: 8,000 ש"ח לחודש']
+
+
+def card(listing_id: str = "a", **given) -> aw.Card:
+    return aw.Card(listing_id=listing_id, lines=given.pop("lines", LINES), **given)
+
+
+def test_an_answer_is_plain_data_that_json_can_write_and_read_back():
+    answer = aw.Answer(
+        outcome="answered",
+        summary="דירות שעומדות בכל הדרישות: 1.",
+        cards=[card(meets=["3 חדרים, כפי שהתבקש"], open=["מעלית (לא כתוב במודעה)"], from_text="לפי המודעה, מוארת.")],
+        notes=["הערה."],
+        understood={"criteria": {"rooms_min": 3.0}, "about_renter": ["עובדת מהבית"]},
+        pool=183,
+        funnel=[{"requirement": "rooms_min", "remaining": 84, "remaining_unknown": 0, "added_without_it": 18}],
+    )
+    assert json.loads(json.dumps(asdict(answer), ensure_ascii=False)) == asdict(answer)
+    assert asdict(answer)["cards"][0] == {
+        "listing_id": "a",
+        "lines": LINES,
+        "meets": ["3 חדרים, כפי שהתבקש"],
+        "open": ["מעלית (לא כתוב במודעה)"],
+        "from_text": "לפי המודעה, מוארת.",
+    }
+
+
+def test_an_answer_with_nothing_given_is_empty_and_asks_nothing():
+    answer = aw.Answer(outcome="no_results")
+    assert (answer.summary, answer.cards, answer.notes, answer.understood, answer.pool, answer.funnel) == (
+        None, [], [], None, None, [],
+    )
+    assert answer.question is None  # e1 never asks the renter a question; e2 will fill it
+
+
+def test_the_text_numbers_the_cards_and_puts_the_reasons_the_open_requirements_and_the_sentence_under_each():
+    answer = aw.Answer(
+        outcome="answered",
+        summary="כותרת.",
+        cards=[
+            card("a", meets=["3 חדרים, כפי שהתבקש", "מעלית: כן"], open=["תאריך הכניסה (לא כתוב במודעה)"],
+                 from_text="לפי המודעה, מוארת."),
+            card("b", lines=["גבעתיים, בורוכוב, כצנלסון"], meets=["נמצאת בגבעתיים, כפי שהתבקש"]),
+        ],
+        notes=["הערה אחרונה."],
+    )
+    assert aw.as_text(answer) == (
+        "כותרת.\n"
+        "\n"
+        "1. תל אביב, פלורנטין, ויטל\n"
+        '   שכר דירה: 8,000 ש"ח לחודש\n'
+        "   למה היא ברשימה:\n"
+        "   - 3 חדרים, כפי שהתבקש\n"
+        "   - מעלית: כן\n"
+        "   מה נשאר פתוח:\n"
+        "   - תאריך הכניסה (לא כתוב במודעה)\n"
+        "   מהטקסט של המודעה: לפי המודעה, מוארת.\n"
+        "\n"
+        "2. גבעתיים, בורוכוב, כצנלסון\n"
+        "   למה היא ברשימה:\n"
+        "   - נמצאת בגבעתיים, כפי שהתבקש\n"
+        "\n"
+        "הערה אחרונה.\n"
+    )
+
+
+def test_a_part_of_a_card_with_nothing_in_it_has_no_label():
+    text = aw.as_text(aw.Answer(outcome="answered", cards=[card()]))
+    assert text == '1. תל אביב, פלורנטין, ויטל\n   שכר דירה: 8,000 ש"ח לחודש\n'
+    for label in (aw.WHY_LABEL, aw.OPEN_LABEL, aw.FROM_TEXT_LABEL):
+        assert label not in text
+
+
+def test_an_answer_with_no_card_is_its_notes():
+    assert aw.as_text(aw.Answer(outcome="no_results", notes=["לא נמצאו דירות."])) == "לא נמצאו דירות.\n"
+    assert aw.as_text(aw.Answer(outcome="no_results", notes=["אחת.", "שתיים."])) == "אחת.\n\nשתיים.\n"
+
+
+def test_a_question_to_the_renter_is_the_last_thing_in_the_text():
+    answer = aw.Answer(outcome="answered", cards=[card()], notes=["הערה."], question="באיזו עיר?")
+    assert aw.as_text(answer).endswith("הערה.\n\nבאיזו עיר?\n")
+
+
+def test_what_was_understood_and_the_funnel_are_data_and_are_not_in_the_text():
+    # Decision 9 of step 3.2: the renter is not shown them in e1. A UI can read them from the answer.
+    quiet = aw.Answer(outcome="answered", cards=[card()])
+    loud = aw.Answer(
+        outcome="answered", cards=[card()], understood={"criteria": {"cities": ["tel_aviv"]}, "about_renter": []},
+        pool=183, funnel=[{"requirement": "city", "remaining": 82, "remaining_unknown": 0, "added_without_it": 5}],
+    )
+    assert aw.as_text(loud) == aw.as_text(quiet)
+
+
+def test_the_answer_knows_nothing_about_listings_the_search_or_a_model():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    heavy = "{'explain', 'search', 'agent', 'schemas', 'costs', 'understand', 'llm_client', 'pydantic'}"
+    check = f"import sys, answer; print(sorted({heavy} & set(sys.modules)))"
+    out = subprocess.run(
+        [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "[]"

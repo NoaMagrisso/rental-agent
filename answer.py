@@ -1,0 +1,75 @@
+"""The agent's answer to one turn, as data, and its one rendering as plain text.
+
+The agent returns an Answer. It does not print. The terminal prints as_text(answer), and the run
+log keeps the same text; a UI can render the same Answer in its own way without a change to the
+agent (Noa, 2026-12-11).
+
+Everything here is plain data: strings, numbers, lists and dicts, so dataclasses.asdict gives JSON.
+Every string a renter reads was built in code, except Card.from_text: that one sentence is the
+model's, and it is here only after the number check passed (explain.py).
+
+This file knows nothing about listings, the search or a model.
+"""
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+# Renter-facing Hebrew: the labels of the parts of a card in the text rendering.
+# Written by Claude Code; Noa edits them.
+WHY_LABEL = "למה היא ברשימה"
+OPEN_LABEL = "מה נשאר פתוח"
+FROM_TEXT_LABEL = "מהטקסט של המודעה"
+
+INDENT = "   "
+
+
+@dataclass
+class Card:
+    """One listing as the renter is shown it."""
+
+    listing_id: str
+    lines: list[str]  # what the listing says: the place, the size, the costs, the terms (explain.card_lines)
+    meets: list[str] = field(default_factory=list)  # why it is in the list: the requirements it meets, said in code
+    open: list[str] = field(default_factory=list)  # the requirements it leaves open, and why, said in code
+    from_text: Optional[str] = None  # the model's one sentence about what only the listing's text says; None = none shown
+
+
+@dataclass
+class Answer:
+    """What one turn gives back. `outcome` is the same word the run log holds."""
+
+    outcome: str
+    summary: Optional[str] = None  # one line above the cards: how many listings were found and how many are shown
+    cards: list[Card] = field(default_factory=list)  # in the order of the search
+    notes: list[str] = field(default_factory=list)  # sentences for the renter, built in code: nothing found, a cap, no sentence from the model
+    # What a UI may show and the terminal does not (decision 9 of step 3.2, the build log):
+    understood: Optional[dict] = None  # {"criteria": the search criteria, "about_renter": the profile}; None = nothing was searched
+    pool: Optional[int] = None  # the active listings the search started from
+    funnel: list[dict] = field(default_factory=list)  # how much each hard requirement cut (search.FunnelRow as a dict)
+    # A question the agent asks the renter. Always None in e1; e2 fills it (its clarifying question).
+    question: Optional[str] = None
+
+
+def _card_text(rank: int, card: Card) -> str:
+    first, *rest = card.lines
+    block = [f"{rank}. {first}"] + [f"{INDENT}{line}" for line in rest]
+    for label, lines in ((WHY_LABEL, card.meets), (OPEN_LABEL, card.open)):
+        if lines:
+            block.append(f"{INDENT}{label}:")
+            block += [f"{INDENT}- {line}" for line in lines]
+    if card.from_text:
+        block.append(f"{INDENT}{FROM_TEXT_LABEL}: {card.from_text}")
+    return "\n".join(block)
+
+
+def as_text(answer: Answer) -> str:
+    """The answer as the terminal shows it: the summary, the cards, the notes, and a question if there is one.
+
+    What was understood and the funnel are not printed: they are in the answer for a UI, and in the run log.
+    """
+    parts = [answer.summary] if answer.summary else []
+    parts += [_card_text(rank, card) for rank, card in enumerate(answer.cards, start=1)]
+    parts += answer.notes
+    if answer.question:
+        parts.append(answer.question)
+    return "\n\n".join(parts) + "\n"

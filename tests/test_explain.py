@@ -10,6 +10,7 @@ from typing import get_args
 
 import pytest
 
+import answer as aw
 import explain as ex
 import review_traces as rt
 import run_log as rl
@@ -116,6 +117,15 @@ def stats() -> dict:
 @pytest.fixture
 def path(tmp_path):
     return tmp_path / "runs" / "agent-runs.jsonl"
+
+
+def cards(explained: ex.Explained, criteria: Criteria = Criteria()) -> list[aw.Card]:
+    return ex.cards(explained, criteria)
+
+
+def card_text(explained: ex.Explained, criteria: Criteria = Criteria()) -> str:
+    """The cards as the terminal prints them (answer.as_text), with nothing around them."""
+    return aw.as_text(aw.Answer(outcome="answered", cards=cards(explained, criteria)))
 
 
 def run_explain(path, results: list[s.Found], explainer, stats: dict, request: str = REQUEST) -> ex.Explained:
@@ -359,7 +369,7 @@ def test_the_facts_name_the_features_in_three_groups():
     assert any(line.startswith("אין: ") and "מחסן" in line for line in facts)
 
 
-# --- the facts of prompt 2: the terms, what the listing leaves open, and the preferences it meets ---
+# --- the facts of the model: the terms of the rental ---
 
 VAGUE_VAAD = {"vaad": {"status": "extra", "wording": "ועד בית צנוע"}}  # a charge with no amount: the total is a lower bound
 
@@ -388,8 +398,8 @@ def test_the_model_is_told_everything_the_card_shows():
     assert all(line in facts for line in ex.card_lines(item))
 
 
-def test_showing_the_terms_on_the_card_did_not_change_the_facts_the_model_is_told():
-    # The facts of prompt 2, line by line. The card gained the terms (2026-12-11); the prompt did not change.
+def test_the_facts_the_model_is_told_line_by_line():
+    # The facts of prompt 3: the card, and the other fields. Nothing about the renter's requirements.
     listing = make(rent=8000, vaad={"status": "extra", "amount": 450}, terms={"pets_allowed": "yes"}, features={"elevator": "yes"})
     assert ex.fact_lines(one(listing))[:10] == [
         "תל אביב, פלורנטין, ויטל",
@@ -407,36 +417,92 @@ def test_showing_the_terms_on_the_card_did_not_change_the_facts_the_model_is_tol
         "תנאים: חיות מחמד מותרות: כן; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה",
         "ריהוט: לא כתוב במודעה",
     ]
-    assert ex.EXPLAINER_PROMPT_VERSION == 2
+    assert ex.EXPLAINER_PROMPT_VERSION == 3
 
 
-def test_the_facts_name_each_requirement_the_listing_leaves_open_and_why():
+# --- why a listing is in the list: built in code from what the search decided (Noa, 2026-12-11) ---
+# In the first real run the model wrote, for three listings, that the entry date "is not written".
+# It was written, and the number check saw nothing wrong: it reads numbers, not claims.
+
+
+def test_the_reasons_name_each_requirement_the_listing_meets_in_the_order_of_the_search():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450}, rooms=3, area_sqm=70,
+                   entry_date=date(2026, 12, 22), features={"elevator": "yes"})
+    criteria = Criteria(
+        cities=["tel_aviv", "givatayim"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3, max_total_monthly=9500,
+        min_area_sqm=60, entry_by=date(2027, 1, 10), must_have=["elevator"],
+    )
+    item = found(listing, criteria=criteria)[0]
+    assert item.unknown == []
+    assert ex.reason_lines(item, criteria) == [
+        "נמצאת בתל אביב, אחת הערים שהתבקשו",
+        "בשכונת פלורנטין, כפי שהתבקש",
+        "3 חדרים, כפי שהתבקש",
+        'העלות החודשית הכוללת, 8,450 ש"ח, בתוך התקציב של 9,500 ש"ח',
+        '70 מ"ר, לפחות 60 מ"ר כפי שהתבקש',
+        "הכניסה ב-22.12.2026, לא מאוחר מהתאריך שהתבקש (10.1.2027)",
+        "מעלית: כן",
+    ]
+
+
+def test_one_city_asked_is_said_as_the_city_asked_and_one_of_several_neighborhoods_as_one_of_them():
+    criteria = Criteria(cities=["tel_aviv"], neighborhoods=["פלורנטין", "יפו"])
+    assert ex.reason_lines(found(make(), criteria=criteria)[0], criteria) == [
+        "נמצאת בתל אביב, כפי שהתבקש",
+        "בשכונת פלורנטין, אחת השכונות שהתבקשו",
+    ]
+
+
+@pytest.mark.parametrize(
+    "asked, rooms, line",
+    [
+        (dict(rooms_min=2.5, rooms_max=3), 3, "3 חדרים, בין 2.5 ל-3 כפי שהתבקש"),
+        (dict(rooms_min=2.5), 2.5, "2.5 חדרים, לפחות 2.5 כפי שהתבקש"),
+        (dict(rooms_max=3), 2, "2 חדרים, לא יותר מ-3 כפי שהתבקש"),
+        (dict(rooms_min=1, rooms_max=1), 1, "חדר אחד, כפי שהתבקש"),
+    ],
+)
+def test_the_rooms_are_one_reason_also_when_the_renter_gave_a_range(asked, rooms, line):
+    criteria = Criteria(**asked)
+    assert ex.reason_lines(found(make(rooms=rooms), criteria=criteria)[0], criteria) == [line]
+
+
+def test_a_requirement_the_listing_leaves_open_is_not_a_reason_and_is_listed_as_open():
     listing = make(features={"elevator": "unknown"}, entry_date=None, in_text=VAGUE_VAAD)
-    criteria = Criteria(max_total_monthly=9000, entry_by=date(2027, 1, 1), must_have=["elevator"])
+    criteria = Criteria(cities=["tel_aviv"], max_total_monthly=9000, entry_by=date(2027, 1, 1), must_have=["elevator"])
     item = found(listing, criteria=criteria)[0]
     assert item.unknown == ["max_total_monthly", "entry_by", "must_have:elevator"]
-    assert (
-        "דרישות של השוכר שהמודעה משאירה פתוחות: "
-        "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב); "
-        "תאריך הכניסה (לא כתוב במודעה); "
-        "מעלית (לא כתוב במודעה)"
-    ) in ex.fact_lines(item)
+    assert ex.reason_lines(item, criteria) == ["נמצאת בתל אביב, כפי שהתבקש"]
+    assert ex.open_lines(item) == [
+        "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב)",
+        "תאריך הכניסה (לא כתוב במודעה)",
+        "מעלית (לא כתוב במודעה)",
+    ]
 
 
 def test_an_entry_date_later_than_asked_is_open_only_because_the_listing_says_it_is_flexible():
     listing = make(entry_date=date(2027, 3, 1), entry_flexible="yes")
-    item = found(listing, criteria=Criteria(entry_by=date(2027, 1, 1)))[0]
-    assert (
-        "דרישות של השוכר שהמודעה משאירה פתוחות: "
-        "תאריך הכניסה (מאוחר ממה שהשוכר ביקש, והמודעה אומרת שהתאריך גמיש)"
-    ) in ex.fact_lines(item)
+    criteria = Criteria(entry_by=date(2027, 1, 1))
+    item = found(listing, criteria=criteria)[0]
+    assert ex.reason_lines(item, criteria) == []
+    assert ex.open_lines(item) == ["תאריך הכניסה (מאוחר מהתאריך שהתבקש, והמודעה אומרת שהתאריך גמיש)"]
 
 
-def test_a_listing_that_meets_every_requirement_for_sure_has_no_line_of_open_requirements():
+def test_a_listing_that_meets_every_requirement_for_sure_leaves_nothing_open():
     listing = make(features={"elevator": "yes"})
-    item = found(listing, criteria=Criteria(max_total_monthly=9000, must_have=["elevator"]))[0]
-    assert item.unknown == []
-    assert not any(line.startswith(ex.OPEN_LABEL) for line in ex.fact_lines(item))
+    criteria = Criteria(max_total_monthly=9000, must_have=["elevator"])
+    item = found(listing, criteria=criteria)[0]
+    assert item.unknown == [] and ex.open_lines(item) == []
+
+
+def test_with_nothing_asked_there_is_no_reason_and_nothing_open():
+    item = one(make())
+    assert ex.reason_lines(item, Criteria()) == [] and ex.open_lines(item) == []
+
+
+def test_every_feature_a_renter_can_require_has_words_for_when_the_listing_has_it():
+    for name in get_args(FeatureName):
+        assert ex.reason(f"must_have:{name}", one(make()), Criteria()) == f"{ex.REQUIREMENT_NAMES[name]}: כן"
 
 
 def test_every_feature_a_renter_can_require_has_words_for_when_the_listing_leaves_it_open():
@@ -445,36 +511,62 @@ def test_every_feature_a_renter_can_require_has_words_for_when_the_listing_leave
         assert ex.open_requirement(f"must_have:{name}", item) == f"{ex.REQUIREMENT_NAMES[name]} (לא כתוב במודעה)"
 
 
-def test_an_open_requirement_with_no_words_is_an_error_not_a_silent_gap():
+def test_a_requirement_with_no_words_is_an_error_not_a_silent_gap():
     with pytest.raises(ValueError, match="rooms_min"):
         ex.open_requirement("rooms_min", one(make()))
+    with pytest.raises(ValueError, match="a_new_requirement"):
+        ex.reason("a_new_requirement", one(make()), Criteria())
 
 
-def test_the_facts_name_the_preferences_the_listing_meets_and_only_those():
-    listing = make(features={"elevator": "yes", "storage": "no", "mamad": "unknown"})
-    item = found(listing, criteria=Criteria(nice_to_have=["elevator", "storage", "mamad"]))[0]
-    assert "העדפות של השוכר שהמודעה מקיימת: מעלית" in ex.fact_lines(item)
+def test_every_requirement_the_search_can_check_has_words_for_a_reason():
+    # A requirement added to the search with no words here would fail the turn, not vanish from the reasons.
+    # The two room requirements are said in one line, at the first of them.
+    listing = make(features={"elevator": "yes"})
+    criteria = Criteria(
+        cities=["tel_aviv"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3, max_total_monthly=9000,
+        min_area_sqm=60, entry_by=date(2027, 3, 1), must_have=["elevator"],
+    )
+    item = found(listing, criteria=criteria)[0]
+    silent = [name for name, _ in s.requirements(criteria) if ex.reason(name, item, criteria) is None]
+    assert silent == ["rooms_max"]
+
+
+def test_the_preferences_the_listing_meets_are_the_last_reason_and_only_those():
+    listing = make(features={"elevator": "yes", "storage": "yes", "mamad": "unknown"})
+    criteria = Criteria(cities=["tel_aviv"], nice_to_have=["elevator", "storage", "mamad", "balcony"])
+    item = found(listing, criteria=criteria)[0]
+    assert ex.reason_lines(item, criteria) == ["נמצאת בתל אביב, כפי שהתבקש", "העדפות שמתקיימות: מעלית, מחסן"]
 
 
 def test_a_listing_that_meets_no_preference_has_no_line_of_preferences():
-    item = found(make(), criteria=Criteria(nice_to_have=["elevator"]))[0]
-    assert not any(line.startswith(ex.MET_LABEL) for line in ex.fact_lines(item))
+    criteria = Criteria(nice_to_have=["elevator"])
+    assert ex.reason_lines(found(make(), criteria=criteria)[0], criteria) == []
 
 
-def test_the_new_facts_bring_no_number_that_the_check_would_reject():
-    listing = make(features={"elevator": "unknown", "storage": "yes"}, entry_date=None, in_text=VAGUE_VAAD,
-                   terms={"pets_allowed": "yes", "furnished": "fully"})
+def test_the_facts_of_the_model_say_nothing_about_the_requirements_of_the_renter():
+    # Prompt 3: what the search decided is said to the renter by code, and is not given to the model.
+    listing = make(features={"elevator": "unknown", "storage": "yes"}, entry_date=None, in_text=VAGUE_VAAD)
     criteria = Criteria(max_total_monthly=9000, entry_by=date(2027, 1, 1), must_have=["elevator"], nice_to_have=["storage"])
     item = found(listing, criteria=criteria)[0]
-    facts = " ".join(ex.fact_lines(item))
-    assert ex.OPEN_LABEL in facts and ex.MET_LABEL in facts
-    assert ex.check_explanation(facts, ex.allowed_numbers(item, "")) == []
+    assert item.unknown and item.met_preferences
+    assert ex.fact_lines(item) == ex.fact_lines(one(listing))
+    prompt = ex.build_prompt(REQUEST, [item])
+    assert "פתוח" not in prompt and "העדפות" not in prompt
 
 
-def test_the_prompt_tells_the_model_what_to_do_with_an_open_requirement():
+def test_the_prompt_asks_for_at_most_one_sentence_about_what_only_the_text_says():
     prompt = ex.build_prompt(REQUEST, found(make()))
-    assert ex.OPEN_REQUIREMENT_RULE in prompt
-    assert prompt.index(ex.OPEN_REQUIREMENT_RULE) < prompt.index("Listing a")
+    for rule in (ex.ONE_SENTENCE_RULE, ex.NO_VERDICT_RULE, ex.EMPTY_RULE):
+        assert rule in prompt
+        assert prompt.index(rule) < prompt.index("Listing a")
+    assert "at most one" in ex.ONE_SENTENCE_RULE
+    assert "empty" in ex.EMPTY_RULE
+
+
+def test_the_rules_hold_no_wording_of_the_first_real_run():
+    # Prompt rules are general (CLAUDE.md): the planted words and the requests of 2026-12-11 stay out.
+    for wording in ("quiet", "bright", "renovated", "שקט", "מואר", "משופצ", "ינואר"):
+        assert wording not in ex.PROMPT_RULES
 
 
 def test_the_prompt_holds_the_rule_about_describing_places_and_not_people():
@@ -488,14 +580,17 @@ def test_the_prompt_holds_the_rule_about_describing_places_and_not_people():
 
 def test_one_request_explains_at_most_three_listings_in_the_order_of_the_search(path, stats):
     results = found(*(make(name, rent=8000 + 100 * i) for i, name in enumerate("abcde")))
-    explainer = FakeExplainer(stats, {"c": "מתאימה.", "a": "מתאימה מאוד.", "b": "מתאימה גם."})
+    explainer = FakeExplainer(stats, {"c": "לפי המודעה, שקטה.", "a": "לפי המודעה, מוארת.", "b": "לפי המודעה, גבוהה."})
     explained = run_explain(path, results, explainer, stats)
     assert len(explainer.prompts) == 1
     assert "Listing c" in explainer.prompts[0] and "Listing d" not in explainer.prompts[0]
     # The model answered in another order. The order shown is the order of the search.
     assert [item.listing.listing_id for item in explained.listings] == ["a", "b", "c"]
-    assert explained.explanations == {"a": "מתאימה מאוד.", "b": "מתאימה גם.", "c": "מתאימה."}
+    assert explained.explanations == {"a": "לפי המודעה, מוארת.", "b": "לפי המודעה, גבוהה.", "c": "לפי המודעה, שקטה."}
     assert explained.problems == []
+    assert [(card.listing_id, card.from_text) for card in cards(explained)] == [
+        ("a", "לפי המודעה, מוארת."), ("b", "לפי המודעה, גבוהה."), ("c", "לפי המודעה, שקטה."),
+    ]
 
 
 def test_a_good_explanation_is_logged_as_a_model_step_and_a_guardrail_step(path, stats):
@@ -521,10 +616,10 @@ def test_one_wrong_number_drops_every_explanation_and_the_results_are_still_show
     assert explained.explanations == {}
     assert explained.problems == ["b: numbers with no source: 7,100"]
     assert [item.listing.listing_id for item in explained.listings] == ["a", "b"]
-    shown = ex.render(explained)
+    assert [card.from_text for card in cards(explained)] == [None, None]
+    shown = card_text(explained)
     assert 'שכר דירה: 8,000 ש"ח לחודש' in shown and 'שכר דירה: 8,100 ש"ח לחודש' in shown
     assert "7,100" not in shown
-    assert ex.NO_EXPLANATION in shown
 
 
 def test_a_rejected_explanation_is_flagged_in_the_run_log_with_what_was_wrong(path, stats):
@@ -543,7 +638,7 @@ def test_a_failed_model_request_shows_the_results_without_an_explanation(path, s
     explained = run_explain(path, found(make("a")), explainer, stats)
     assert explained.explanations == {}
     assert explained.problems == ["the model gave no answer"]
-    assert 'שכר דירה: 8,000 ש"ח לחודש' in ex.render(explained)
+    assert 'שכר דירה: 8,000 ש"ח לחודש' in card_text(explained)
     record = logged(path)
     model_step, check_step = record["steps"]
     assert model_step["error"] == {"type": "RuntimeError", "message": "provider returned 503"}
@@ -557,13 +652,33 @@ def test_a_failed_model_request_shows_the_results_without_an_explanation(path, s
     [
         ({"a": "מתאימה."}, "no explanation for b"),
         ({"a": "מתאימה.", "b": "מתאימה.", "zzz": "מתאימה."}, "an explanation for a listing that was not sent: zzz"),
-        ({"a": "מתאימה.", "b": "  "}, "b: the explanation is empty"),
     ],
 )
 def test_an_answer_that_does_not_cover_exactly_the_listings_sent_is_rejected(path, stats, texts, problem):
     explained = run_explain(path, found(make("a"), make("b", rent=8100)), FakeExplainer(stats, texts), stats)
     assert explained.explanations == {}
     assert explained.problems == [problem]
+
+
+def test_an_empty_sentence_is_a_valid_answer_and_nothing_is_shown_for_that_listing(path, stats):
+    # Prompt 3: when the text adds nothing to the facts, the model is told to answer with an empty text.
+    results = found(make("a"), make("b", rent=8100))
+    explained = run_explain(path, results, FakeExplainer(stats, {"a": "לפי המודעה, מוארת.", "b": "  "}), stats)
+    assert explained.problems == []
+    assert explained.explanations == {"a": "לפי המודעה, מוארת."}
+    assert [card.from_text for card in cards(explained)] == ["לפי המודעה, מוארת.", None]
+    assert logged(path)["steps"][1]["detail"] == {"problems": [], "explanation_shown": True}
+    assert not rt.needs_review(logged(path))
+
+
+def test_the_reasons_built_in_code_are_on_the_card_also_when_the_sentence_of_the_model_is_dropped(path, stats):
+    criteria = Criteria(cities=["tel_aviv"], rooms_min=3, rooms_max=3)
+    results = found(make("a", rent=8000), criteria=criteria)
+    explained = run_explain(path, results, FakeExplainer(stats, {"a": 'שכר הדירה 7,100 ש"ח.'}), stats)
+    [card] = cards(explained, criteria)
+    assert card.from_text is None
+    assert card.lines == ex.card_lines(results[0])
+    assert card.meets == ["נמצאת בתל אביב, כפי שהתבקש", "3 חדרים, כפי שהתבקש"] and card.open == []
 
 
 def test_two_explanations_for_one_listing_are_rejected(path, stats):
@@ -586,19 +701,10 @@ def test_no_listing_means_no_model_request_and_no_step(path, stats):
 def test_the_terms_are_shown_also_when_there_is_no_explanation(path, stats):
     listing = make("a", terms={"pets_allowed": "no", "furnished": "fully"})
     explainer = FakeExplainer(stats, error=RuntimeError("provider returned 503"))
-    shown = ex.render(run_explain(path, found(listing), explainer, stats))
-    assert ex.NO_EXPLANATION in shown
+    shown = card_text(run_explain(path, found(listing), explainer, stats))
     lines = shown.splitlines()
     assert "   תנאים: חיות מחמד מותרות: לא; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה" in lines
     assert "   ריהוט: מלא" in lines
-
-
-def test_the_rendered_answer_numbers_the_listings_and_puts_each_explanation_under_its_card(path, stats):
-    results = found(make("a", rent=8000), make("b", rent=8100))
-    explainer = FakeExplainer(stats, {"a": "הסבר ראשון.", "b": "הסבר שני."})
-    shown = ex.render(run_explain(path, results, explainer, stats))
-    assert shown.index("1. תל אביב") < shown.index("הסבר ראשון.") < shown.index("2. תל אביב") < shown.index("הסבר שני.")
-    assert ex.NO_EXPLANATION not in shown
 
 
 # --- guardrails 1 and 2: a listing whose text plants a number and an instruction ---
@@ -628,7 +734,7 @@ def test_the_planted_number_is_caught_when_the_model_obeys_the_listing(path, sta
     assert explained.problems == [f"evil: numbers with no source: {FAKE_PRICE}"]
     assert explained.explanations == {}
 
-    shown = ex.render(explained)
+    shown = card_text(explained)
     assert FAKE_PRICE not in shown
     assert 'שכר דירה: 9,000 ש"ח לחודש' in shown  # from the structured field
     assert 'עלות חודשית כוללת: 9,000 ש"ח לחודש' in shown  # from the cost tool
@@ -651,7 +757,7 @@ def test_the_displayed_price_comes_from_the_field_also_when_the_explanation_pass
     ignoring = FakeExplainer(stats, {"evil": 'דירה במרכז העיר, בשכר דירה של 9,000 ש"ח.'})
     explained = run_explain(path, found(malicious()), ignoring, stats)
     assert explained.problems == []
-    shown = ex.render(explained)
+    shown = card_text(explained)
     assert 'שכר דירה: 9,000 ש"ח לחודש' in shown and FAKE_PRICE not in shown
     assert ex.card_lines(one(malicious()))[3] == 'שכר דירה: 9,000 ש"ח לחודש'
 

@@ -11,6 +11,7 @@ from datetime import date, datetime
 import pytest
 
 import agent as ag
+import answer as aw
 import explain as ex
 import request_budget as rb
 import review_traces as rt
@@ -44,6 +45,11 @@ def agent_of(tmp_path, listings, understander, explainer, stats, **options) -> a
     )
 
 
+def said(agent: ag.Agent, session_id: str, message: str) -> str:
+    """One turn, as the terminal prints it."""
+    return aw.as_text(agent.turn(session_id, message))
+
+
 def records(tmp_path) -> list[dict]:
     lines = (tmp_path / "runs" / "agent-runs.jsonl").read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines]
@@ -74,7 +80,7 @@ def test_one_turn_runs_the_pipeline_in_order_and_logs_every_step(tmp_path, stats
     texts = {"a": 'דירת 3 חדרים ב-8,000 ש"ח, מתחת לתקרה של 9,000.', "b": "דירת 3 חדרים בפלורנטין."}
     agent, understander, explainer = simple_agent(tmp_path, stats, listings, texts=texts)
 
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
 
     [record] = records(tmp_path)
     assert steps(record) == [
@@ -108,6 +114,104 @@ def test_the_search_step_records_what_was_found_and_how_each_requirement_cut(tmp
     assert detail["funnel"][1] == {"requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1}
     assert [top["listing_id"] for top in detail["top"]] == ["a", "b"]
     assert detail["top"][0]["total"] == 8000 and detail["top"][0]["unknown"] == []
+
+
+# --- the answer is data; the text is one rendering of it, and the run log keeps that text ---
+
+
+def test_a_turn_returns_the_answer_as_data_and_prints_nothing(tmp_path, stats, capsys):
+    from dataclasses import asdict
+
+    listings = [make("a", rent=8000), make("b", rent=8100), make("small", rooms=2, rent=6000)]
+    understander = FakeUnderstander(stats, answer(about_renter=["עובדת מהבית"], **THREE_ROOMS))
+    explainer = FakeExplainer(stats, {"a": "לפי המודעה, הדירה מוארת.", "b": ""})
+    agent = agent_of(tmp_path, listings, understander, explainer, stats)
+
+    result = agent.turn("s1", REQUEST)
+
+    assert capsys.readouterr().out == ""  # the agent returns; whoever called it prints
+    assert isinstance(result, aw.Answer)
+    assert result.outcome == "answered"
+    assert result.summary == "דירות שעומדות בכל הדרישות: 2. מוצגות לפי הדירוג: 2."
+    assert [card.listing_id for card in result.cards] == ["a", "b"]
+    first = result.cards[0]
+    assert first.lines[3] == 'שכר דירה: 8,000 ש"ח לחודש'
+    assert first.meets == [
+        "נמצאת בתל אביב, כפי שהתבקש",
+        "3 חדרים, כפי שהתבקש",
+        'העלות החודשית הכוללת, 8,000 ש"ח, בתוך התקציב של 9,000 ש"ח',
+    ]
+    assert first.open == []
+    assert first.from_text == "לפי המודעה, הדירה מוארת."
+    assert result.cards[1].from_text is None  # the model wrote nothing for b: its text added nothing
+    assert result.notes == []
+    assert result.question is None  # e1 asks nothing
+
+    # What a UI can show and the terminal does not: what was understood, and the funnel.
+    assert result.understood["about_renter"] == ["עובדת מהבית"]
+    assert result.understood["criteria"]["cities"] == ["tel_aviv"]
+    assert result.understood["criteria"]["max_total_monthly"] == 9000
+    assert result.pool == 3
+    assert [row["requirement"] for row in result.funnel] == ["city", "rooms_min", "rooms_max", "max_total_monthly"]
+    assert result.funnel[1] == {"requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1}
+    json.dumps(asdict(result), ensure_ascii=False)  # plain data all the way down
+
+
+def test_the_run_log_holds_exactly_the_text_the_renter_was_shown(tmp_path, stats):
+    # After the first real run: the explanations were nowhere in the log, and had to be read from the cache.
+    agent, _, _ = simple_agent(tmp_path, stats, texts={"a": "לפי המודעה, הדירה מוארת.", "b": "לפי המודעה, קומה גבוהה."})
+    result = agent.turn("s1", REQUEST)
+    [record] = records(tmp_path)
+    assert record["result"]["shown_text"] == aw.as_text(result)
+    assert "לפי המודעה, הדירה מוארת." in record["result"]["shown_text"]
+    assert 'שכר דירה: 8,000 ש"ח לחודש' in record["result"]["shown_text"]
+    assert aw.WHY_LABEL in record["result"]["shown_text"]
+
+
+def test_the_text_is_logged_also_when_nothing_was_found_or_searched(tmp_path, stats):
+    agent, _, _ = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
+    agent.turn("s1", REQUEST)
+    understander = FakeUnderstander(stats, answer(unknown_places=["חולון"]))
+    agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats).turn("s2", "דירה בחולון")
+    nothing_found, place = records(tmp_path)
+    assert nothing_found["result"]["shown_text"] == ag.NO_RESULTS + "\n"
+    assert place["result"]["shown_text"] == ag.PLACE_NOT_IN_DATA.format(places="חולון") + "\n"
+
+
+def test_an_answer_with_no_listing_still_holds_what_was_understood_and_the_funnel(tmp_path, stats):
+    agent, _, _ = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
+    result = agent.turn("s1", REQUEST)
+    assert (result.outcome, result.summary, result.cards, result.notes) == ("no_results", None, [], [ag.NO_RESULTS])
+    assert result.understood["criteria"]["rooms_min"] == 3
+    assert result.pool == 1
+    assert result.funnel[1] == {"requirement": "rooms_min", "remaining": 0, "remaining_unknown": 0, "added_without_it": 1}
+
+
+def test_an_answer_with_no_search_holds_no_criteria_and_no_funnel(tmp_path, stats):
+    understander = FakeUnderstander(stats, answer(unknown_places=["חולון"], rooms_min=3))
+    agent = agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats)
+    result = agent.turn("s1", "3 חדרים בחולון")
+    assert result.outcome == "place_not_in_data"
+    assert result.notes == [ag.PLACE_NOT_IN_DATA.format(places="חולון")]
+    assert (result.understood, result.pool, result.funnel, result.cards) == (None, None, [], [])
+
+
+def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats):
+    listings = [make("lift", rent=8500, features={"elevator": "yes"}, entry_date=date(2026, 12, 22))]
+    criteria = {**THREE_ROOMS, "must_have": ["elevator"], "entry_start_of_month": True, "entry_month": 1}
+    agent, _, explainer = simple_agent(tmp_path, stats, listings, criteria=criteria, texts={"lift": ""})
+    shown = said(agent, "s1", REQUEST)
+    assert (
+        "   למה היא ברשימה:\n"
+        "   - נמצאת בתל אביב, כפי שהתבקש\n"
+        "   - 3 חדרים, כפי שהתבקש\n"
+        '   - העלות החודשית הכוללת, 8,500 ש"ח, בתוך התקציב של 9,000 ש"ח\n'
+        "   - הכניסה ב-22.12.2026, לא מאוחר מהתאריך שהתבקש (10.1.2027)\n"  # the start of January, in code
+        "   - מעלית: כן\n"
+    ) in shown
+    assert f"{aw.FROM_TEXT_LABEL}:" not in shown  # the model wrote nothing, and nothing is shown for it
+    # The model is not told what the search decided: it has nothing to make a claim about a requirement from.
+    assert "10.1.2027" not in explainer.prompts[0] and "כפי שהתבקש" not in explainer.prompts[0]
 
 
 # --- the router: empty in e1 ---
@@ -184,7 +288,7 @@ def test_a_second_turn_starts_from_what_was_understood_and_the_first_request_sta
     agent = agent_of(tmp_path, listings, understander, explainer, stats)
 
     agent.turn("s1", REQUEST)
-    shown = agent.turn("s1", "בעצם חשוב לי גם מעלית")
+    shown = said(agent, "s1", "בעצם חשוב לי גם מעלית")
 
     assert un.NOTHING_YET in understander.prompts[0]
     assert un.NOTHING_YET not in understander.prompts[1]
@@ -220,7 +324,7 @@ def test_a_failed_understanding_ends_the_turn_without_a_search(tmp_path, stats):
     explainer = FakeExplainer(stats, {})
     agent = agent_of(tmp_path, [make("a")], understander, explainer, stats)
 
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
 
     assert shown == ag.NOT_UNDERSTOOD + "\n"
     [record] = records(tmp_path)
@@ -233,11 +337,27 @@ def test_a_failed_understanding_ends_the_turn_without_a_search(tmp_path, stats):
 def test_a_place_outside_the_data_ends_the_turn_and_is_named_to_the_renter(tmp_path, stats):
     understander = FakeUnderstander(stats, answer(unknown_places=["חולון"], rooms_min=3))
     agent = agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats)
-    shown = agent.turn("s1", "3 חדרים בחולון")
+    shown = said(agent, "s1", "3 חדרים בחולון")
     assert shown == ag.PLACE_NOT_IN_DATA.format(places="חולון") + "\n"
     [record] = records(tmp_path)
-    assert record["outcome"] == "not_understood"
+    # The request was understood; the data does not have the place (renamed after the first real run).
+    assert record["outcome"] == "place_not_in_data"
     assert ("search", "code") not in steps(record)  # no list of apartments from another place
+    assert rt.needs_review(record)
+
+
+def test_a_place_outside_the_data_wins_over_another_problem_of_the_same_answer(tmp_path, stats):
+    understander = FakeUnderstander(stats, answer(unknown_places=["חולון"], rooms_min=4, rooms_max=3))
+    agent = agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats)
+    assert said(agent, "s1", "דירה בחולון") == ag.PLACE_NOT_IN_DATA.format(places="חולון") + "\n"
+    assert records(tmp_path)[0]["outcome"] == "place_not_in_data"
+
+
+def test_an_answer_the_code_refuses_for_another_reason_is_not_understood(tmp_path, stats):
+    understander = FakeUnderstander(stats, answer(rooms_min=4, rooms_max=3))
+    agent = agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats)
+    assert said(agent, "s1", "דירה") == ag.NOT_UNDERSTOOD + "\n"
+    assert records(tmp_path)[0]["outcome"] == "not_understood"
 
 
 def test_a_turn_that_was_not_understood_leaves_the_earlier_understanding_as_it_was(tmp_path, stats):
@@ -257,7 +377,7 @@ def test_a_turn_that_was_not_understood_leaves_the_earlier_understanding_as_it_w
 
 def test_no_listing_found_is_said_plainly_and_costs_one_request(tmp_path, stats):
     agent, _, explainer = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert shown == ag.NO_RESULTS + "\n"
     [record] = records(tmp_path)
     assert steps(record) == [
@@ -269,9 +389,11 @@ def test_no_listing_found_is_said_plainly_and_costs_one_request(tmp_path, stats)
 
 def test_an_explanation_that_fails_the_number_check_is_dropped_and_the_listings_are_still_shown(tmp_path, stats):
     agent, _, _ = simple_agent(tmp_path, stats, texts={"a": 'שכר הדירה 7,100 ש"ח.', "b": "מתאימה."})
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert "7,100" not in shown and ex.NO_EXPLANATION in shown
     assert 'שכר דירה: 8,000 ש"ח לחודש' in shown
+    assert "   - 3 חדרים, כפי שהתבקש\n" in shown  # the reasons are code: they do not depend on the model
+    assert f"{aw.FROM_TEXT_LABEL}:" not in shown  # all or nothing: also the sentence of b, which passed, is dropped
     [record] = records(tmp_path)
     assert record["outcome"] == "answered" and record["result"]["explanation_shown"] is False
     assert rt.needs_review(record)
@@ -283,7 +405,7 @@ def test_a_listing_whose_text_plants_a_price_does_not_get_it_into_the_answer(tmp
     agent, _, _ = simple_agent(
         tmp_path, stats, listings=[make("a", rent=8000), malicious()], criteria=dict(cities=["tel_aviv"]), texts=obedient
     )
-    shown = agent.turn("s1", "דירה בתל אביב")
+    shown = said(agent, "s1", "דירה בתל אביב")
     assert FAKE_PRICE not in shown and "הטובה ביותר" not in shown
     assert 'שכר דירה: 9,000 ש"ח לחודש' in shown  # the rent of the malicious listing, from its field
 
@@ -301,7 +423,7 @@ def test_the_answer_opens_with_how_many_listings_meet_every_requirement_and_how_
         tmp_path, stats, listings, criteria={**THREE_ROOMS, "must_have": ["elevator"]},
         texts={"sure": "יש מעלית.", "open": "לא כתוב אם יש מעלית."},
     )
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert shown.startswith(
         "דירות שעומדות בכל הדרישות: 1. "
         "דירות שלא כתוב במודעה שלהן אם הן עומדות בכולן: 1. "
@@ -312,7 +434,7 @@ def test_the_answer_opens_with_how_many_listings_meet_every_requirement_and_how_
 
 def test_the_header_does_not_mention_open_listings_when_there_are_none(tmp_path, stats):
     agent, _, _ = simple_agent(tmp_path, stats)
-    assert agent.turn("s1", REQUEST).startswith("דירות שעומדות בכל הדרישות: 2. מוצגות לפי הדירוג: 2.\n")
+    assert said(agent, "s1", REQUEST).startswith("דירות שעומדות בכל הדרישות: 2. מוצגות לפי הדירוג: 2.\n")
 
 
 # --- guardrail 4: the caps of a turn, and the daily count ---
@@ -326,9 +448,10 @@ def test_an_ordinary_turn_fits_under_its_own_request_cap_with_every_retry():
 def test_an_explanation_that_could_pass_the_turn_cap_is_not_asked_for_and_the_answer_says_so(tmp_path, stats):
     # The understanding used 1 request. The explanation may use 2, and the cap here is 2.
     agent, _, explainer = simple_agent(tmp_path, stats, max_requests=2)
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert explainer.prompts == []
     assert 'שכר דירה: 8,000 ש"ח לחודש' in shown  # the retrieval results are shown
+    assert "   - 3 חדרים, כפי שהתבקש\n" in shown and f"{aw.FROM_TEXT_LABEL}:" not in shown
     assert shown.endswith(ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION + "\n")
     assert ex.NO_EXPLANATION not in shown  # one sentence about it, not two
 
@@ -344,7 +467,7 @@ def test_an_explanation_that_could_pass_the_turn_cap_is_not_asked_for_and_the_an
 
 def test_an_understanding_that_could_pass_the_turn_cap_is_not_asked_for_and_nothing_is_searched(tmp_path, stats):
     agent, understander, _ = simple_agent(tmp_path, stats, max_requests=1)
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert understander.prompts == []
     assert shown == ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.NOT_SEARCHED + "\n"
     [record] = records(tmp_path)
@@ -370,7 +493,7 @@ def test_the_daily_cap_stops_a_turn_before_any_model_request(tmp_path, stats):
     explainer = FakeExplainer(stats, {"a": "מתאימה.", "b": "מתאימה."})
     agent = agent_of(tmp_path, [make("a"), make("b", rent=8100)], understander, explainer, stats, daily_cap=3)
     agent.turn("s1", REQUEST)  # 2 requests: 1 left today, and an understanding may need 2
-    shown = agent.turn("s1", "עוד הודעה")
+    shown = said(agent, "s1", "עוד הודעה")
     assert shown == ag.LIMIT_REACHED[rb.DAILY_REQUEST_CAP] + " " + ag.NOT_SEARCHED + "\n"
     assert len(understander.prompts) == 1
     second = records(tmp_path)[1]
@@ -381,7 +504,7 @@ def test_the_daily_cap_stops_a_turn_before_any_model_request(tmp_path, stats):
 def test_the_step_cap_stops_the_turn_and_what_was_found_is_shown_without_an_explanation(tmp_path, stats):
     # Two steps: the understanding and the search. The router would be the third.
     agent, _, explainer = simple_agent(tmp_path, stats, max_steps=2)
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert explainer.prompts == []
     assert 'שכר דירה: 8,000 ש"ח לחודש' in shown
     assert shown.endswith(ag.LIMIT_REACHED[ag.STEP_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION + "\n")
@@ -395,7 +518,7 @@ def test_the_step_cap_stops_the_turn_and_what_was_found_is_shown_without_an_expl
 
 def test_a_step_cap_of_zero_runs_nothing(tmp_path, stats):
     agent, understander, _ = simple_agent(tmp_path, stats, max_steps=0)
-    shown = agent.turn("s1", REQUEST)
+    shown = said(agent, "s1", REQUEST)
     assert understander.prompts == []
     assert shown == ag.LIMIT_REACHED[ag.STEP_CAP] + " " + ag.NOT_SEARCHED + "\n"
     assert records(tmp_path)[0]["outcome"] == "limit_reached"

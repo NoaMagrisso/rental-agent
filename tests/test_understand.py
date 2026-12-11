@@ -23,7 +23,7 @@ LOCATIONS = {
 NOTHING = dict(
     cities=[], neighborhoods=[], unknown_places=[], rooms_min=None, rooms_max=None, max_total_monthly=None,
     budget_includes_arnona=False, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
-    entry_year=None, must_have=[], nice_to_have=[], free_text=None,
+    entry_year=None, entry_start_of_month=False, must_have=[], nice_to_have=[], free_text=None,
 )
 
 
@@ -98,7 +98,9 @@ def test_the_model_reports_every_field_the_search_reads():
     reported = set(un.RequestCriteria.model_fields)
     read_by_search = set(Criteria.model_fields)
     assert read_by_search - reported == {"entry_by"}  # the date is built in code from the parts below
-    assert reported - read_by_search == {"unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year"}
+    assert reported - read_by_search == {
+        "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year", "entry_start_of_month",
+    }
 
 
 def test_every_field_must_be_answered_so_not_said_is_written_on_purpose():
@@ -146,6 +148,23 @@ def test_a_month_with_no_day_means_until_the_end_of_that_month():
     assert criteria_of(entry_month=2, entry_year=2028).entry_by == date(2028, 2, 29)  # a leap year
 
 
+def test_the_start_of_a_month_means_until_the_10th_of_that_month():
+    # Noa's decision after the first real run (2026-12-11). The model reports that the renter said
+    # "the start of the month"; the day is set here, in code.
+    assert un.START_OF_MONTH_DAY == 10
+    assert criteria_of(entry_start_of_month=True, entry_month=1, entry_year=2027).entry_by == date(2027, 1, 10)
+    assert criteria_of(entry_start_of_month=True, entry_month=2, entry_year=2028).entry_by == date(2028, 2, 10)
+
+
+def test_the_start_of_a_month_with_no_year_is_the_next_such_date_from_today():
+    assert criteria_of(entry_start_of_month=True, entry_month=1).entry_by == date(2027, 1, 10)
+    assert criteria_of(entry_start_of_month=True, entry_month=12).entry_by == date(2027, 12, 10)  # the 10th has passed
+
+
+def test_a_month_with_no_day_and_no_start_stays_the_end_of_the_month():
+    assert criteria_of(entry_start_of_month=False, entry_month=1).entry_by == date(2027, 1, 31)
+
+
 def test_a_date_with_no_year_is_the_next_such_date_from_today():
     assert criteria_of(entry_month=1).entry_by == date(2027, 1, 31)  # January has passed this year
     assert criteria_of(entry_month=12).entry_by == date(2026, 12, 31)  # this month is not over
@@ -172,6 +191,9 @@ def test_no_entry_date_said_means_no_requirement():
         (dict(entry_year=2027), "an entry day or year with no month"),
         (dict(entry_day=30, entry_month=2, entry_year=2027), "not a date: day 30, month 2, year 2027"),
         (dict(entry_immediate=True, entry_month=3), "both an immediate entry and an entry date"),
+        (dict(entry_immediate=True, entry_start_of_month=True), "both an immediate entry and an entry date"),
+        (dict(entry_start_of_month=True), "the start of a month with no month"),
+        (dict(entry_start_of_month=True, entry_month=1, entry_day=1), "both the start of a month and an entry day"),
     ],
 )
 def test_entry_parts_that_do_not_make_a_date_are_refused(parts, problem):
@@ -252,6 +274,35 @@ def test_the_prompt_holds_the_rule_that_people_are_never_a_search_field():
     assert prompt.index(un.FAIRNESS_RULE) < prompt.index(un.TEXT_OPEN)
 
 
+def test_prompt_3_holds_the_three_rules_decided_after_the_first_real_run():
+    prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
+    for rule in (un.RENTER_FACT_RULE, un.FREE_TEXT_RULE, un.ENTRY_DATE_RULE):
+        assert rule in prompt
+        assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
+    assert un.UNDERSTAND_PROMPT_VERSION == 3
+
+
+def test_a_fact_about_the_renter_is_told_to_go_to_the_profile_only():
+    assert "profile only" in un.RENTER_FACT_RULE
+    assert "must_have" in un.RENTER_FACT_RULE and "nice_to_have" in un.RENTER_FACT_RULE
+
+
+def test_the_free_text_rule_keeps_costs_and_terms_out():
+    for word in ("soft", "cost", "term"):
+        assert word in un.FREE_TEXT_RULE
+
+
+def test_the_entry_date_rule_tells_the_model_to_leave_a_day_or_a_year_the_renter_did_not_write():
+    for field in ("entry_day", "entry_year", "entry_start_of_month"):
+        assert field in un.ENTRY_DATE_RULE
+
+
+def test_the_rules_hold_no_wording_of_the_requests_of_the_first_real_run():
+    # Prompt rules are general (CLAUDE.md). The requests of 2026-12-11 are test material from now on.
+    for wording in ("כלב", "כולל ועד", "תחילת ינואר", "dog"):
+        assert wording not in un.PROMPT_RULES
+
+
 def test_the_streets_are_not_in_the_prompt():
     # A renter is asked about cities and neighborhoods; a street is not a requirement the search reads.
     assert "ויטל" not in un.build_prompt("דירה", None, TODAY, LOCATIONS)
@@ -293,6 +344,8 @@ def test_an_answer_the_code_refuses_gives_no_criteria_and_is_flagged(path, stats
     check_step = logged(path)["steps"][1]
     assert check_step["detail"] == {"problems": ["a place that is not in the data: חולון"], "criteria": None}
     assert len(check_step["flags"]) == 1 and "חולון" in check_step["flags"][0]
+    # The request was understood; it is the place that the data does not have (the first real run, 2026-12-11).
+    assert "not understood" not in check_step["flags"][0]
     assert rt.needs_review(logged(path))
 
 

@@ -8,7 +8,12 @@
   renter's free words to the listing texts. The model never ranks.
 - route: the one decision point of the graph. In e1 it is empty: it always decides "continue",
   with no model request. In e2 a model decision replaces it (ask the renter, relax a requirement).
-- explain: one model request explains the top listings, and code checks every number (explain.py).
+- explain: code says why each of the top listings is in the list; one model request adds, for each,
+  at most one sentence about what only its text says, and code checks every number (explain.py).
+
+A turn returns an Answer (answer.py): the cards, what was understood, the funnel, and a question to
+the renter (always None in e1). The agent does not print. main() prints answer.as_text, and the run
+log keeps the same text, so a reviewer reads exactly what the renter was shown.
 
 Every step is written to the run log (run_log.py), one line per turn. Every line also holds the
 run manifest of the run (run_manifest.py): the commit, the configuration, and the previous run.
@@ -16,7 +21,7 @@ run manifest of the run (run_manifest.py): the commit, the configuration, and th
 Guardrail 4 (design 9.3), in request_budget.py: a cap on the steps of a turn (a step is one node
 of the graph), a cap on the model requests of a turn, and a daily count. A model step starts only
 if all its attempts fit under both request caps. When a cap stops the turn, the answer says so:
-before the search nothing is shown; after it, what was found is shown without an explanation.
+before the search nothing is shown; after it, what was found is shown without the model's sentences.
 
 What is kept between the turns of a conversation is the graph state, held in memory by the
 LangGraph checkpointer under the session id: the renter's messages and the last understanding.
@@ -48,6 +53,7 @@ from langgraph.runtime import Runtime
 
 import explain as ex
 import understand as un
+from answer import Answer, as_text
 from locations import KnownLocations
 from request_budget import DAILY_REQUEST_CAP, TURN_REQUEST_CAP, DailyCounter, TurnBudget
 from run_log import DEFAULT_PATH, RunLog
@@ -73,13 +79,16 @@ RETRY_STATUS_CODES = frozenset({503})
 CONTINUE = "continue"
 ROUTES = {CONTINUE: "explain"}
 
-# Why a turn ended before the pipeline did: one of these two, or a request cap of request_budget.py.
+# Why a turn ended before the pipeline did: one of these three, or a request cap of request_budget.py.
 UNDERSTANDING_FAILED = "understanding_failed"
+# The request was understood, and it names a place the data does not have. An outcome of its own
+# since the first real run (2026-12-11), where such a turn was logged as "not_understood".
+PLACE_OUTSIDE_THE_DATA = "place_not_in_data"
 STEP_CAP = "step_cap"
 
 LOGGED_TOP = 5  # the search step records this many listings from the top (the k of the planned evaluation)
 
-# Renter-facing Hebrew, impersonal. Written by Claude Code; Noa edits it after the first real run.
+# Renter-facing Hebrew, impersonal. Written by Claude Code; Noa edits it.
 NOT_UNDERSTOOD = "הבקשה לא הובנה הפעם, ולכן לא בוצע חיפוש. אפשר לנסות שוב, או לנסח אותה אחרת."
 PLACE_NOT_IN_DATA = "המקום שביקשת לא נמצא במאגר: {places}. לא בוצע חיפוש, כדי לא להציג דירות ממקום אחר."
 NO_RESULTS = "לא נמצאו דירות שעומדות בכל הדרישות."
@@ -89,7 +98,8 @@ LIMIT_REACHED = {
     STEP_CAP: "הגענו למספר הצעדים שמותר בתור אחד.",
 }
 NOT_SEARCHED = "לכן לא בוצע חיפוש."
-SHOWN_WITHOUT_EXPLANATION = "לכן התוצאות מוצגות בלי נימוק."
+# The reasons built in code are still shown; what is missing is the model's sentence about the text.
+SHOWN_WITHOUT_EXPLANATION = "לכן התוצאות מוצגות בלי המשפט מהטקסט של המודעה."
 
 
 class ConversationState(TypedDict, total=False):
@@ -111,7 +121,7 @@ class Turn:
     understood: Optional[un.Understood] = None
     result: Optional[SearchResult] = None
     explained: Optional[ex.Explained] = None
-    stopped: Optional[str] = None  # why the turn ended early: UNDERSTANDING_FAILED, or the cap that was reached
+    stopped: Optional[str] = None  # why the turn ended early: one of the reasons above, or the cap that was reached
 
 
 def search_detail(result: SearchResult, similarity_used: bool) -> dict:
@@ -150,27 +160,47 @@ def results_header(result: SearchResult, shown: int) -> str:
 
 
 def outcome_of(turn: Turn) -> str:
+    """How the turn ended, in the word the run log and the answer hold."""
     if turn.result is None:
-        return "not_understood" if turn.stopped == UNDERSTANDING_FAILED else "limit_reached"
+        if turn.stopped in (UNDERSTANDING_FAILED, PLACE_OUTSIDE_THE_DATA):
+            return "not_understood" if turn.stopped == UNDERSTANDING_FAILED else PLACE_OUTSIDE_THE_DATA
+        return "limit_reached"
     return "answered" if turn.result.found else "no_results"
 
 
-def answer_text(turn: Turn, locations: KnownLocations) -> str:
-    """What the renter is shown at the end of the turn. Built in code; only the explanations are model text."""
+def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
+    """What the turn gives back, as data (answer.Answer). Built in code; only Card.from_text is model text."""
+    outcome = outcome_of(turn)
     if turn.result is None:
-        if turn.stopped != UNDERSTANDING_FAILED:
-            return f"{LIMIT_REACHED[turn.stopped]} {NOT_SEARCHED}\n"
-        answer = turn.understood.understanding
-        outside = un.places_outside_the_data(answer.criteria, locations) if answer else []
-        return (PLACE_NOT_IN_DATA.format(places=", ".join(outside)) if outside else NOT_UNDERSTOOD) + "\n"
+        if turn.stopped == PLACE_OUTSIDE_THE_DATA:
+            outside = un.places_outside_the_data(turn.understood.understanding.criteria, locations)
+            return Answer(outcome, notes=[PLACE_NOT_IN_DATA.format(places=", ".join(outside))])
+        if turn.stopped == UNDERSTANDING_FAILED:
+            return Answer(outcome, notes=[NOT_UNDERSTOOD])
+        return Answer(outcome, notes=[f"{LIMIT_REACHED[turn.stopped]} {NOT_SEARCHED}"])
 
-    limit = f"{LIMIT_REACHED[turn.stopped]} {SHOWN_WITHOUT_EXPLANATION}" if turn.stopped else ""
+    criteria = turn.understood.criteria
+    answer = Answer(
+        outcome,
+        understood={
+            "criteria": criteria.model_dump(mode="json"),
+            "about_renter": list(turn.understood.understanding.profile.about_renter),
+        },
+        pool=turn.result.pool,
+        funnel=[asdict(row) for row in turn.result.funnel],
+    )
     if not turn.result.found:
-        return "\n\n".join(part for part in (NO_RESULTS, limit) if part) + "\n"
-    # A cap stopped the turn before the explanation: the listings found are shown as they are.
-    explained = turn.explained or ex.Explained(turn.result.found[: ex.MAX_LISTINGS], {}, [])
-    parts = [results_header(turn.result, len(explained.listings)), ex.render(explained).rstrip("\n"), limit]
-    return "\n\n".join(part for part in parts if part) + "\n"
+        answer.notes.append(NO_RESULTS)
+    else:
+        # A cap stopped the turn before the explanation: the listings found are shown with what code built.
+        explained = turn.explained or ex.Explained(turn.result.found[: ex.MAX_LISTINGS], {}, [])
+        answer.summary = results_header(turn.result, len(explained.listings))
+        answer.cards = ex.cards(explained, criteria)
+        if explained.problems:
+            answer.notes.append(ex.NO_EXPLANATION)
+    if turn.stopped:
+        answer.notes.append(f"{LIMIT_REACHED[turn.stopped]} {SHOWN_WITHOUT_EXPLANATION}")
+    return answer
 
 
 class Agent:
@@ -259,7 +289,9 @@ class Agent:
         )
         turn.budget.spent(self.stats["api_calls"] - before)
         if turn.understood.criteria is None:
-            turn.stopped = UNDERSTANDING_FAILED
+            answer = turn.understood.understanding
+            outside = un.places_outside_the_data(answer.criteria, self.locations) if answer else []
+            turn.stopped = PLACE_OUTSIDE_THE_DATA if outside else UNDERSTANDING_FAILED
             return {}  # the state keeps what was understood before this message
         return {
             "messages": state.get("messages", []) + [state["message"]],
@@ -297,8 +329,12 @@ class Agent:
 
     # --- one turn ---
 
-    def turn(self, session_id: str, message: str) -> str:
-        """Run one turn of a conversation and return what the renter is shown. Always writes one line to the run log."""
+    def turn(self, session_id: str, message: str) -> Answer:
+        """Run one turn of a conversation and return the answer as data. Always writes one line to the run log.
+
+        Nothing is printed here. The run log keeps the answer as the terminal renders it (as_text),
+        so the line holds the exact text a renter at the terminal was shown.
+        """
         number = self._turns[session_id] = self._turns.get(session_id, 0) + 1
         budget = TurnBudget(self.daily, self._max_steps, self._max_requests, self.daily_cap)
         with RunLog(self.log_path, session_id, number, message, manifest=self.manifest) as run:
@@ -308,14 +344,15 @@ class Agent:
                 {"configurable": {"thread_id": session_id}},
                 context=turn,
             )
-            text = answer_text(turn, self.locations)
+            answer = build_answer(turn, self.locations)
             run.finish(
-                outcome_of(turn),
+                answer.outcome,
                 shown=[item.listing.listing_id for item in turn.explained.listings] if turn.explained else [],
                 explanation_shown=bool(turn.explained and turn.explained.explanations),
                 requests_today=self.daily.used(),
+                shown_text=as_text(answer),
             )
-        return text
+        return answer
 
 
 # --- the real models and the command line ---
@@ -422,7 +459,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     session_id = f"{datetime.now():%Y-%m-%d_%H%M%S}"
     for message in args.say or _typed():
-        print(agent.turn(session_id, message))
+        print(as_text(agent.turn(session_id, message)))
         print(f"[model requests today: {agent.daily.used()} of {agent.daily_cap}; run log: {args.log}]\n")
 
 
