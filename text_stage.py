@@ -19,6 +19,7 @@ from typing import Callable, Optional
 from pydantic import BaseModel
 
 from generator import AnswerRecord
+from text_common import CITY_NAMES, FEATURE_NAMES, numbers_in
 from text_plan import CostPlan, PlanParams, mention_count, mentions
 
 # Bump by hand whenever the instruction (INTRO, GENERAL_RULES, the fact, cost or style lines) changes.
@@ -92,29 +93,10 @@ COST_NAMES = {"vaad": "ועד הבית", "arnona": "ארנונה", "parking": "�
 # "Included" in the gender and number of each cost name, so the writer is not handed "חניה כלול".
 INCLUDED_WORDS = {"vaad": "כלול", "arnona": "כלולה", "parking": "כלולה", "broker_fee": "כלולים"}
 
-FEATURE_NAMES = {
-    "elevator": "מעלית",
-    "storage": "מחסן",
-    "mamad": 'ממ"ד',
-    "mamak": 'ממ"ק',
-    "building_shelter": "מקלט בבניין",
-    "air_conditioning": "מיזוג אוויר",
-    "bars": "סורגים",
-    "accessible": "נגישה",
-    "sun_boiler": "דוד שמש",
-    "kosher_kitchen": "מטבח כשר",
-    "master_suite": "יחידת הורים",
-}
-CITY_NAMES = {"tel_aviv": "תל אביב", "ramat_gan": "רמת גן", "givatayim": "גבעתיים"}
 FURNISHED_NAMES = {"unfurnished": "לא מרוהטת", "partly": "מרוהטת חלקית", "fully": "מרוהטת"}
 
 SILENT_STATES = ("field_only", "not_mentioned")
 TOLD_STATES = ("text_only", "both_match", "both_conflict")
-
-# A number: digits, possibly with commas or points inside. A comma followed by exactly three
-# digits separates thousands; any other comma or a point is a decimal mark.
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-_THOUSANDS = re.compile(r",(?=\d{3}(?!\d))")
 
 
 # --- what the writer gets ---
@@ -206,17 +188,6 @@ def writer_instruction(record, params: PlanParams) -> str:
 
 
 # --- the check ---
-
-
-def numbers_in(text: str) -> list[tuple[str, Optional[Fraction]]]:
-    """Every number in the text, as written and as a value. A value that cannot be read (a date
-    such as 1.3.2027) is None, so it is never an allowed number."""
-    found = []
-    for match in _NUMBER.finditer(text):
-        raw = match.group()
-        plain = _THOUSANDS.sub("", raw).replace(",", ".")
-        found.append((raw, None if plain.count(".") > 1 else Fraction(plain)))
-    return found
 
 
 def allowed_numbers(record) -> set[Fraction]:

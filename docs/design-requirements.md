@@ -649,7 +649,7 @@ For the interview, evaluation, traces and the README come before extra integrati
 
 ### 9.3 Guardrails
 
-Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake model (see the end of this section); the others are not built. Each guardrail gets a small test.
+Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake model, and its open questions were decided the same day (see the end of this section); the others are not built. Each guardrail gets a small test.
 
 | # | Guardrail | How it is checked |
 |---|---|---|
@@ -670,7 +670,15 @@ Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake mo
 
 - **Guardrail 2 is built** (`explain.py`: `allowed_numbers`, `check_explanation`), together with the display of every price in code (`card_lines`). An explanation that fails the check is not shown, and the results are shown without it. No model request was made: how a real model behaves under the prompt is not seen.
 - **Guardrail 1 has a unit test only:** a made-up listing whose text plants a price and an instruction, and a fake model that obeys it. The malicious listing for the test set of a real model is still to come.
-- **Open, Noa's decision: how a number comes from the listing's own text.** The decision above says a value that appears in the listing's own text is a source. A number planted in a listing text is exactly such a value, so under that reading the check lets it through by definition (seen: with every digit of the text allowed, the tests of the malicious listing fail). Built for now, the narrower reading: a number comes from the text only through the extractor (`text_costs`). It keeps the example above, a vaad written only in the text. On corpus v1 it rejects nothing: all 592 numbers written in the 183 active texts are sources (a read-only count, no model). The decision above stays as written until Noa decides.
+- **The question it raised: how a number comes from the listing's own text.** The decision of 2026-12-10 says a value that appears in the listing's own text is a source. A number planted in a listing text is exactly such a value, so under that reading the check lets it through by definition (seen: with every digit of the text allowed, the tests of the malicious listing fail). On corpus v1 the narrower reading below rejects nothing: all 592 numbers written in the 183 active texts are sources (a read-only count, no model).
+
+**Decided (Noa, 2026-12-11), the five questions of the explanation step:**
+
+1. **A number from the listing's own text counts only through the extractor** (`text_costs`), never as any digit of the free text. This narrows the guardrail 2 decision of 2026-12-10, "a value that appears in that listing's own text": its example, a vaad written only in the text, still passes, because the extractor reads it. Rejected: the literal reading (a planted number passes, only the displayed price is protected), and a number from the text allowed only inside an exact quote of the listing (not built).
+2. **All or nothing stays, for now.** One answer explains all the listings; when one explanation fails the check, none is shown. Leaving out only the failed explanation and showing the others is recorded as a later improvement.
+3. **No retry** when an explanation fails the check. A retry costs a request, and the proposed limit is 4 requests per turn (guardrail 4).
+4. **The Hebrew wording** of the card lines and of the sentence shown when there is no explanation stays as written. Noa edits it after the first real run.
+5. **The number reader and the Hebrew names** of features and cities moved from `text_stage.py` to a small shared module, `text_common.py`. `explain.py` imports from it, so the agent side no longer loads the generator; a test checks that importing `explain` does not load `generator`, `text_stage` or `text_plan`.
 
 ### 9.4 Building the agent: decisions (Noa, 2026-12-10)
 

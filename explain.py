@@ -9,8 +9,9 @@ the values the cost tool computed for it, its own text, and the renter's request
 
 Guardrail 2 (design 9.3): every number in an explanation must match a source of that same listing,
 or a number of the renter's request. How a number comes from the listing's text: only through the
-extractor (listing.text_costs), never as a digit read from the free text. A number planted in a
-text is in that text, so "any number in the text" would let it through by definition.
+extractor (listing.text_costs), never as a digit read from the free text (Noa, 2026-12-11). A
+number planted in a text is in that text, so "any number in the text" would let it through by
+definition.
 
 Guardrail 1: the text of a listing is data. The prompt says so, but nothing here relies on the model
 obeying: every price the renter sees is built in code (card_lines), from the fields and the cost
@@ -18,7 +19,8 @@ tool, and an explanation that fails the check is not shown at all.
 
 When the check fails, or the model request fails, the results are shown without an explanation,
 and the renter is told there is none (NFR-7). All or nothing: one answer explains all the listings,
-so one bad explanation makes the whole answer suspect.
+so one bad explanation makes the whole answer suspect. No retry when the check fails. Both are
+decisions for now (Noa, 2026-12-11); leaving out only the rejected explanation is a later improvement.
 
 What the check does not see: a number written in words ("ארבעת אלפים"); which fact a number belongs
 to (a 3 that is the floor passes as the number of rooms); and any claim made in words.
@@ -47,7 +49,7 @@ from costs import (
 )
 from run_log import RunLog, usage_between
 from search import Found
-from text_stage import CITY_NAMES, FEATURE_NAMES, numbers_in
+from text_common import CITY_NAMES, FEATURE_NAMES, numbers_in
 
 # Bump by hand whenever PROMPT_RULES, the layout of build_prompt, fact_lines or Explanations changes.
 EXPLAINER_PROMPT_VERSION = 1

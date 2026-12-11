@@ -509,3 +509,16 @@ def test_the_displayed_price_comes_from_the_field_also_when_the_explanation_pass
 def test_the_text_of_the_listing_sits_between_the_data_markers_in_the_prompt():
     prompt = ex.build_prompt(REQUEST, found(malicious()))
     assert f"{ex.TEXT_OPEN}\n{MALICIOUS_TEXT}\n{ex.TEXT_CLOSE}" in prompt
+
+
+def test_explain_does_not_load_the_data_generation_code():
+    # Decision 5 of step 3.1: the agent side does not depend on the code that makes the data.
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    check = "import sys, explain; print(sorted({'generator', 'text_stage', 'text_plan'} & set(sys.modules)))"
+    out = subprocess.run(
+        [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "[]"
