@@ -112,6 +112,73 @@ def test_the_markdown_report_has_a_row_for_every_variant(report):
         assert f"| {variant} |" in text
 
 
+def test_each_variant_counts_the_different_listings_that_fill_the_top_places(report):
+    """Few different listings over many queries: the same listings come up whatever is asked."""
+    for variant in e.VARIANTS:
+        data = report["by_variant"][variant]
+        assert data["distinct_in_top"] == len({listing_id for row in data["queries"] for listing_id in row["top"]})
+    # 2 queries, k = 2: four places. The whole text puts "plain" in both lists; the best sentence does not.
+    assert report["by_variant"]["whole_text"]["distinct_in_top"] == 3
+    assert report["by_variant"]["best_sentence"]["distinct_in_top"] == 4
+
+
+# --- with and without the neutral-query subtraction ---
+
+NEUTRAL_WORDS = ["דירה", "אור", "שקט", "מעלית", "מחסן"]
+NEUTRAL_TEXTS = {
+    "generic": "הדירה מרוהטת.",  # shares only the word "דירה" with the queries
+    "bright": "יש הרבה אור וגם מעלית ומחסן.",
+    "quiet": "רחוב שקט עם מעלית ומחסן.",
+}
+NEUTRAL_RELEVANT = {"bright": {"bright"}, "quiet": {"quiet"}}
+NEUTRAL_QUERIES = [
+    {"feature": "bright", "kind": "paraphrase", "text": "דירה עם אור"},
+    {"feature": "quiet", "kind": "paraphrase", "text": "דירה עם שקט"},
+]
+
+
+@pytest.fixture
+def two_reports() -> tuple[dict, dict]:
+    encoder = FakeEncoder(NEUTRAL_WORDS)
+    index = e.build_index(NEUTRAL_TEXTS, encoder, model="fake", listings_sha256="abc")
+    plain = ev.evaluate(index, encoder, NEUTRAL_QUERIES, NEUTRAL_RELEVANT, k=1)
+    corrected = ev.evaluate(index, encoder, NEUTRAL_QUERIES, NEUTRAL_RELEVANT, k=1, neutral_query="דירה")
+    return plain, corrected
+
+
+def test_the_report_names_the_neutral_query_it_was_measured_with(two_reports):
+    plain, corrected = two_reports
+    assert plain["neutral_query"] is None
+    assert corrected["neutral_query"] == "דירה"
+
+
+def test_the_measurement_passes_the_neutral_query_to_the_similarity(two_reports):
+    """Without it the generic listing is first for both queries; with it each query finds its own listing."""
+    plain, corrected = two_reports
+    for variant in e.VARIANTS:
+        assert [row["top"] for row in plain["by_variant"][variant]["queries"]] == [["generic"], ["generic"]]
+        assert [row["top"] for row in corrected["by_variant"][variant]["queries"]] == [["bright"], ["quiet"]]
+        assert plain["by_variant"][variant]["distinct_in_top"] == 1
+        assert corrected["by_variant"][variant]["distinct_in_top"] == 2
+
+
+def test_the_comparison_has_a_row_for_every_variant_without_and_with_the_subtraction(two_reports):
+    text = ev.comparison_markdown(*two_reports)
+    assert '"דירה"' in text
+    for variant in e.VARIANTS:
+        assert f"| {variant} | no | 0.00 | 0.50 | 1 |" in text  # the relevant listing is second, behind "generic"
+        assert f"| {variant} | yes | 1.00 | 1.00 | 2 |" in text
+    assert "| bright | paraphrase | דירה עם אור | 0.00 → 1.00 | 0.00 → 1.00 | 0.00 → 1.00 |" in text
+
+
+def test_a_comparison_needs_one_report_without_the_subtraction_and_one_with(two_reports):
+    plain, corrected = two_reports
+    with pytest.raises(ValueError):
+        ev.comparison_markdown(corrected, corrected)
+    with pytest.raises(ValueError):
+        ev.comparison_markdown(plain, plain)
+
+
 # --- the queries file ---
 
 

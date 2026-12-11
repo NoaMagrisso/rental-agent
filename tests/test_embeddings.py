@@ -140,6 +140,62 @@ def test_the_same_query_twice_gives_the_same_scores(encoder, index):
     assert e.similarity(index, "שקט", encoder, ids) == e.similarity(index, "שקט", encoder, ids)
 
 
+# --- the neutral-query subtraction: an option, off by default ---
+
+
+def test_without_a_neutral_query_nothing_changes_and_only_the_query_is_encoded(encoder, index):
+    ids = ["short", "long", "other"]
+    for variant in e.VARIANTS:
+        encoder.seen.clear()
+        plain = e.similarity(index, "אור", encoder, ids, variant=variant)
+        assert encoder.seen == ["query: אור"]
+        assert plain == e.similarity(index, "אור", encoder, ids, variant=variant, neutral_query=None)
+
+
+def test_the_neutral_query_is_encoded_with_the_query_prefix(encoder, index):
+    encoder.seen.clear()
+    e.similarity(index, "אור", encoder, ["short"], neutral_query="דירה")
+    assert encoder.seen == ["query: אור", "query: דירה"]
+
+
+def test_every_sentence_loses_its_score_for_the_neutral_query(encoder, index):
+    """The subtraction is per sentence, before a listing's best sentences are picked."""
+    ids = ["short", "long", "other"]
+    for_query = index.sentence_vectors @ encoder(["query: אור"])[0]
+    for_neutral = index.sentence_vectors @ encoder(["query: מעלית"])[0]
+    corrected = for_query - for_neutral
+
+    best = e.similarity(index, "אור", encoder, ids, variant="best_sentence", neutral_query="מעלית")
+    assert best["short"] == pytest.approx(corrected[0])
+    assert best["long"] == pytest.approx(max(corrected[1:5]))
+    assert best["other"] == pytest.approx(max(corrected[5:7]))
+
+    top_two = e.similarity(index, "אור", encoder, ids, variant="top_two_mean", neutral_query="מעלית")
+    assert top_two["long"] == pytest.approx(np.sort(corrected[1:5])[::-1][:2].mean())
+    # Not the same as correcting the listing's score afterwards: the best two are picked after the subtraction.
+    plain_two = np.argsort(for_query[1:5])[::-1][:2]
+    assert top_two["long"] != pytest.approx(corrected[1:5][plain_two].mean())
+
+
+def test_the_whole_text_loses_its_score_for_the_neutral_query(encoder, index):
+    for_query = index.text_vectors @ encoder(["query: אור"])[0]
+    for_neutral = index.text_vectors @ encoder(["query: מעלית"])[0]
+    scores = e.similarity(index, "אור", encoder, ["short", "long", "other"], variant="whole_text", neutral_query="מעלית")
+    assert [scores[i] for i in ("short", "long", "other")] == pytest.approx((for_query - for_neutral).tolist())
+
+
+def test_a_sentence_that_only_shares_the_neutral_word_with_the_query_loses_its_lead():
+    """What the option is for: "הדירה מרוהטת." is close to any query that says "דירה"."""
+    encoder = FakeEncoder(["דירה", "אור", "מעלית", "מחסן"])
+    texts = {"generic": "הדירה מרוהטת.", "bright": "יש הרבה אור וגם מעלית ומחסן."}
+    index = e.build_index(texts, encoder, model="fake", listings_sha256="abc")
+    for variant in e.VARIANTS:
+        plain = e.similarity(index, "דירה עם אור", encoder, list(texts), variant=variant)
+        corrected = e.similarity(index, "דירה עם אור", encoder, list(texts), variant=variant, neutral_query="דירה")
+        assert plain["generic"] > plain["bright"]
+        assert corrected["bright"] > corrected["generic"]
+
+
 # --- saving and loading ---
 
 

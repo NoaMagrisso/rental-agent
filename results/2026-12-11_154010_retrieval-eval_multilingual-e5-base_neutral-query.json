@@ -1,0 +1,1823 @@
+{
+  "run_at": "2026-12-11T15:40:10",
+  "embedding_model": "intfloat/multilingual-e5-base",
+  "ingested": "seed-2126-text-v1",
+  "ingested_listings_sha256": "caf7428e68b03c3617b9d436efb4c80ca380a89daeaa2e5f0e51ba3aeed75fe5",
+  "queries_sha256": "ce982d983f2d2f575c1c6f73c981ddc04acbb058613d6eab5d8d22baf2a0d5b5",
+  "sentences": 857,
+  "index_build_seconds": 0.0,
+  "model_requests": 0,
+  "notes": [
+    "Only the similarity is measured: no hard requirement and no rules score.",
+    "A listing is relevant when the planted word of the query's feature is written in its text. A text that says the same thing in other words is counted as not relevant.",
+    "The corpus has no negated planted word, so negation is not measured.",
+    "When more than k listings are relevant, recall at k cannot reach 1.",
+    "The queries were written by hand for this measurement. Few queries: one run, no confidence interval."
+  ],
+  "k": 5,
+  "listings": 183,
+  "neutral_query": null,
+  "by_variant": {
+    "whole_text": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.15384615384615385,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0106",
+            "gen-0155",
+            "gen-0182",
+            "gen-0141",
+            "gen-0154"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07692307692307693,
+          "reciprocal_rank": 0.5,
+          "top": [
+            "gen-0122",
+            "gen-0178",
+            "gen-0101",
+            "gen-0115",
+            "gen-0135"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.038461538461538464,
+          "reciprocal_rank": 0.25,
+          "top": [
+            "gen-0124",
+            "gen-0195",
+            "gen-0186",
+            "gen-0106",
+            "gen-0189"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.09090909090909091,
+          "top": [
+            "gen-0115",
+            "gen-0103",
+            "gen-0173",
+            "gen-0101",
+            "gen-0047"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.1,
+          "top": [
+            "gen-0024",
+            "gen-0115",
+            "gen-0037",
+            "gen-0173",
+            "gen-0122"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.18518518518518517,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0198",
+            "gen-0084",
+            "gen-0024",
+            "gen-0078",
+            "gen-0158"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0024",
+            "gen-0084",
+            "gen-0198",
+            "gen-0036",
+            "gen-0002"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0024",
+            "gen-0084",
+            "gen-0198",
+            "gen-0002",
+            "gen-0078"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07407407407407407,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0024",
+            "gen-0135",
+            "gen-0122",
+            "gen-0036",
+            "gen-0002"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.037037037037037035,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0024",
+            "gen-0122",
+            "gen-0088",
+            "gen-0047",
+            "gen-0135"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.14285714285714285,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0115",
+            "gen-0182",
+            "gen-0109",
+            "gen-0085",
+            "gen-0106"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.02857142857142857,
+          "reciprocal_rank": 0.25,
+          "top": [
+            "gen-0037",
+            "gen-0122",
+            "gen-0143",
+            "gen-0115",
+            "gen-0062"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.05714285714285714,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0182",
+            "gen-0195",
+            "gen-0002",
+            "gen-0070",
+            "gen-0135"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.02857142857142857,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            "gen-0081",
+            "gen-0062",
+            "gen-0182",
+            "gen-0024",
+            "gen-0122"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.05714285714285714,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0070",
+            "gen-0182",
+            "gen-0024",
+            "gen-0135",
+            "gen-0047"
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_k": 0.45333333333333337,
+        "recall_at_k": 0.07840727174060506,
+        "reciprocal_rank": 0.7016161616161616
+      },
+      "distinct_in_top": 32,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_k": 0.9333333333333332,
+          "recall_at_k": 0.1606294939628273,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_k": 0.20000000000000004,
+          "recall_at_k": 0.0328042328042328,
+          "reciprocal_rank": 0.5873737373737374
+        },
+        "same_root": {
+          "precision_at_k": 0.46666666666666673,
+          "recall_at_k": 0.08289919956586624,
+          "reciprocal_rank": 0.6666666666666666
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_k": 0.28,
+          "recall_at_k": 0.053846153846153856,
+          "reciprocal_rank": 0.3881818181818182
+        },
+        "quiet": {
+          "precision_at_k": 0.64,
+          "recall_at_k": 0.11851851851851851,
+          "reciprocal_rank": 1.0
+        },
+        "renovated": {
+          "precision_at_k": 0.44000000000000006,
+          "recall_at_k": 0.06285714285714286,
+          "reciprocal_rank": 0.7166666666666667
+        }
+      }
+    },
+    "best_sentence": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.11538461538461539,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0041",
+            "gen-0051",
+            "gen-0168",
+            "gen-0054",
+            "gen-0140"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.038461538461538464,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            "gen-0168",
+            "gen-0195",
+            "gen-0049",
+            "gen-0115",
+            "gen-0070"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07692307692307693,
+          "reciprocal_rank": 0.25,
+          "top": [
+            "gen-0086",
+            "gen-0195",
+            "gen-0127",
+            "gen-0041",
+            "gen-0051"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.14285714285714285,
+          "top": [
+            "gen-0059",
+            "gen-0060",
+            "gen-0086",
+            "gen-0115",
+            "gen-0186"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.038461538461538464,
+          "reciprocal_rank": 0.25,
+          "top": [
+            "gen-0023",
+            "gen-0059",
+            "gen-0104",
+            "gen-0112",
+            "gen-0134"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.18518518518518517,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0091",
+            "gen-0060",
+            "gen-0136",
+            "gen-0188",
+            "gen-0033"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.18518518518518517,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0188",
+            "gen-0033",
+            "gen-0091",
+            "gen-0060",
+            "gen-0136"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07407407407407407,
+          "reciprocal_rank": 0.5,
+          "top": [
+            "gen-0023",
+            "gen-0059",
+            "gen-0104",
+            "gen-0112",
+            "gen-0188"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0101",
+            "gen-0033",
+            "gen-0188",
+            "gen-0005",
+            "gen-0091"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07407407407407407,
+          "reciprocal_rank": 0.5,
+          "top": [
+            "gen-0023",
+            "gen-0059",
+            "gen-0104",
+            "gen-0112",
+            "gen-0101"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0140",
+            "gen-0051",
+            "gen-0041",
+            "gen-0086",
+            "gen-0052"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.02857142857142857,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            "gen-0041",
+            "gen-0051",
+            "gen-0140",
+            "gen-0054",
+            "gen-0053"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.02857142857142857,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0086",
+            "gen-0041",
+            "gen-0051",
+            "gen-0195",
+            "gen-0168"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.05714285714285714,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0127",
+            "gen-0067",
+            "gen-0086",
+            "gen-0135",
+            "gen-0167"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.02857142857142857,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            "gen-0187",
+            "gen-0189",
+            "gen-0070",
+            "gen-0190",
+            "gen-0025"
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_k": 0.44000000000000006,
+        "recall_at_k": 0.07763125763125764,
+        "reciprocal_rank": 0.6428571428571428
+      },
+      "distinct_in_top": 33,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_k": 0.7333333333333334,
+          "recall_at_k": 0.12876136209469544,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_k": 0.3333333333333333,
+          "recall_at_k": 0.057733007733007734,
+          "reciprocal_rank": 0.5376984126984127
+        },
+        "same_root": {
+          "precision_at_k": 0.39999999999999997,
+          "recall_at_k": 0.07196445529778862,
+          "reciprocal_rank": 0.5694444444444444
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_k": 0.27999999999999997,
+          "recall_at_k": 0.053846153846153856,
+          "reciprocal_rank": 0.3952380952380953
+        },
+        "quiet": {
+          "precision_at_k": 0.72,
+          "recall_at_k": 0.13333333333333333,
+          "reciprocal_rank": 0.8
+        },
+        "renovated": {
+          "precision_at_k": 0.32,
+          "recall_at_k": 0.045714285714285714,
+          "reciprocal_rank": 0.7333333333333333
+        }
+      }
+    },
+    "top_two_mean": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.11538461538461539,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0041",
+            "gen-0168",
+            "gen-0032",
+            "gen-0140",
+            "gen-0051"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.07692307692307693,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            "gen-0168",
+            "gen-0060",
+            "gen-0178",
+            "gen-0041",
+            "gen-0059"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.16666666666666666,
+          "top": [
+            "gen-0168",
+            "gen-0195",
+            "gen-0086",
+            "gen-0060",
+            "gen-0058"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank": 0.1111111111111111,
+          "top": [
+            "gen-0168",
+            "gen-0060",
+            "gen-0059",
+            "gen-0086",
+            "gen-0187"
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_k": 0.2,
+          "recall_at_k": 0.038461538461538464,
+          "reciprocal_rank": 0.5,
+          "top": [
+            "gen-0059",
+            "gen-0184",
+            "gen-0196",
+            "gen-0023",
+            "gen-0060"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.18518518518518517,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0060",
+            "gen-0091",
+            "gen-0059",
+            "gen-0188",
+            "gen-0136"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.18518518518518517,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0091",
+            "gen-0060",
+            "gen-0059",
+            "gen-0033",
+            "gen-0188"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.1111111111111111,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0059",
+            "gen-0036",
+            "gen-0124",
+            "gen-0091",
+            "gen-0023"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0059",
+            "gen-0101",
+            "gen-0091",
+            "gen-0060",
+            "gen-0023"
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.1111111111111111,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0059",
+            "gen-0184",
+            "gen-0101",
+            "gen-0189",
+            "gen-0190"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 1.0,
+          "recall_at_k": 0.14285714285714285,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0140",
+            "gen-0070",
+            "gen-0023",
+            "gen-0052",
+            "gen-0064"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0140",
+            "gen-0027",
+            "gen-0168",
+            "gen-0070",
+            "gen-0184"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.05714285714285714,
+          "reciprocal_rank": 0.25,
+          "top": [
+            "gen-0195",
+            "gen-0168",
+            "gen-0032",
+            "gen-0086",
+            "gen-0140"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0101",
+            "gen-0135",
+            "gen-0154",
+            "gen-0086",
+            "gen-0099"
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_k": 0.6,
+          "recall_at_k": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            "gen-0070",
+            "gen-0025",
+            "gen-0187",
+            "gen-0059",
+            "gen-0027"
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_k": 0.56,
+        "recall_at_k": 0.09524352191018857,
+        "reciprocal_rank": 0.7574074074074074
+      },
+      "distinct_in_top": 32,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_k": 0.8666666666666667,
+          "recall_at_k": 0.14780898114231447,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_k": 0.4666666666666666,
+          "recall_at_k": 0.07819156152489486,
+          "reciprocal_rank": 0.7685185185185185
+        },
+        "same_root": {
+          "precision_at_k": 0.5,
+          "recall_at_k": 0.08601275267941934,
+          "reciprocal_rank": 0.625
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_k": 0.24,
+          "recall_at_k": 0.046153846153846156,
+          "reciprocal_rank": 0.4222222222222222
+        },
+        "quiet": {
+          "precision_at_k": 0.8,
+          "recall_at_k": 0.14814814814814814,
+          "reciprocal_rank": 1.0
+        },
+        "renovated": {
+          "precision_at_k": 0.64,
+          "recall_at_k": 0.09142857142857143,
+          "reciprocal_rank": 0.85
+        }
+      }
+    }
+  },
+  "with_neutral_query": {
+    "k": 5,
+    "listings": 183,
+    "neutral_query": "דירה",
+    "by_variant": {
+      "whole_text": {
+        "queries": [
+          {
+            "feature": "bright",
+            "kind": "exact",
+            "text": "דירה מוארת",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.8,
+            "recall_at_k": 0.15384615384615385,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0106",
+              "gen-0129",
+              "gen-0190",
+              "gen-0184",
+              "gen-0072"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "דירה עם הרבה אור טבעי",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0153",
+              "gen-0101",
+              "gen-0100",
+              "gen-0026",
+              "gen-0103"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "בית מלא אור",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0186",
+              "gen-0161",
+              "gen-0153",
+              "gen-0054",
+              "gen-0146"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "שמש נכנסת לכל החדרים",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.08333333333333333,
+            "top": [
+              "gen-0103",
+              "gen-0052",
+              "gen-0153",
+              "gen-0151",
+              "gen-0115"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "דירה שלא חשוך בה באמצע היום",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0153",
+              "gen-0052",
+              "gen-0103",
+              "gen-0054",
+              "gen-0161"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "exact",
+            "text": "דירה שקטה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.18518518518518517,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0198",
+              "gen-0078",
+              "gen-0028",
+              "gen-0184",
+              "gen-0084"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "דירה שלווה, שאפשר לישון בה בשקט",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.8,
+            "recall_at_k": 0.14814814814814814,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0198",
+              "gen-0078",
+              "gen-0028",
+              "gen-0036",
+              "gen-0029"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "רחוב שקט בלי תנועה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.1111111111111111,
+            "reciprocal_rank": 0.5,
+            "top": [
+              "gen-0153",
+              "gen-0078",
+              "gen-0088",
+              "gen-0028",
+              "gen-0198"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "מקום רגוע בלי רעש מהרחוב",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.07407407407407407,
+            "reciprocal_rank": 0.5,
+            "top": [
+              "gen-0088",
+              "gen-0078",
+              "gen-0153",
+              "gen-0036",
+              "gen-0135"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "בלי רעש של מכוניות ושכנים",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.07407407407407407,
+            "reciprocal_rank": 0.3333333333333333,
+            "top": [
+              "gen-0088",
+              "gen-0063",
+              "gen-0028",
+              "gen-0114",
+              "gen-0103"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "exact",
+            "text": "דירה משופצת",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.8,
+            "recall_at_k": 0.11428571428571428,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0109",
+              "gen-0146",
+              "gen-0161",
+              "gen-0115",
+              "gen-0043"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "דירה שעברה שיפוץ לאחרונה",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.05714285714285714,
+            "reciprocal_rank": 0.3333333333333333,
+            "top": [
+              "gen-0153",
+              "gen-0103",
+              "gen-0052",
+              "gen-0055",
+              "gen-0115"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "אחרי שיפוץ מלא",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0153",
+              "gen-0088",
+              "gen-0054",
+              "gen-0156",
+              "gen-0063"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "הכל חדש אחרי חידוש יסודי",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0153",
+              "gen-0088",
+              "gen-0063",
+              "gen-0052",
+              "gen-0047"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.09090909090909091,
+            "top": [
+              "gen-0088",
+              "gen-0103",
+              "gen-0063",
+              "gen-0047",
+              "gen-0029"
+            ]
+          }
+        ],
+        "mean": {
+          "precision_at_k": 0.41333333333333333,
+          "recall_at_k": 0.07269298602631936,
+          "reciprocal_rank": 0.4727272727272727
+        },
+        "distinct_in_top": 32,
+        "mean_by_kind": {
+          "exact": {
+            "precision_at_k": 0.8666666666666667,
+            "recall_at_k": 0.15110568443901776,
+            "reciprocal_rank": 1.0
+          },
+          "paraphrase": {
+            "precision_at_k": 0.20000000000000004,
+            "recall_at_k": 0.03586351919685253,
+            "reciprocal_rank": 0.25126262626262624
+          },
+          "same_root": {
+            "precision_at_k": 0.39999999999999997,
+            "recall_at_k": 0.07031610364943698,
+            "reciprocal_rank": 0.4305555555555556
+          }
+        },
+        "mean_by_feature": {
+          "bright": {
+            "precision_at_k": 0.28,
+            "recall_at_k": 0.053846153846153856,
+            "reciprocal_rank": 0.36666666666666664
+          },
+          "quiet": {
+            "precision_at_k": 0.64,
+            "recall_at_k": 0.11851851851851851,
+            "reciprocal_rank": 0.6666666666666667
+          },
+          "renovated": {
+            "precision_at_k": 0.32,
+            "recall_at_k": 0.045714285714285714,
+            "reciprocal_rank": 0.3848484848484849
+          }
+        }
+      },
+      "best_sentence": {
+        "queries": [
+          {
+            "feature": "bright",
+            "kind": "exact",
+            "text": "דירה מוארת",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.19230769230769232,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0135",
+              "gen-0032",
+              "gen-0154",
+              "gen-0106",
+              "gen-0141"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "דירה עם הרבה אור טבעי",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.14285714285714285,
+            "top": [
+              "gen-0149",
+              "gen-0101",
+              "gen-0189",
+              "gen-0195",
+              "gen-0132"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "בית מלא אור",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.125,
+            "top": [
+              "gen-0031",
+              "gen-0168",
+              "gen-0195",
+              "gen-0187",
+              "gen-0162"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "שמש נכנסת לכל החדרים",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.08333333333333333,
+            "top": [
+              "gen-0132",
+              "gen-0189",
+              "gen-0031",
+              "gen-0059",
+              "gen-0060"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "דירה שלא חשוך בה באמצע היום",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.06666666666666667,
+            "top": [
+              "gen-0145",
+              "gen-0124",
+              "gen-0076",
+              "gen-0101",
+              "gen-0059"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "exact",
+            "text": "דירה שקטה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.18518518518518517,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0060",
+              "gen-0136",
+              "gen-0036",
+              "gen-0084",
+              "gen-0042"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "דירה שלווה, שאפשר לישון בה בשקט",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.18518518518518517,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0188",
+              "gen-0033",
+              "gen-0059",
+              "gen-0042"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "רחוב שקט בלי תנועה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.1111111111111111,
+            "reciprocal_rank": 0.5,
+            "top": [
+              "gen-0124",
+              "gen-0101",
+              "gen-0042",
+              "gen-0036",
+              "gen-0045"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "מקום רגוע בלי רעש מהרחוב",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.037037037037037035,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0031",
+              "gen-0049",
+              "gen-0053",
+              "gen-0068"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "בלי רעש של מכוניות ושכנים",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.037037037037037035,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0145",
+              "gen-0124",
+              "gen-0095",
+              "gen-0031"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "exact",
+            "text": "דירה משופצת",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.14285714285714285,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0023",
+              "gen-0038",
+              "gen-0064",
+              "gen-0182",
+              "gen-0052"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "דירה שעברה שיפוץ לאחרונה",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.5,
+            "top": [
+              "gen-0132",
+              "gen-0027",
+              "gen-0102",
+              "gen-0076",
+              "gen-0077"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "אחרי שיפוץ מלא",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.125,
+            "top": [
+              "gen-0040",
+              "gen-0117",
+              "gen-0144",
+              "gen-0177",
+              "gen-0195"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "הכל חדש אחרי חידוש יסודי",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.2,
+            "top": [
+              "gen-0102",
+              "gen-0132",
+              "gen-0145",
+              "gen-0020",
+              "gen-0127"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.08571428571428572,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0070",
+              "gen-0101",
+              "gen-0190",
+              "gen-0059",
+              "gen-0020"
+            ]
+          }
+        ],
+        "mean": {
+          "precision_at_k": 0.4,
+          "recall_at_k": 0.0689051689051689,
+          "reciprocal_rank": 0.5828571428571429
+        },
+        "distinct_in_top": 46,
+        "mean_by_kind": {
+          "exact": {
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.1734500067833401,
+            "reciprocal_rank": 1.0
+          },
+          "paraphrase": {
+            "precision_at_k": 0.19999999999999998,
+            "recall_at_k": 0.03139329805996473,
+            "reciprocal_rank": 0.5583333333333333
+          },
+          "same_root": {
+            "precision_at_k": 0.3,
+            "recall_at_k": 0.05414462081128748,
+            "reciprocal_rank": 0.3988095238095238
+          }
+        },
+        "mean_by_feature": {
+          "bright": {
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 0.2835714285714286
+          },
+          "quiet": {
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.11111111111111112,
+            "reciprocal_rank": 0.9
+          },
+          "renovated": {
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.05714285714285714,
+            "reciprocal_rank": 0.5650000000000001
+          }
+        }
+      },
+      "top_two_mean": {
+        "queries": [
+          {
+            "feature": "bright",
+            "kind": "exact",
+            "text": "דירה מוארת",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.19230769230769232,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0154",
+              "gen-0032",
+              "gen-0135",
+              "gen-0106",
+              "gen-0141"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "דירה עם הרבה אור טבעי",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0026",
+              "gen-0195",
+              "gen-0132",
+              "gen-0082",
+              "gen-0101"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "same_root",
+            "text": "בית מלא אור",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.07142857142857142,
+            "top": [
+              "gen-0168",
+              "gen-0195",
+              "gen-0101",
+              "gen-0031",
+              "gen-0189"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "שמש נכנסת לכל החדרים",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "reciprocal_rank": 0.09090909090909091,
+            "top": [
+              "gen-0132",
+              "gen-0101",
+              "gen-0031",
+              "gen-0189",
+              "gen-0060"
+            ]
+          },
+          {
+            "feature": "bright",
+            "kind": "paraphrase",
+            "text": "דירה שלא חשוך בה באמצע היום",
+            "relevant": 26,
+            "chance": 0.14207650273224043,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.038461538461538464,
+            "reciprocal_rank": 0.2,
+            "top": [
+              "gen-0101",
+              "gen-0059",
+              "gen-0082",
+              "gen-0145",
+              "gen-0178"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "exact",
+            "text": "דירה שקטה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.18518518518518517,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0036",
+              "gen-0091",
+              "gen-0060",
+              "gen-0101",
+              "gen-0059"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "דירה שלווה, שאפשר לישון בה בשקט",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.8,
+            "recall_at_k": 0.14814814814814814,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0082",
+              "gen-0067",
+              "gen-0059",
+              "gen-0036"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "same_root",
+            "text": "רחוב שקט בלי תנועה",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.07407407407407407,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0036",
+              "gen-0124",
+              "gen-0101",
+              "gen-0145",
+              "gen-0013"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "מקום רגוע בלי רעש מהרחוב",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.07407407407407407,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0013",
+              "gen-0132",
+              "gen-0067",
+              "gen-0178"
+            ]
+          },
+          {
+            "feature": "quiet",
+            "kind": "paraphrase",
+            "text": "בלי רעש של מכוניות ושכנים",
+            "relevant": 27,
+            "chance": 0.14754098360655737,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.07407407407407407,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0013",
+              "gen-0178",
+              "gen-0068",
+              "gen-0185"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "exact",
+            "text": "דירה משופצת",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.14285714285714285,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0038",
+              "gen-0023",
+              "gen-0052",
+              "gen-0064",
+              "gen-0070"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "דירה שעברה שיפוץ לאחרונה",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0102",
+              "gen-0132",
+              "gen-0077",
+              "gen-0027",
+              "gen-0076"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "same_root",
+            "text": "אחרי שיפוץ מלא",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.2,
+            "recall_at_k": 0.02857142857142857,
+            "reciprocal_rank": 0.25,
+            "top": [
+              "gen-0195",
+              "gen-0132",
+              "gen-0124",
+              "gen-0127",
+              "gen-0040"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "הכל חדש אחרי חידוש יסודי",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.4,
+            "recall_at_k": 0.05714285714285714,
+            "reciprocal_rank": 0.5,
+            "top": [
+              "gen-0132",
+              "gen-0127",
+              "gen-0013",
+              "gen-0101",
+              "gen-0102"
+            ]
+          },
+          {
+            "feature": "renovated",
+            "kind": "paraphrase",
+            "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+            "relevant": 35,
+            "chance": 0.1912568306010929,
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.08571428571428572,
+            "reciprocal_rank": 1.0,
+            "top": [
+              "gen-0101",
+              "gen-0132",
+              "gen-0013",
+              "gen-0070",
+              "gen-0026"
+            ]
+          }
+        ],
+        "mean": {
+          "precision_at_k": 0.4533333333333333,
+          "recall_at_k": 0.07784289784289784,
+          "reciprocal_rank": 0.6908225108225108
+        },
+        "distinct_in_top": 35,
+        "mean_by_kind": {
+          "exact": {
+            "precision_at_k": 1.0,
+            "recall_at_k": 0.1734500067833401,
+            "reciprocal_rank": 1.0
+          },
+          "paraphrase": {
+            "precision_at_k": 0.3333333333333333,
+            "recall_at_k": 0.05491113824447158,
+            "reciprocal_rank": 0.6318181818181818
+          },
+          "same_root": {
+            "precision_at_k": 0.3,
+            "recall_at_k": 0.05297110297110297,
+            "reciprocal_rank": 0.5952380952380952
+          }
+        },
+        "mean_by_feature": {
+          "bright": {
+            "precision_at_k": 0.27999999999999997,
+            "recall_at_k": 0.053846153846153856,
+            "reciprocal_rank": 0.4724675324675324
+          },
+          "quiet": {
+            "precision_at_k": 0.6,
+            "recall_at_k": 0.11111111111111112,
+            "reciprocal_rank": 1.0
+          },
+          "renovated": {
+            "precision_at_k": 0.48,
+            "recall_at_k": 0.06857142857142857,
+            "reciprocal_rank": 0.6
+          }
+        }
+      }
+    }
+  }
+}

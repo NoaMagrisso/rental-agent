@@ -1,12 +1,17 @@
 """Measure the similarity search against the planted words. No model requests, no network.
 
     python eval_retrieval.py
+    python eval_retrieval.py --neutral-query דירה    the same, and again with the neutral-query subtraction
 
 The corpus has three planted words (text_plan.PLANTED), and its answer sheet says in which listing
 texts each one is written. A query about a planted feature should bring those listings first. The
 queries are in data/retrieval_eval_queries.json. Each one is scored for every way of turning a
 listing's vectors into one similarity (embeddings.VARIANTS): the whole text (the baseline), the
 best sentence, and the mean of the top two sentences.
+
+With --neutral-query every variant is measured twice in the same run, on the same index and the
+same queries: as it is, and with the neutral-query subtraction (embeddings.similarity). The report
+then compares the two, with the number of different listings that fill the top-k places.
 
 Only the similarity is measured here: no hard requirement, no rules score. The embedding model
 runs on this machine from the local cache; nothing is sent to the language model. Writes a JSON
@@ -63,15 +68,20 @@ def evaluate(
     relevant: dict[str, set[str]],
     k: int = 5,
     listing_ids: list[str] | None = None,
+    neutral_query: str | None = None,
 ) -> dict:
-    """Every query under every variant. relevant maps a feature to the listings whose text states it."""
+    """Every query under every variant. relevant maps a feature to the listings whose text states it.
+
+    neutral_query: measure with the neutral-query subtraction of embeddings.similarity. None = without.
+    """
     listing_ids = list(index.listing_ids) if listing_ids is None else listing_ids
     by_variant = {}
     for variant in embeddings.VARIANTS:
         rows = []
         for query in queries:
             wanted = relevant[query["feature"]] & set(listing_ids)
-            ranking = ranked(embeddings.similarity(index, query["text"], encode, listing_ids, variant))
+            scores = embeddings.similarity(index, query["text"], encode, listing_ids, variant, neutral_query)
+            ranking = ranked(scores)
             rows.append(
                 {
                     **query,
@@ -86,6 +96,9 @@ def evaluate(
         by_variant[variant] = {
             "queries": rows,
             "mean": _mean(rows),
+            # How many different listings fill the top-k places of all the queries together. Few of
+            # them means the same listings come up whatever is asked.
+            "distinct_in_top": len({listing_id for row in rows for listing_id in row["top"]}),
             "mean_by_kind": {
                 kind: _mean([row for row in rows if row["kind"] == kind]) for kind in sorted({row["kind"] for row in rows})
             },
@@ -94,7 +107,7 @@ def evaluate(
                 for feature in sorted({row["feature"] for row in rows})
             },
         }
-    return {"k": k, "listings": len(listing_ids), "by_variant": by_variant}
+    return {"k": k, "listings": len(listing_ids), "neutral_query": neutral_query, "by_variant": by_variant}
 
 
 def to_markdown(report: dict) -> str:
@@ -125,6 +138,52 @@ def to_markdown(report: dict) -> str:
     for i, query in enumerate(first["queries"]):
         scores = " | ".join(f"{report['by_variant'][v]['queries'][i]['precision_at_k']:.2f}" for v in variants)
         lines.append(f"| {query['feature']} | {query['kind']} | {query['text']} | {query['chance']:.2f} | {scores} |")
+    return "\n".join(lines) + "\n"
+
+
+def comparison_markdown(plain: dict, corrected: dict) -> str:
+    """The same measurement without and with the neutral-query subtraction, side by side."""
+    if plain["neutral_query"] is not None or corrected["neutral_query"] is None:
+        raise ValueError("a comparison takes a report without a neutral query, then one with it")
+    k = plain["k"]
+    variants = list(plain["by_variant"])
+    sides = (("no", plain), ("yes", corrected))
+    first = plain["by_variant"][variants[0]]
+    places = k * len(first["queries"])
+
+    lines = ["## With and without the neutral-query subtraction", ""]
+    lines += [
+        f'Neutral query: "{corrected["neutral_query"]}", encoded like any query. With the subtraction, every sentence '
+        "(and every whole text) loses its score for the neutral query before a listing's best sentences are picked.",
+        "",
+    ]
+    lines += [f"| variant | subtraction | precision at {k} | MRR | different listings in the top {k} (of {places} places) |"]
+    lines += ["|---|---|---|---|---|"]
+    for variant in variants:
+        for label, report in sides:
+            data = report["by_variant"][variant]
+            mean = data["mean"]
+            lines.append(
+                f"| {variant} | {label} | {mean['precision_at_k']:.2f} | {mean['reciprocal_rank']:.2f} | {data['distinct_in_top']} |"
+            )
+
+    kinds = list(first["mean_by_kind"])
+    lines += ["", f"### Precision at {k} by kind of query", "", "| variant | subtraction | " + " | ".join(kinds) + " |"]
+    lines += ["|---|---|" + "---|" * len(kinds)]
+    for variant in variants:
+        for label, report in sides:
+            by_kind = report["by_variant"][variant]["mean_by_kind"]
+            lines.append(f"| {variant} | {label} | " + " | ".join(f"{by_kind[kind]['precision_at_k']:.2f}" for kind in kinds) + " |")
+
+    lines += ["", f"### Every query: precision at {k}, without → with the subtraction", ""]
+    lines += ["| feature | kind | query | " + " | ".join(variants) + " |", "|---|---|---|" + "---|" * len(variants)]
+    for i, query in enumerate(first["queries"]):
+        cells = " | ".join(
+            f"{plain['by_variant'][v]['queries'][i]['precision_at_k']:.2f} → "
+            f"{corrected['by_variant'][v]['queries'][i]['precision_at_k']:.2f}"
+            for v in variants
+        )
+        lines.append(f"| {query['feature']} | {query['kind']} | {query['text']} | {cells} |")
     return "\n".join(lines) + "\n"
 
 
@@ -166,6 +225,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--ingested", type=Path, default=ROOT / "ingested" / "seed-2126-text-v1")
     parser.add_argument("--corpus", type=Path, default=ROOT / "corpus" / "seed-2126-text-v1")
     parser.add_argument("--k", type=int, default=5)
+    parser.add_argument(
+        "--neutral-query",
+        help="also measure every variant with this neutral query subtracted (embeddings.similarity), and compare",
+    )
     args = parser.parse_args(argv)
 
     index, encode, build_seconds = load_or_build_index(args.ingested, INDEX_ROOT / args.ingested.name)
@@ -174,7 +237,11 @@ def main(argv: list[str] | None = None) -> None:
     queries_bytes = QUERIES_PATH.read_bytes()
     queries = json.loads(queries_bytes)["queries"]
 
-    report = evaluate(index, encode, queries, planted_in_text(args.corpus), k=args.k, listing_ids=active)
+    relevant = planted_in_text(args.corpus)
+    report = evaluate(index, encode, queries, relevant, k=args.k, listing_ids=active)
+    corrected = None
+    if args.neutral_query:
+        corrected = evaluate(index, encode, queries, relevant, k=args.k, listing_ids=active, neutral_query=args.neutral_query)
     run_at = datetime.now()
     report = {
         "run_at": run_at.isoformat(timespec="seconds"),
@@ -195,11 +262,18 @@ def main(argv: list[str] | None = None) -> None:
         ],
         **report,
     }
+    if corrected is not None:
+        # The same queries, listings and index, measured again in this run with the subtraction.
+        report["with_neutral_query"] = corrected
 
     stem = f"{run_at:%Y-%m-%d_%H%M%S}_retrieval-eval_{index.model.split('/')[-1]}"
+    if corrected is not None:
+        stem += "_neutral-query"
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / (stem + ".json")).write_bytes((json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     markdown = to_markdown(report)
+    if corrected is not None:
+        markdown += "\n" + comparison_markdown(report, corrected)
     (RESULTS / (stem + ".md")).write_bytes(markdown.encode("utf-8"))
     print(markdown)
     print(f"saved: results/{stem}.json and .md")

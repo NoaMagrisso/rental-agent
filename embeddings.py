@@ -81,11 +81,22 @@ def build_index(texts: dict[str, str], encode: Encode, model: str, listings_sha2
 
 
 def similarity(
-    index: SentenceIndex, query: str, encode: Encode, listing_ids: list[str], variant: str = DEFAULT_VARIANT
+    index: SentenceIndex,
+    query: str,
+    encode: Encode,
+    listing_ids: list[str],
+    variant: str = DEFAULT_VARIANT,
+    neutral_query: str | None = None,
 ) -> dict[str, float]:
     """The cosine similarity of the query to each listing asked for, and only to those.
 
     The hard filters run first, in code; this is called with the listings that remain.
+
+    neutral_query is an option of the experiment of 2026-12-11, off by default. A sentence can be
+    close to every query (a short "הדירה X." is close to any query that opens with "דירה"). With a
+    neutral query, a word that says nothing of what is asked, every sentence (and every whole
+    text) loses its score for the neutral query before a listing's best sentences are picked. The
+    result is then a difference of two cosines, not a cosine: it can be negative.
     """
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant: {variant}")
@@ -95,6 +106,9 @@ def similarity(
         return {}
 
     query_vector = encode([QUERY_PREFIX + query])[0]
+    if neutral_query is not None:
+        # v @ query - v @ neutral is v @ (query - neutral): one subtraction here corrects every score below.
+        query_vector = query_vector - encode([QUERY_PREFIX + neutral_query])[0]
     scores = {}
     for listing_id, position in zip(listing_ids, positions):
         if variant == "whole_text":
