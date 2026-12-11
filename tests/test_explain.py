@@ -259,7 +259,19 @@ def test_the_card_shows_the_fields_the_rent_and_the_total_from_the_cost_tool():
         "ארנונה: לא כתוב במודעה",
         "חניה: אין",
         "דמי תיווך: אין",
+        "תנאים: חיות מחמד מותרות: לא כתוב במודעה; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה",
+        "ריהוט: לא כתוב במודעה",
     ]
+
+
+def test_the_card_shows_the_terms_of_the_rental_in_the_words_the_model_is_told():
+    item = one(make(terms={"pets_allowed": "yes", "roommates_allowed": "no", "furnished": "partly"}))
+    assert ex.card_lines(item)[-2:] == [
+        "תנאים: חיות מחמד מותרות: כן; שותפים מותרים: לא; שכירות לטווח ארוך: לא כתוב במודעה",
+        "ריהוט: חלקי",
+    ]
+    assert ex.card_lines(item)[-2:] == ex.term_lines(item)
+    assert all(line in ex.fact_lines(item) for line in ex.term_lines(item))
 
 
 def test_a_cost_the_listing_does_not_state_is_shown_as_not_written_never_as_a_number():
@@ -370,9 +382,32 @@ def test_each_state_of_the_furniture_has_its_own_words(furnished, words):
     assert f"ריהוט: {words}" in ex.fact_lines(one(make(terms={"furnished": furnished})))
 
 
-def test_the_terms_are_told_to_the_model_and_are_not_on_the_card():
-    item = one(make(terms={"pets_allowed": "yes"}))
-    assert not any("חיות מחמד" in line for line in ex.card_lines(item))
+def test_the_model_is_told_everything_the_card_shows():
+    item = one(make(terms={"pets_allowed": "yes"}, features={"elevator": "yes"}))
+    facts = ex.fact_lines(item)
+    assert all(line in facts for line in ex.card_lines(item))
+
+
+def test_showing_the_terms_on_the_card_did_not_change_the_facts_the_model_is_told():
+    # The facts of prompt 2, line by line. The card gained the terms (2026-12-11); the prompt did not change.
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450}, terms={"pets_allowed": "yes"}, features={"elevator": "yes"})
+    assert ex.fact_lines(one(listing))[:10] == [
+        "תל אביב, פלורנטין, ויטל",
+        '3 חדרים, 70 מ"ר, קומה 2 מתוך 4',
+        "כניסה: 1.3.2027",
+        'שכר דירה: 8,000 ש"ח לחודש',
+        'עלות חודשית כוללת: 8,450 ש"ח לחודש',
+        'ועד בית: 450 ש"ח לחודש',
+        "ארנונה: לא כתוב במודעה",
+        "חניה: לא כתוב במודעה",
+        "דמי תיווך: אין",
+        "שירותים: 1, מקלחות: 1, מרפסות: 0, מקומות חניה: 0",
+    ]
+    assert ex.fact_lines(one(listing))[-2:] == [
+        "תנאים: חיות מחמד מותרות: כן; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה",
+        "ריהוט: לא כתוב במודעה",
+    ]
+    assert ex.EXPLAINER_PROMPT_VERSION == 2
 
 
 def test_the_facts_name_each_requirement_the_listing_leaves_open_and_why():
@@ -546,6 +581,16 @@ def test_no_listing_means_no_model_request_and_no_step(path, stats):
     assert explainer.prompts == []
     assert explained.listings == [] and explained.explanations == {} and explained.problems == []
     assert logged(path)["steps"] == []
+
+
+def test_the_terms_are_shown_also_when_there_is_no_explanation(path, stats):
+    listing = make("a", terms={"pets_allowed": "no", "furnished": "fully"})
+    explainer = FakeExplainer(stats, error=RuntimeError("provider returned 503"))
+    shown = ex.render(run_explain(path, found(listing), explainer, stats))
+    assert ex.NO_EXPLANATION in shown
+    lines = shown.splitlines()
+    assert "   תנאים: חיות מחמד מותרות: לא; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה" in lines
+    assert "   ריהוט: מלא" in lines
 
 
 def test_the_rendered_answer_numbers_the_listings_and_puts_each_explanation_under_its_card(path, stats):

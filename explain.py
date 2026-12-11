@@ -107,10 +107,11 @@ NO_EXPLANATION = (
 EXPLANATION_LABEL = "למה היא ברשימה"
 FEATURE_GROUPS = (("yes", "יש"), ("no", "אין"), ("unknown", f"{NOT_WRITTEN} אם יש"))
 
-# Facts told to the model only (fact_lines); none of these is on the card.
+# The terms of the rental: on the card and in the facts told to the model, in the same words (term_lines).
 TERM_NAMES = ("pets_allowed", "roommates_allowed", "long_term")
 TERM_VALUES = {"yes": "כן", "no": "לא", "unknown": NOT_WRITTEN}
 FURNISHED = {"unfurnished": "אין", "partly": "חלקי", "fully": "מלא", "unknown": NOT_WRITTEN}
+# Facts told to the model only (fact_lines); none of these is on the card.
 OPEN_LABEL = "דרישות של השוכר שהמודעה משאירה פתוחות"
 MET_LABEL = "העדפות של השוכר שהמודעה מקיימת"
 BUDGET_OPEN = "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב)"
@@ -187,8 +188,8 @@ def cost_line(name: str, item: Found) -> str:
     return f"{COST_NAMES_HE[name]}: {text}{_conflict(name, item)}"
 
 
-def card_lines(item: Found) -> list[str]:
-    """What the renter is shown about one listing. Every line is built here, none is model text.
+def _place_and_cost_lines(item: Found) -> list[str]:
+    """The place, the size, the entry date, the rent, the total and each cost of one listing.
 
     The rent is the structured field; the total and each cost come from the cost tool
     (item.breakdown, the same one the search compared with the ceiling).
@@ -210,6 +211,23 @@ def card_lines(item: Found) -> list[str]:
     return lines + [cost_line(name, item) for name in COST_RULES]
 
 
+def term_lines(item: Found) -> list[str]:
+    """The terms of the rental as the structured fields hold them. A term the listing does not state is "not written"."""
+    terms = item.listing.terms
+    return [
+        "תנאים: " + "; ".join(f"{REQUIREMENT_NAMES[name]}: {TERM_VALUES[getattr(terms, name)]}" for name in TERM_NAMES),
+        f"ריהוט: {FURNISHED[terms.furnished]}",
+    ]
+
+
+def card_lines(item: Found) -> list[str]:
+    """What the renter is shown about one listing. Every line is built here, none is model text.
+
+    The terms are on the card (Noa, 2026-12-11), so the renter sees them also when no explanation is shown.
+    """
+    return _place_and_cost_lines(item) + term_lines(item)
+
+
 def open_requirement(name: str, item: Found) -> str:
     """One hard requirement the listing leaves open (a name from Found.unknown), and why, in words.
 
@@ -228,10 +246,13 @@ def open_requirement(name: str, item: Found) -> str:
 
 
 def fact_lines(item: Found) -> list[str]:
-    """What the model is told about one listing: the card, the other fields a renter may ask about,
-    and what the search decided about it: the requirements it leaves open and the preferences it meets."""
+    """What the model is told about one listing: everything on the card, the other fields a renter may
+    ask about, and what the search decided about it: the requirements it leaves open and the preferences it meets.
+
+    The order of the lines is the layout of prompt 2. The terms stay where they were when the card
+    gained them, so the prompt did not change."""
     d = item.listing.details
-    lines = card_lines(item)
+    lines = _place_and_cost_lines(item)
     if d.built_area_sqm != d.area_sqm:
         lines.append(f'שטח בנוי: {d.built_area_sqm} מ"ר')
     if d.balcony_sqm is not None:
@@ -242,9 +263,7 @@ def fact_lines(item: Found) -> list[str]:
         names = [he for name, he in FEATURE_NAMES.items() if getattr(item.listing.features, name) == value]
         if names:
             lines.append(f"{label}: {', '.join(names)}")
-    terms = item.listing.terms
-    lines.append("תנאים: " + "; ".join(f"{REQUIREMENT_NAMES[name]}: {TERM_VALUES[getattr(terms, name)]}" for name in TERM_NAMES))
-    lines.append(f"ריהוט: {FURNISHED[terms.furnished]}")
+    lines += term_lines(item)
     if item.unknown:
         lines.append(f"{OPEN_LABEL}: {'; '.join(open_requirement(name, item) for name in item.unknown)}")
     if item.met_preferences:
