@@ -80,23 +80,20 @@ def build_index(texts: dict[str, str], encode: Encode, model: str, listings_sha2
     )
 
 
-def similarity(
+def similarity_with_sentences(
     index: SentenceIndex,
     query: str,
     encode: Encode,
     listing_ids: list[str],
     variant: str = DEFAULT_VARIANT,
     neutral_query: str | None = None,
-) -> dict[str, float]:
-    """The cosine similarity of the query to each listing asked for, and only to those.
+) -> dict[str, tuple[float, list[tuple[int, float]]]]:
+    """The similarity of the query to each listing asked for, and the sentences the score was made from.
 
-    The hard filters run first, in code; this is called with the listings that remain.
-
-    neutral_query is an option of the experiment of 2026-12-11, off by default. A sentence can be
-    close to every query (a short "הדירה X." is close to any query that opens with "דירה"). With a
-    neutral query, a word that says nothing of what is asked, every sentence (and every whole
-    text) loses its score for the neutral query before a listing's best sentences are picked. The
-    result is then a difference of two cosines, not a cosine: it can be negative.
+    For each listing: its score, and its sentences that entered the score, best first, each as its
+    position in index.sentences and its own score. One sentence for best_sentence, up to two for
+    top_two_mean, none for whole_text (one vector for the whole text). similarity() is this
+    without the sentences; the measurement keeps them, so a result can be read by eye.
     """
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant: {variant}")
@@ -109,16 +106,41 @@ def similarity(
     if neutral_query is not None:
         # v @ query - v @ neutral is v @ (query - neutral): one subtraction here corrects every score below.
         query_vector = query_vector - encode([QUERY_PREFIX + neutral_query])[0]
-    scores = {}
+    found = {}
     for listing_id, position in zip(listing_ids, positions):
         if variant == "whole_text":
-            scores[listing_id] = float(index.text_vectors[position] @ query_vector)
+            found[listing_id] = (float(index.text_vectors[position] @ query_vector), [])
             continue
-        own = index.sentence_vectors[index.sentence_listing == position] @ query_vector
-        best_first = np.sort(own)[::-1]
+        own_positions = np.flatnonzero(index.sentence_listing == position)
+        own = index.sentence_vectors[own_positions] @ query_vector
         top = 1 if variant == "best_sentence" else 2  # a listing with one sentence has only that one
-        scores[listing_id] = float(best_first[:top].mean())
-    return scores
+        best = np.argsort(-own, kind="stable")[:top]  # equal scores: the earlier sentence first
+        found[listing_id] = (float(own[best].mean()), [(int(own_positions[i]), float(own[i])) for i in best])
+    return found
+
+
+def similarity(
+    index: SentenceIndex,
+    query: str,
+    encode: Encode,
+    listing_ids: list[str],
+    variant: str = DEFAULT_VARIANT,
+    neutral_query: str | None = None,
+) -> dict[str, float]:
+    """The cosine similarity of the query to each listing asked for, and only to those.
+
+    The hard filters run first, in code; this is called with the listings that remain.
+    This is the one function a vector DB would replace.
+
+    neutral_query is an option of the experiment of 2026-12-11, off by default (Noa, 2026-12-11: it
+    stays in the code as a documented experiment that did not work). A sentence can be close to
+    every query (a short "הדירה X." is close to any query that opens with "דירה"). With a neutral
+    query, a word that says nothing of what is asked, every sentence (and every whole text) loses
+    its score for the neutral query before a listing's best sentences are picked. The result is
+    then a difference of two cosines, not a cosine: it can be negative.
+    """
+    found = similarity_with_sentences(index, query, encode, listing_ids, variant, neutral_query)
+    return {listing_id: score for listing_id, (score, _) in found.items()}
 
 
 def save_index(index: SentenceIndex, index_dir: Path) -> None:

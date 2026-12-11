@@ -18,6 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from run_log import DEFAULT_PATH
+from run_manifest import in_words
 
 OK_OUTCOMES = ("answered",)
 REQUEST_CHARS = 60
@@ -89,13 +90,21 @@ def summary(runs: list[dict]) -> str:
 
 
 def timeline(run: dict) -> str:
-    """One run, step by step: what ran, how long, what it used, what it recorded, and where it broke."""
+    """One run: the manifest of the run that made it, then step by step what ran, how long, what it used,
+    what it recorded, and where it broke."""
     totals = run["totals"]
     lines = [
         f"run {run['run_id']}  {run['started_at']}  outcome: {run['outcome']}",
         f"request: {run['request']}",
         "",
     ]
+    # A line written before the manifest existed has no such key; a run that was given none holds null.
+    manifest = run.get("run_manifest")
+    if manifest:
+        lines += ["run manifest:"] + [f"    {line}" for line in in_words(manifest)]
+    else:
+        lines.append("run manifest: none")
+    lines.append("")
     for number, step in enumerate(run["steps"], start=1):
         mark = "!" if step["error"] is not None or step["flags"] else " "
         line = f"{mark} {number}. {step['name']} [{step['kind']}]  {step['ms']:,} ms"

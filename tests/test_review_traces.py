@@ -152,6 +152,28 @@ def test_the_timeline_shows_a_flag_and_an_error_where_they_happened(log_path):
     assert "30,000 ms" in failed
 
 
+def test_the_timeline_shows_the_run_manifest_of_the_run(tmp_path):
+    import run_manifest as rm
+
+    git = {"commit": "a" * 40, "uncommitted_changes": True, "uncommitted_files": ["explain.py"]}
+    manifest = rm.build("agent-run", datetime(2026, 12, 11, 9, 0, 0), git, {"explainer_prompt_version": 2}, None)
+    path = tmp_path / "agent-runs.jsonl"
+    now = lambda: datetime(2026, 12, 11, 10, 0, 0)
+    with rl.RunLog(path, "s1", 1, "דירה", clock=FakeClock(), now=now, manifest=manifest) as log:
+        log.finish("answered")
+    text = rt.timeline(rt.load_runs(path)[0])
+    for line in rm.in_words(manifest):
+        assert line in text
+    assert text.index("uncommitted changes: yes (explain.py)") < text.index("totals:")
+
+
+def test_the_timeline_of_a_run_with_no_manifest_says_so(log_path):
+    run = rt.load_runs(log_path)[0]
+    assert "run manifest: none" in rt.timeline(run)
+    del run["run_manifest"]  # a line written before the manifest existed has no such key
+    assert "run manifest: none" in rt.timeline(run)
+
+
 # --- the command line ---
 
 

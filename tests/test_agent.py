@@ -6,7 +6,7 @@ the understanding (the fake of test_understand.py) and the explanation (the fake
 """
 
 import json
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -451,6 +451,50 @@ def test_a_fresh_run_sends_every_request_to_the_model_also_one_answered_before(m
     understander, explainer, _ = ag.real_models(fresh=True)
     understander("p1"), explainer("p2")
     assert [options["use_cache"] for options in options_seen] == [False, False]
+
+
+def test_every_turn_carries_the_run_manifest_the_agent_was_given(tmp_path, stats):
+    manifest = {"kind": "agent-run", "configuration": {"fresh": True}}
+    agent, _, _ = simple_agent(tmp_path, stats, manifest=manifest)
+    agent.turn("s1", REQUEST)
+    assert records(tmp_path)[0]["run_manifest"] == manifest
+
+
+def test_an_agent_that_was_given_no_manifest_logs_none(tmp_path, stats):
+    agent, _, _ = simple_agent(tmp_path, stats)
+    agent.turn("s1", REQUEST)
+    assert records(tmp_path)[0]["run_manifest"] is None
+
+
+def test_the_manifest_of_an_agent_run_names_the_model_the_prompts_the_data_and_the_previous_run(tmp_path):
+    import embeddings
+    import search
+
+    ingested, index, log = tmp_path / "ingested" / "tiny", tmp_path / "index" / "tiny", tmp_path / "runs" / "log.jsonl"
+    for directory in (ingested, index, log.parent):
+        directory.mkdir(parents=True)
+    (ingested / "listings.json").write_bytes(b"[]\n")
+    (ingested / "manifest.json").write_text(json.dumps({"corpus": "tiny", "corpus_listings_sha256": "c" * 64}), encoding="utf-8")
+    for name in ("index.json", "sentence_vectors.npy", "text_vectors.npy"):
+        (index / name).write_bytes(b"x")
+    log.write_text(json.dumps({"run_id": "earlier:3"}) + "\n", encoding="utf-8")
+    git = {"commit": "a" * 40, "uncommitted_changes": False, "uncommitted_files": []}
+
+    manifest = ag.build_run_manifest(ingested, index, log, "some-model", True, datetime(2026, 12, 11, 18, 0, 0), git)
+    assert manifest["kind"] == "agent-run"
+    assert manifest["run_at"] == "2026-12-11T18:00:00"
+    assert manifest["git"] == git
+    configuration = manifest["configuration"]
+    assert configuration["language_model"] == "some-model"
+    assert configuration["fresh"] is True
+    assert configuration["understand_prompt_version"] == un.UNDERSTAND_PROMPT_VERSION
+    assert configuration["explainer_prompt_version"] == ex.EXPLAINER_PROMPT_VERSION
+    assert configuration["similarity_variant"] == embeddings.DEFAULT_VARIANT
+    assert configuration["similarity_weight"] == search.SIMILARITY_WEIGHT
+    assert configuration["neutral_query"] is None  # the agent searches without the subtraction
+    assert {"corpus_listings_sha256", "ingested_listings_sha256", "index_sha256", "embedding_model"} <= set(configuration)
+    assert manifest["previous_run"] == "earlier:3"
+    assert manifest["changes_since_previous_run"] == ["the previous run has no run manifest: nothing is compared"]
 
 
 def test_the_command_line_uses_the_cache_and_logs_outside_git_unless_told_otherwise():

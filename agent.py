@@ -10,7 +10,8 @@
   with no model request. In e2 a model decision replaces it (ask the renter, relax a requirement).
 - explain: one model request explains the top listings, and code checks every number (explain.py).
 
-Every step is written to the run log (run_log.py), one line per turn.
+Every step is written to the run log (run_log.py), one line per turn. Every line also holds the
+run manifest of the run (run_manifest.py): the commit, the configuration, and the previous run.
 
 Guardrail 4 (design 9.3), in request_budget.py: a cap on the steps of a turn (a step is one node
 of the graph), a cap on the model requests of a turn, and a daily count. A model step starts only
@@ -185,6 +186,7 @@ class Agent:
         similarity_for: Optional[Callable[[str], Similarity]] = None,  # the renter's free words in, a similarity function out
         log_path: Path = DEFAULT_PATH,
         daily_path: Path = DAILY_PATH,
+        manifest: Optional[dict] = None,  # the run manifest of this run; written on every line of the run log
         today: Callable[[], date] = date.today,
         max_steps: int = MAX_STEPS_PER_TURN,
         max_requests: int = MAX_MODEL_REQUESTS_PER_TURN,
@@ -197,6 +199,7 @@ class Agent:
         self.stats = stats
         self.similarity_for = similarity_for
         self.log_path = log_path
+        self.manifest = manifest
         self.daily = DailyCounter(daily_path, today)
         self.daily_cap = daily_cap
         self._today = today
@@ -298,7 +301,7 @@ class Agent:
         """Run one turn of a conversation and return what the renter is shown. Always writes one line to the run log."""
         number = self._turns[session_id] = self._turns.get(session_id, 0) + 1
         budget = TurnBudget(self.daily, self._max_steps, self._max_requests, self.daily_cap)
-        with RunLog(self.log_path, session_id, number, message) as run:
+        with RunLog(self.log_path, session_id, number, message, manifest=self.manifest) as run:
             turn = Turn(run, budget, self._today())
             self.graph.invoke(
                 {"message": message, "route": CONTINUE},
@@ -355,6 +358,20 @@ def e5_similarity(ingested_dir: Path) -> Callable[[str], Similarity]:
     return lambda text: lambda listing_ids: embeddings.similarity(index, text, encode, listing_ids)
 
 
+def build_run_manifest(
+    ingested_dir: Path, index_dir: Path, log_path: Path, language_model: str, fresh: bool, now: datetime, git: dict
+) -> dict:
+    """The run manifest of one run of the agent (run_manifest.py). Built once, before the first turn.
+
+    The previous run is the last turn already in the run log, so the list of changes is against it.
+    """
+    import run_manifest
+
+    configuration = run_manifest.configuration(ingested_dir, index_dir, language_model=language_model)
+    configuration["fresh"] = fresh
+    return run_manifest.build("agent-run", now, git, configuration, run_manifest.last_logged(log_path))
+
+
 def _typed():
     """The renter's messages as they are typed. An empty line, or the end of the input, ends the conversation."""
     while True:
@@ -380,18 +397,28 @@ def main(argv: list[str] | None = None) -> None:
     from ingest import load_ingested
     from locations import load_locations
 
+    import run_manifest
+    from eval_retrieval import INDEX_ROOT
+    from llm_client import MODEL_ID
+
     args = build_parser().parse_args(argv)
 
     check_schemas_with_sdk()
     understander, explainer, stats = real_models(fresh=args.fresh)
+    similarity_for = e5_similarity(args.ingested)  # loads the index, or builds it: the manifest hashes it afterwards
+    manifest = build_run_manifest(
+        args.ingested, INDEX_ROOT / args.ingested.name, args.log, MODEL_ID, args.fresh,
+        datetime.now(), run_manifest.git_state(ROOT),
+    )
     agent = Agent(
         load_ingested(args.ingested),
         load_locations(ROOT / "data" / "locations.json"),
         understander,
         explainer,
         stats,
-        similarity_for=e5_similarity(args.ingested),
+        similarity_for=similarity_for,
         log_path=args.log,
+        manifest=manifest,
     )
     session_id = f"{datetime.now():%Y-%m-%d_%H%M%S}"
     for message in args.say or _typed():

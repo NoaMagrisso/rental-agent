@@ -56,6 +56,21 @@ def test_a_finished_run_is_one_json_line_with_the_request_and_the_outcome(path, 
     assert record["error"] is None
 
 
+def test_the_run_manifest_is_written_on_the_line_as_it_was_given(path, clock):
+    manifest = {"kind": "agent-run", "git": {"commit": "abc"}, "configuration": {"fresh": True}}
+    now = lambda: datetime(2026, 12, 11, 10, 0, 0)
+    with rl.RunLog(path, "s1", 1, "דירה", clock=clock, now=now, manifest=manifest) as run:
+        run.finish("answered")
+    assert lines(path)[0]["run_manifest"] == manifest
+
+
+def test_a_run_that_was_given_no_manifest_says_so(path, clock):
+    with new_run(path, clock) as run:
+        run.finish("answered")
+    assert lines(path)[0]["run_manifest"] is None
+    assert rl.LOG_VERSION == 2  # 2: the line holds the run manifest
+
+
 def test_nothing_is_written_before_the_run_ends(path, clock):
     with new_run(path, clock) as run:
         assert not path.exists()

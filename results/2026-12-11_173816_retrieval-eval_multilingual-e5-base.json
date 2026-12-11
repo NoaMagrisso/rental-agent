@@ -1,0 +1,6253 @@
+{
+  "run_manifest": {
+    "manifest_version": 1,
+    "kind": "retrieval-eval",
+    "run_at": "2026-12-11T17:38:16",
+    "git": {
+      "commit": "a1864a72e7c5c14394f8d3ea9e325c3644736747",
+      "uncommitted_changes": true,
+      "uncommitted_files": [
+        "agent.py",
+        "docs/build-log.md",
+        "docs/data-generation-rules.md",
+        "docs/design-requirements.md",
+        "embeddings.py",
+        "eval_retrieval.py",
+        "explain.py",
+        "review_traces.py",
+        "run_log.py",
+        "tests/test_agent.py",
+        "tests/test_embeddings.py",
+        "tests/test_eval_retrieval.py",
+        "tests/test_explain.py",
+        "tests/test_review_traces.py",
+        "tests/test_run_log.py",
+        "run_manifest.py",
+        "tests/test_run_manifest.py"
+      ]
+    },
+    "configuration": {
+      "similarity_variant": "top_two_mean",
+      "similarity_weight": 0.5,
+      "neutral_query": null,
+      "understand_prompt_version": 2,
+      "explainer_prompt_version": 2,
+      "language_model": null,
+      "embedding_model": "intfloat/multilingual-e5-base",
+      "corpus": "seed-2126-text-v1",
+      "corpus_listings_sha256": "8d892124d2abdd3d024033198c0ba515c1ad2bd5a478a78ca3bcf86c7707bc58",
+      "ingested_listings_sha256": "caf7428e68b03c3617b9d436efb4c80ca380a89daeaa2e5f0e51ba3aeed75fe5",
+      "index_sha256": "6e1e3a4c59ec247826e1d126b272bc8bce6830e567cd81add1853857310933e2",
+      "variants_measured": [
+        "whole_text",
+        "best_sentence",
+        "top_two_mean"
+      ],
+      "ks": [
+        3,
+        5,
+        10
+      ],
+      "k": 5,
+      "queries_sha256": "ce982d983f2d2f575c1c6f73c981ddc04acbb058613d6eab5d8d22baf2a0d5b5",
+      "corpus_answers_sha256": "01d256639816e197427f2f124e3d155d7b94341c93d7be6c9e6cb36de4332b12"
+    },
+    "previous_run": "results/2026-12-11_154010_retrieval-eval_multilingual-e5-base_neutral-query.json",
+    "changes_since_previous_run": [
+      "the previous run has no run manifest: nothing is compared"
+    ]
+  },
+  "sentences": 857,
+  "index_build_seconds": 0.0,
+  "model_requests": 0,
+  "notes": [
+    "Only the similarity is measured: no hard requirement and no rules score.",
+    "A listing is relevant when the planted word of the query's feature is written in its text. A text that says the same thing in other words is counted as not relevant.",
+    "The corpus has no negated planted word, so negation is not measured.",
+    "When more than k listings are relevant, recall at k cannot reach 1.",
+    "The queries were written by hand for this measurement. Few queries: one run, no confidence interval.",
+    "The run manifest records the same settings for every kind of run. This measurement does not use the similarity weight, the two prompt versions or a language model; with --neutral-query, the configuration names the neutral query and the run measures every variant both without it and with it.",
+    "Each returned listing is kept by its id, with its score and the sentences the score was made from. The whole texts are in the ingested listings file named by its sha256 in the run manifest."
+  ],
+  "k": 5,
+  "ks": [
+    3,
+    5,
+    10
+  ],
+  "listings": 183,
+  "neutral_query": null,
+  "by_variant": {
+    "whole_text": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.07692307692307693,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.15384615384615385,
+          "precision_at_10": 0.7,
+          "recall_at_10": 0.2692307692307692,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0106",
+              "score": 0.884388,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0155",
+              "score": 0.870887,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.860592,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0141",
+              "score": 0.859977,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0154",
+              "score": 0.858962,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0129",
+              "score": 0.85822,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.857676,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.857242,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0159",
+              "score": 0.857218,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.85673,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.038461538461538464,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07692307692307693,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.07692307692307693,
+          "reciprocal_rank": 0.5,
+          "top": [
+            {
+              "listing_id": "gen-0122",
+              "score": 0.859183,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0178",
+              "score": 0.858731,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.858504,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.858495,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.857685,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.85677,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.856483,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0082",
+              "score": 0.855877,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.855848,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0173",
+              "score": 0.855803,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.038461538461538464,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.07692307692307693,
+          "reciprocal_rank": 0.25,
+          "top": [
+            {
+              "listing_id": "gen-0124",
+              "score": 0.827997,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.822602,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0186",
+              "score": 0.820504,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0106",
+              "score": 0.819811,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.819536,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.819396,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0016",
+              "score": 0.816604,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.816594,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.816138,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.815684,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "precision_at_10": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0.09090909090909091,
+          "top": [
+            {
+              "listing_id": "gen-0115",
+              "score": 0.842994,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0103",
+              "score": 0.840158,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0173",
+              "score": 0.837571,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.837406,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.837102,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0149",
+              "score": 0.836413,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.835763,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.835664,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0119",
+              "score": 0.833782,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.833329,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.038461538461538464,
+          "reciprocal_rank": 0.1,
+          "top": [
+            {
+              "listing_id": "gen-0024",
+              "score": 0.862586,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.859045,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0037",
+              "score": 0.856469,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0173",
+              "score": 0.855651,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.855475,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.85493,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.854275,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0119",
+              "score": 0.854029,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.85361,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0155",
+              "score": 0.852906,
+              "relevant": true,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.18518518518518517,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.2962962962962963,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0198",
+              "score": 0.880321,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.879877,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.877446,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0078",
+              "score": 0.860174,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0158",
+              "score": 0.859168,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.857882,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0042",
+              "score": 0.857828,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.857751,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0180",
+              "score": 0.857517,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0172",
+              "score": 0.857407,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.14814814814814814,
+          "precision_at_10": 0.6,
+          "recall_at_10": 0.2222222222222222,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0024",
+              "score": 0.869375,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.863088,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0198",
+              "score": 0.861197,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.857669,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0002",
+              "score": 0.857014,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0078",
+              "score": 0.854883,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0172",
+              "score": 0.853433,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0130",
+              "score": 0.852926,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.852791,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.851161,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.14814814814814814,
+          "precision_at_10": 0.6,
+          "recall_at_10": 0.2222222222222222,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0024",
+              "score": 0.837652,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.833538,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0198",
+              "score": 0.828143,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0002",
+              "score": 0.827945,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0078",
+              "score": 0.827628,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0180",
+              "score": 0.826154,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.825904,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.825614,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.825078,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0124",
+              "score": 0.8242,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.037037037037037035,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07407407407407407,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0024",
+              "score": 0.852102,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.845433,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.841352,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.841298,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0002",
+              "score": 0.840512,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.839812,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0078",
+              "score": 0.839385,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0088",
+              "score": 0.838732,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.837192,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.836979,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.037037037037037035,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.037037037037037035,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.1111111111111111,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0024",
+              "score": 0.835393,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.834133,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0088",
+              "score": 0.833257,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.833035,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.830749,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0119",
+              "score": 0.830395,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.830162,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0001",
+              "score": 0.829504,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.829093,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.828803,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.08571428571428572,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.14285714285714285,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.22857142857142856,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0115",
+              "score": 0.859629,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.859482,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0109",
+              "score": 0.858508,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0085",
+              "score": 0.858498,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0106",
+              "score": 0.853616,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.851875,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0099",
+              "score": 0.849777,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0116",
+              "score": 0.849078,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.84896,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0173",
+              "score": 0.847306,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.02857142857142857,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 0.25,
+          "top": [
+            {
+              "listing_id": "gen-0037",
+              "score": 0.852137,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.851869,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0143",
+              "score": 0.85109,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.850946,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0062",
+              "score": 0.850723,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0173",
+              "score": 0.850719,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.847009,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0172",
+              "score": 0.846111,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.846103,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0085",
+              "score": 0.845141,
+              "relevant": true,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.05714285714285714,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0182",
+              "score": 0.827828,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.827696,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0002",
+              "score": 0.825846,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.825647,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.825297,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.823508,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.823296,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.822475,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0124",
+              "score": 0.822393,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.821515,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.02857142857142857,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.02857142857142857,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            {
+              "listing_id": "gen-0081",
+              "score": 0.802628,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0062",
+              "score": 0.802442,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.801285,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.801149,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.800914,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0102",
+              "score": 0.800773,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.800611,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0143",
+              "score": 0.799278,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0037",
+              "score": 0.798852,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.798575,
+              "relevant": false,
+              "sentences": []
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.05714285714285714,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.05714285714285714,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0070",
+              "score": 0.84912,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.845986,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.845267,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.844731,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0047",
+              "score": 0.844628,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0037",
+              "score": 0.843948,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.843426,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0172",
+              "score": 0.841372,
+              "relevant": false,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0085",
+              "score": 0.840799,
+              "relevant": true,
+              "sentences": []
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.84051,
+              "relevant": true,
+              "sentences": []
+            }
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_3": 0.4666666666666667,
+        "recall_at_3": 0.04818613485280152,
+        "precision_at_5": 0.45333333333333337,
+        "recall_at_5": 0.07840727174060506,
+        "precision_at_10": 0.39333333333333337,
+        "recall_at_10": 0.13553113553113552,
+        "reciprocal_rank": 0.7016161616161616
+      },
+      "distinct_in_top": 32,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_3": 0.8888888888888888,
+          "recall_at_3": 0.09124949124949126,
+          "precision_at_5": 0.9333333333333332,
+          "recall_at_5": 0.1606294939628273,
+          "precision_at_10": 0.7666666666666666,
+          "recall_at_10": 0.2646994980328314,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_3": 0.27777777777777773,
+          "recall_at_3": 0.026631393298059965,
+          "precision_at_5": 0.20000000000000004,
+          "recall_at_5": 0.0328042328042328,
+          "precision_at_10": 0.21666666666666667,
+          "recall_at_10": 0.0734296567629901,
+          "reciprocal_rank": 0.5873737373737374
+        },
+        "same_root": {
+          "precision_at_3": 0.4444444444444444,
+          "recall_at_3": 0.0482091982091982,
+          "precision_at_5": 0.46666666666666673,
+          "recall_at_5": 0.08289919956586624,
+          "precision_at_10": 0.3833333333333333,
+          "recall_at_10": 0.13304843304843303,
+          "reciprocal_rank": 0.6666666666666666
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_3": 0.2,
+          "recall_at_3": 0.023076923076923078,
+          "precision_at_5": 0.28,
+          "recall_at_5": 0.053846153846153856,
+          "precision_at_10": 0.24,
+          "recall_at_10": 0.09230769230769231,
+          "reciprocal_rank": 0.3881818181818182
+        },
+        "quiet": {
+          "precision_at_3": 0.7333333333333333,
+          "recall_at_3": 0.08148148148148147,
+          "precision_at_5": 0.64,
+          "recall_at_5": 0.11851851851851851,
+          "precision_at_10": 0.54,
+          "recall_at_10": 0.2,
+          "reciprocal_rank": 1.0
+        },
+        "renovated": {
+          "precision_at_3": 0.4666666666666666,
+          "recall_at_3": 0.04,
+          "precision_at_5": 0.44000000000000006,
+          "recall_at_5": 0.06285714285714286,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 0.7166666666666667
+        }
+      }
+    },
+    "best_sentence": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.07692307692307693,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.11538461538461539,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.3076923076923077,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0041",
+              "score": 0.911578,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.911578,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.911578,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.911578,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.887995,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.887995,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0054",
+              "score": 0.886788,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.886788,
+                  "text": "הדירה מוארת ושקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.884366,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.884366,
+                  "text": "הדירה משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0155",
+              "score": 0.882989,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.882989,
+                  "text": "דירה בתל אביב, 5 חדרים, שטח 169 מ\"ר, מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0032",
+              "score": 0.882748,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.882748,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0154",
+              "score": 0.882748,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.882748,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.882748,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 9,
+                  "score": 0.882748,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0049",
+              "score": 0.878317,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.878317,
+                  "text": "הדירה מרוהטת חלקית ומוארת מאוד."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.038461538461538464,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.038461538461538464,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.11538461538461539,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            {
+              "listing_id": "gen-0168",
+              "score": 0.891165,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.891165,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.884551,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.884551,
+                  "text": "הדירה מרוהטת לחלוטין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0049",
+              "score": 0.883224,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.883224,
+                  "text": "הדירה מרוהטת חלקית ומוארת מאוד."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.880614,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.880614,
+                  "text": "הדירה מגיעה עם מעלית, מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.880327,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.880327,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.880142,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.880142,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.880142,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.880142,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.876474,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.876474,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0005",
+              "score": 0.8762,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.8762,
+                  "text": "הדירה ממוקמת במיקום נגיש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0058",
+              "score": 0.874754,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.874754,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, מקלט בבניין, מיזוג אוויר, דוד שמש ומטבח כשר."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07692307692307693,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.11538461538461539,
+          "reciprocal_rank": 0.25,
+          "top": [
+            {
+              "listing_id": "gen-0086",
+              "score": 0.852126,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.852126,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.849591,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.849591,
+                  "text": "הדירה מרוהטת לחלוטין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0127",
+              "score": 0.848495,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.848495,
+                  "text": "הדירה משופצת לחלוטין ויש בה מעלית, מחסן, מקלט בבניין, מיזוג אוויר, דוד שמש ויחידת הורים מעולה!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.845918,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.845918,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.845918,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.845918,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0058",
+              "score": 0.845898,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.845898,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, מקלט בבניין, מיזוג אוויר, דוד שמש ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.844166,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.844166,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0117",
+              "score": 0.841958,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.841958,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, ממ\"ד, מקלט בבניין, נגישה ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0147",
+              "score": 0.841326,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.841326,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, ממ\"ד, מיזוג אוויר, סורגים, נגישה ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0075",
+              "score": 0.840587,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.840587,
+                  "text": "הדירה מוארת וכוללת מעלית, ממ\"ד, מקלט בבניין, מיזוג אוויר ודוד שמש."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.07692307692307693,
+          "reciprocal_rank": 0.14285714285714285,
+          "top": [
+            {
+              "listing_id": "gen-0059",
+              "score": 0.872693,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.872693,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.872232,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.872232,
+                  "text": "הדירה כוללת מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.869508,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.869508,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.868489,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.868489,
+                  "text": "הדירה מגיעה עם מעלית, מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0186",
+              "score": 0.865706,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.865706,
+                  "text": "הדירה כוללת מיזוג אוויר וסורגים בכל החלונות."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.865613,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.865613,
+                  "text": "הדירה מרוהטת לחלוטין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.865585,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865585,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.865585,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865585,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.865053,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865053,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.863589,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.863589,
+                  "text": "הדירה משופצת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.038461538461538464,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.038461538461538464,
+          "reciprocal_rank": 0.25,
+          "top": [
+            {
+              "listing_id": "gen-0023",
+              "score": 0.885638,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.885638,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0104",
+              "score": 0.885638,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0112",
+              "score": 0.885638,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0134",
+              "score": 0.882105,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.882105,
+                  "text": "הדירה בלי חניה ואין דמי תיווך."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.880969,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.880969,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0053",
+              "score": 0.879854,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.879854,
+                  "text": "הדירה לא מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0008",
+              "score": 0.879754,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.879754,
+                  "text": "הדירה אינה מרוהטת ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.877711,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.877711,
+                  "text": "מדובר בדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0050",
+              "score": 0.877699,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.877699,
+                  "text": "הדירה אינה מרוהטת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.18518518518518517,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.2962962962962963,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0091",
+              "score": 0.919794,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.919794,
+                  "text": "דירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.918045,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.918045,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.918045,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.918045,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.914643,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.914643,
+                  "text": "מדובר בדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.904834,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.904834,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.901592,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.901592,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.889811,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.889811,
+                  "text": "שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.889811,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.889811,
+                  "text": "שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0053",
+              "score": 0.883271,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.883271,
+                  "text": "הדירה לא מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.882616,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.882616,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.18518518518518517,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.2962962962962963,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0188",
+              "score": 0.902361,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.902361,
+                  "text": "מדובר בדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.901867,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.901867,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.900073,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.900073,
+                  "text": "דירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.89496,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.89496,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.89496,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.89496,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.889754,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.889754,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0005",
+              "score": 0.882395,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.882395,
+                  "text": "הדירה ממוקמת במיקום נגיש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.877571,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.877571,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0130",
+              "score": 0.876907,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.876907,
+                  "text": "דירה שקטה, ועד הבית לפי החלטת הדיירים, יש אפשרות לחניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.874096,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.874096,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.037037037037037035,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07407407407407407,
+          "precision_at_10": 0.6,
+          "recall_at_10": 0.2222222222222222,
+          "reciprocal_rank": 0.5,
+          "top": [
+            {
+              "listing_id": "gen-0023",
+              "score": 0.875167,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.875167,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0104",
+              "score": 0.875167,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0112",
+              "score": 0.875167,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.869374,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.869374,
+                  "text": "מדובר בדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.867454,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.867454,
+                  "text": "דירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.867077,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.867077,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.867077,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.867077,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0053",
+              "score": 0.866689,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.866689,
+                  "text": "הדירה לא מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.865359,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865359,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.14814814814814814,
+          "precision_at_10": 0.7,
+          "recall_at_10": 0.25925925925925924,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0101",
+              "score": 0.8859,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.8859,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.87759,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.87759,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.876727,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.876727,
+                  "text": "מדובר בדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0005",
+              "score": 0.876173,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.876173,
+                  "text": "הדירה ממוקמת במיקום נגיש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.875306,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.875306,
+                  "text": "דירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.874503,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.874503,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.874503,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.874503,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.872187,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.872187,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.868705,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.868705,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0104",
+              "score": 0.868705,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.868705,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.037037037037037035,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07407407407407407,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.14814814814814814,
+          "reciprocal_rank": 0.5,
+          "top": [
+            {
+              "listing_id": "gen-0023",
+              "score": 0.863626,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.863626,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0104",
+              "score": 0.863626,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0112",
+              "score": 0.863626,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.862408,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.862408,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0134",
+              "score": 0.86068,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.86068,
+                  "text": "הדירה בלי חניה ואין דמי תיווך."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.858607,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.858607,
+                  "text": "חשוב לי לציין שהדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.857665,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.857665,
+                  "text": "כדאי לציין כי הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.854873,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.854873,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0095",
+              "score": 0.853801,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.853801,
+                  "text": "החניה ללא תוספת תשלום."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.08571428571428572,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.22857142857142856,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0140",
+              "score": 0.914359,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.914359,
+                  "text": "הדירה משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.89685,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.89685,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.89685,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.89685,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.894844,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.894844,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0052",
+              "score": 0.886999,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.886999,
+                  "text": "הנכס משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.884125,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0038",
+              "score": 0.884125,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0064",
+              "score": 0.884125,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0182",
+              "score": 0.884125,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.883335,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.883335,
+                  "text": "הדירה שלי גם משופצת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.02857142857142857,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.05714285714285714,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            {
+              "listing_id": "gen-0041",
+              "score": 0.884937,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884937,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.884937,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884937,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.88412,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.88412,
+                  "text": "הדירה משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0054",
+              "score": 0.878919,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.878919,
+                  "text": "הדירה מוארת ושקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0053",
+              "score": 0.874383,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.874383,
+                  "text": "הדירה לא מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0143",
+              "score": 0.873041,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873041,
+                  "text": "חשוב לי לספר שהדירה אינה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.872783,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.872783,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.872766,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.872766,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0050",
+              "score": 0.871666,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.871666,
+                  "text": "הדירה אינה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.871666,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.871666,
+                  "text": "הדירה אינה מרוהטת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.02857142857142857,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0086",
+              "score": 0.865746,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.865746,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.859779,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.859779,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.859779,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.859779,
+                  "text": "הדירה מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.858716,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.858716,
+                  "text": "הדירה מרוהטת לחלוטין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.856739,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.856739,
+                  "text": "הדירה מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.854744,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.854744,
+                  "text": "הדירה משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0127",
+              "score": 0.851293,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.851293,
+                  "text": "הדירה משופצת לחלוטין ויש בה מעלית, מחסן, מקלט בבניין, מיזוג אוויר, דוד שמש ויחידת הורים מעולה!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0032",
+              "score": 0.850205,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.850205,
+                  "text": "דירה להשכרה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.849234,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.849234,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0054",
+              "score": 0.848769,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.848769,
+                  "text": "הדירה מוארת ושקטה."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.05714285714285714,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.05714285714285714,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0127",
+              "score": 0.83004,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.83004,
+                  "text": "הדירה משופצת לחלוטין ויש בה מעלית, מחסן, מקלט בבניין, מיזוג אוויר, דוד שמש ויחידת הורים מעולה!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0067",
+              "score": 0.826945,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.826945,
+                  "text": "יש מעלית, ממ\"ד, מיזוג אוויר ודוד שמש!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.826765,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.826765,
+                  "text": "הדירה משופצת כולה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.823808,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.823808,
+                  "text": "ממ\"ד."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0167",
+              "score": 0.822373,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.822373,
+                  "text": "יש בה ממ\"ד, מקלט בבניין, מיזוג אוויר, סורגים, דוד שמש ומטבח כשר!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0178",
+              "score": 0.821549,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.821549,
+                  "text": "יש בה מחסן, ממ\"ד, מקלט בבניין, מיזוג אוויר ודוד שמש מדהימים!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.821517,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.821517,
+                  "text": "בבלי."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0154",
+              "score": 0.821517,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.821517,
+                  "text": "בבלי."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0002",
+              "score": 0.821422,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.821422,
+                  "text": "החניה כלולה במחיר השכירות."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.821421,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.821421,
+                  "text": "החניה כלולה במחיר השכירות."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.02857142857142857,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.08571428571428572,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            {
+              "listing_id": "gen-0187",
+              "score": 0.881471,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.881471,
+                  "text": "הדירה כוללת מטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.8799,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.8799,
+                  "text": "כמו כן יש מטבח כשר, והדירה מרוהטת חלקית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.878656,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.878656,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0190",
+              "score": 0.876665,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.876665,
+                  "text": "הנכס כולל מיזוג אוויר ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0025",
+              "score": 0.873856,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873856,
+                  "text": "בנוסף, יש בבניין מקלט ויש בדירה מטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0022",
+              "score": 0.873243,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.873243,
+                  "text": "מעלית, מחסן, מיזוג אוויר, סורגים, דוד שמש, מטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0027",
+              "score": 0.872532,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.872532,
+                  "text": "יש אצלי בבית מעלית, ממ\"ק, מקלט בבניין, מיזוג אוויר ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0122",
+              "score": 0.871853,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.871853,
+                  "text": "יש בדירה שלי מעלית, מחסן ומיזוג אוויר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.871607,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.871607,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0167",
+              "score": 0.871585,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.871585,
+                  "text": "יש בה ממ\"ד, מקלט בבניין, מיזוג אוויר, סורגים, דוד שמש ומטבח כשר!"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_3": 0.4444444444444444,
+        "recall_at_3": 0.04628137294803961,
+        "precision_at_5": 0.44000000000000006,
+        "recall_at_5": 0.07763125763125764,
+        "precision_at_10": 0.4666666666666667,
+        "recall_at_10": 0.16316646316646316,
+        "reciprocal_rank": 0.6428571428571428
+      },
+      "distinct_in_top": 33,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.0722018722018722,
+          "precision_at_5": 0.7333333333333334,
+          "recall_at_5": 0.12876136209469544,
+          "precision_at_10": 0.8000000000000002,
+          "recall_at_10": 0.27752001085334416,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_3": 0.38888888888888884,
+          "recall_at_3": 0.03897707231040564,
+          "precision_at_5": 0.3333333333333333,
+          "recall_at_5": 0.057733007733007734,
+          "precision_at_10": 0.3333333333333333,
+          "recall_at_10": 0.11570343237009904,
+          "reciprocal_rank": 0.5376984126984127
+        },
+        "same_root": {
+          "precision_at_3": 0.38888888888888884,
+          "recall_at_3": 0.04062542395875729,
+          "precision_at_5": 0.39999999999999997,
+          "recall_at_5": 0.07196445529778862,
+          "precision_at_10": 0.43333333333333335,
+          "recall_at_10": 0.1534527201193868,
+          "reciprocal_rank": 0.5694444444444444
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_3": 0.2,
+          "recall_at_3": 0.023076923076923078,
+          "precision_at_5": 0.27999999999999997,
+          "recall_at_5": 0.053846153846153856,
+          "precision_at_10": 0.33999999999999997,
+          "recall_at_10": 0.13076923076923078,
+          "reciprocal_rank": 0.3952380952380953
+        },
+        "quiet": {
+          "precision_at_3": 0.7333333333333333,
+          "recall_at_3": 0.08148148148148147,
+          "precision_at_5": 0.72,
+          "recall_at_5": 0.13333333333333333,
+          "precision_at_10": 0.6599999999999999,
+          "recall_at_10": 0.2444444444444444,
+          "reciprocal_rank": 0.8
+        },
+        "renovated": {
+          "precision_at_3": 0.4,
+          "recall_at_3": 0.03428571428571429,
+          "precision_at_5": 0.32,
+          "recall_at_5": 0.045714285714285714,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 0.7333333333333333
+        }
+      }
+    },
+    "top_two_mean": {
+      "queries": [
+        {
+          "feature": "bright",
+          "kind": "exact",
+          "text": "דירה מוארת",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.07692307692307693,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.11538461538461539,
+          "precision_at_10": 0.5,
+          "recall_at_10": 0.19230769230769232,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0041",
+              "score": 0.877766,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.911578,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.843953,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.876146,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.887995,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.864297,
+                  "text": "יש מעלית בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0032",
+              "score": 0.875972,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.882748,
+                  "text": "מוארת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.869197,
+                  "text": "דירה להשכרה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.873004,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.884366,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.861642,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.872364,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.911578,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.83315,
+                  "text": "לשכירות דירה בגבעתיים ברחוב רמב\"ם."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.871593,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 9,
+                  "score": 0.882748,
+                  "text": "מוארת."
+                },
+                {
+                  "number": 6,
+                  "score": 0.860439,
+                  "text": "ממ\"ד."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0106",
+              "score": 0.870967,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.877446,
+                  "text": "אני מציע להשכרה דירה מוארת בתל אביב עם 5 חדרים ובשטח של 111 מ\"ר."
+                },
+                {
+                  "number": 2,
+                  "score": 0.864489,
+                  "text": "הדירה המשופצת כוללת מעלית, מקלט בבניין ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.867562,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.873481,
+                  "text": "הדירה אינה מרוהטת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.861642,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.863567,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.869471,
+                  "text": "הדירה ממוזגת ונגישה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.857662,
+                  "text": "הדירה שלי גם משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0147",
+              "score": 0.862888,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.870702,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, ממ\"ד, מיזוג אוויר, סורגים, נגישה ודוד שמש."
+                },
+                {
+                  "number": 1,
+                  "score": 0.855073,
+                  "text": "להשכרה דירה ברמת גן בשכונת נגבה."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "דירה עם הרבה אור טבעי",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.038461538461538464,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.07692307692307693,
+          "precision_at_10": 0.5,
+          "recall_at_10": 0.19230769230769232,
+          "reciprocal_rank": 0.3333333333333333,
+          "top": [
+            {
+              "listing_id": "gen-0168",
+              "score": 0.879678,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.891165,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.868191,
+                  "text": "יש מעלית בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.870379,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.871634,
+                  "text": "הדירה כוללת מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 4,
+                  "score": 0.869124,
+                  "text": "בבניין יש מעלית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0178",
+              "score": 0.868775,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.871424,
+                  "text": "הדירה אינה מרוהטת בכלל וקיימת בה מוארת מדהימה!"
+                },
+                {
+                  "number": 3,
+                  "score": 0.866126,
+                  "text": "יש בה מחסן, ממ\"ד, מקלט בבניין, מיזוג אוויר ודוד שמש מדהימים!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.868462,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.880142,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.856781,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.868332,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.873123,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 5,
+                  "score": 0.863541,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0049",
+              "score": 0.867091,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.883224,
+                  "text": "הדירה מרוהטת חלקית ומוארת מאוד."
+                },
+                {
+                  "number": 1,
+                  "score": 0.850957,
+                  "text": "דירת 2 חדרים מדהימה בשדרות בן-גוריון בתל אביב בקומה 8 מתוך 8!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0058",
+              "score": 0.866785,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.874754,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, מקלט בבניין, מיזוג אוויר, דוד שמש ומטבח כשר."
+                },
+                {
+                  "number": 1,
+                  "score": 0.858816,
+                  "text": "דירת 3 חדרים ברמת גן בשטח 80 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0052",
+              "score": 0.866685,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873268,
+                  "text": "בדירה יש מעלית, מיזוג אוויר וסורגים."
+                },
+                {
+                  "number": 2,
+                  "score": 0.860102,
+                  "text": "מדובר בנכס בגודל 95 מ\"ר עם 4 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0026",
+              "score": 0.866598,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.867322,
+                  "text": "הדירה מוארת ומשופצת בצורה מדהימה ביותר לא כדאי לפספס!!"
+                },
+                {
+                  "number": 5,
+                  "score": 0.865873,
+                  "text": "הדירה לא מרוהטת לחלוטין ולכן היא מדהימה ביופיה לבחירתכם האישית!!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0142",
+              "score": 0.865881,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.868206,
+                  "text": "הדירה מוארת מאוד ואני בטוח שתאהבו אותה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.863557,
+                  "text": "זו דירת 1 חדרים נהדרת."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "same_root",
+          "text": "בית מלא אור",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.038461538461538464,
+          "reciprocal_rank": 0.16666666666666666,
+          "top": [
+            {
+              "listing_id": "gen-0168",
+              "score": 0.840431,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.844166,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.836696,
+                  "text": "יש מעלית בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0195",
+              "score": 0.838284,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.849591,
+                  "text": "הדירה מרוהטת לחלוטין."
+                },
+                {
+                  "number": 3,
+                  "score": 0.826977,
+                  "text": "ועד בית צנוע."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.833624,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.852126,
+                  "text": "הדירה משופצת כולה."
+                },
+                {
+                  "number": 3,
+                  "score": 0.815122,
+                  "text": "השטח של הדירה עומד על 116 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.833462,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.836436,
+                  "text": "בבניין יש מעלית."
+                },
+                {
+                  "number": 7,
+                  "score": 0.830489,
+                  "text": "הדירה כוללת מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0058",
+              "score": 0.832142,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.845898,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, מקלט בבניין, מיזוג אוויר, דוד שמש ומטבח כשר."
+                },
+                {
+                  "number": 1,
+                  "score": 0.818387,
+                  "text": "דירת 3 חדרים ברמת גן בשטח 80 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.830782,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.845918,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.815647,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0147",
+              "score": 0.828967,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.841326,
+                  "text": "הדירה מרוהטת חלקית וכוללת מעלית, ממ\"ד, מיזוג אוויר, סורגים, נגישה ודוד שמש."
+                },
+                {
+                  "number": 2,
+                  "score": 0.816608,
+                  "text": "הנכס בשטח 100 מ\"ר וכולל 4 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.828352,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.833741,
+                  "text": "בבניין יש ועד בית צנוע."
+                },
+                {
+                  "number": 2,
+                  "score": 0.822964,
+                  "text": "הנכס ממוקם עם מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0095",
+              "score": 0.827706,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.836696,
+                  "text": "יש מעלית בבניין."
+                },
+                {
+                  "number": 1,
+                  "score": 0.818717,
+                  "text": "להשכרה דירה ברמת גן."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0187",
+              "score": 0.827489,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.834389,
+                  "text": "הבניין כולל מעלית."
+                },
+                {
+                  "number": 3,
+                  "score": 0.820588,
+                  "text": "מדובר בדירת 1 חדרים."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "שמש נכנסת לכל החדרים",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.038461538461538464,
+          "reciprocal_rank": 0.1111111111111111,
+          "top": [
+            {
+              "listing_id": "gen-0168",
+              "score": 0.863038,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865053,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 6,
+                  "score": 0.861024,
+                  "text": "הדירה כוללת מיזוג אוויר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.862474,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.872232,
+                  "text": "הדירה כוללת מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 4,
+                  "score": 0.852716,
+                  "text": "בבניין יש מעלית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.857606,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.872693,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 5,
+                  "score": 0.84252,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.857427,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.869508,
+                  "text": "הדירה משופצת כולה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.845346,
+                  "text": "הנכס כולל 5 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0187",
+              "score": 0.854609,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.855735,
+                  "text": "הבניין כולל מעלית."
+                },
+                {
+                  "number": 3,
+                  "score": 0.853483,
+                  "text": "מדובר בדירת 1 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.853047,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.861534,
+                  "text": "הדירה ממוזגת ונגישה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.84456,
+                  "text": "הדירה שלי גם משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0115",
+              "score": 0.851793,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.868489,
+                  "text": "הדירה מגיעה עם מעלית, מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 1,
+                  "score": 0.835098,
+                  "text": "הדירה שלי בתל אביב ברמת החייל כוללת 2 חדרים בשטח 51 מ\"ר והיא משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.85086,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.863589,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 3,
+                  "score": 0.83813,
+                  "text": "הנכס כולל 3.5 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.850287,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.865585,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.834989,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0146",
+              "score": 0.850205,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.859175,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש, ובבניין יש מקלט."
+                },
+                {
+                  "number": 2,
+                  "score": 0.841236,
+                  "text": "הדירה כוללת 6 חדרים על שטח של 149 מ\"ר בקומה 1 מתוך 3."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "bright",
+          "kind": "paraphrase",
+          "text": "דירה שלא חשוך בה באמצע היום",
+          "relevant": 26,
+          "chance": 0.14207650273224043,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.038461538461538464,
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.038461538461538464,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.07692307692307693,
+          "reciprocal_rank": 0.5,
+          "top": [
+            {
+              "listing_id": "gen-0059",
+              "score": 0.880414,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.875189,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.868789,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.877494,
+                  "text": "חשוב לי לציין שהדירה בלי חניה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.860084,
+                  "text": "יש לי דירה מוארת ושקטה בגבעתיים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.867508,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.877699,
+                  "text": "הדירה אינה מרוהטת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.857317,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.867229,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.848819,
+                  "text": "מעלית, מחסן, ממ\"ד, דוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.866886,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.873361,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.860412,
+                  "text": "בדירה יש מחסן."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.866096,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.873973,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.858218,
+                  "text": "דירה להשכרה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0112",
+              "score": 0.865264,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.885638,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.84489,
+                  "text": "להשכרה דירת 1 חדרים מוארת בתל אביב בשכונת יד אליהו."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.864851,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873009,
+                  "text": "הדירה ממוזגת ונגישה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.856693,
+                  "text": "הדירה שלי גם משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.864841,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.872364,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.857317,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.863994,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.880969,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.847019,
+                  "text": "דירה להשכרה בתל אביב בשכונת רמת אביב ברחוב איינשטיין."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "exact",
+          "text": "דירה שקטה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.18518518518518517,
+          "precision_at_10": 0.9,
+          "recall_at_10": 0.3333333333333333,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0060",
+              "score": 0.895254,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.918045,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.872463,
+                  "text": "בדירה יש מחסן."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.891086,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.919794,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.862377,
+                  "text": "דירה להשכרה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.884133,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.901592,
+                  "text": "הדירה משופצת והיא שקטה."
+                },
+                {
+                  "number": 3,
+                  "score": 0.866674,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.882647,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.914643,
+                  "text": "מדובר בדירה שקטה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.850651,
+                  "text": "הדירה ממוקמת בשכונת ארלוזורוב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.879881,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.918045,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.841717,
+                  "text": "דירת 2.5 חדרים להשכרה בתל אביב ברחוב הברזל."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.877446,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.877446,
+                  "text": "דירת 5 חדרים שקטה בשטח 115 מ\"ר בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.876229,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.904834,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.847624,
+                  "text": "דירה להשכרה בתל אביב בשכונת רמת אביב ברחוב איינשטיין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0198",
+              "score": 0.874855,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.878607,
+                  "text": "להשכרה דירה שקטה בתל אביב הכוללת 4.5 חדרים."
+                },
+                {
+                  "number": 3,
+                  "score": 0.871102,
+                  "text": "הדירה לא מרוהטת ויש בה מעלית, מיזוג אוויר, סורגים, דוד שמש ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.873393,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.882616,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 6,
+                  "score": 0.86417,
+                  "text": "הדירה כוללת מיזוג אוויר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0084",
+              "score": 0.872499,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.889811,
+                  "text": "שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.855186,
+                  "text": "דירת 2 חדרים בתל אביב בפלורנטין."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "דירה שלווה, שאפשר לישון בה בשקט",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.18518518518518517,
+          "precision_at_10": 1.0,
+          "recall_at_10": 0.37037037037037035,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0091",
+              "score": 0.880226,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.900073,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.86038,
+                  "text": "דירה להשכרה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.879502,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.89496,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.864044,
+                  "text": "בדירה יש מחסן."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.875103,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.889754,
+                  "text": "הדירה משופצת והיא שקטה."
+                },
+                {
+                  "number": 3,
+                  "score": 0.860452,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.873837,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.901867,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.845806,
+                  "text": "דירה להשכרה בתל אביב בשכונת רמת אביב ברחוב איינשטיין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.873617,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.902361,
+                  "text": "מדובר בדירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.844874,
+                  "text": "להשכרה דירת 2 חדרים בגבעתיים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0198",
+              "score": 0.86955,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.870533,
+                  "text": "להשכרה דירה שקטה בתל אביב הכוללת 4.5 חדרים."
+                },
+                {
+                  "number": 3,
+                  "score": 0.868567,
+                  "text": "הדירה לא מרוהטת ויש בה מעלית, מיזוג אוויר, סורגים, דוד שמש ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.869375,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.869375,
+                  "text": "דירת 5 חדרים שקטה בשטח 115 מ\"ר בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.868243,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.89496,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.841526,
+                  "text": "דירת 2.5 חדרים להשכרה בתל אביב ברחוב הברזל."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.867915,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.874096,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.861734,
+                  "text": "מדובר בדירה מדהימה ברמת גן בשכונת נגבה שחייבים לראות!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0130",
+              "score": 0.866988,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.876907,
+                  "text": "דירה שקטה, ועד הבית לפי החלטת הדיירים, יש אפשרות לחניה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.857068,
+                  "text": "דירת 4 חדרים בשטח של 95 מ\"ר."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "same_root",
+          "text": "רחוב שקט בלי תנועה",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.07407407407407407,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.1111111111111111,
+          "precision_at_10": 0.6,
+          "recall_at_10": 0.2222222222222222,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0059",
+              "score": 0.869384,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.8636,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0036",
+              "score": 0.857223,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.861449,
+                  "text": "שקטה."
+                },
+                {
+                  "number": 11,
+                  "score": 0.852997,
+                  "text": "לא מרוהטת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0124",
+              "score": 0.854002,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.855228,
+                  "text": "ללא תיווך."
+                },
+                {
+                  "number": 3,
+                  "score": 0.852775,
+                  "text": "רחוב חזון איש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.851222,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.867454,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.834989,
+                  "text": "ועד בית נמוך יחסית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.851166,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.827165,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0112",
+              "score": 0.849446,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.875167,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.823726,
+                  "text": "להשכרה דירת 1 חדרים מוארת בתל אביב בשכונת יד אליהו."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0042",
+              "score": 0.848942,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.852571,
+                  "text": "תיאור: שקטה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.845313,
+                  "text": "רחוב פלורנטין, שכונת פלורנטין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.848885,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.864959,
+                  "text": "חשוב לי לציין שהדירה בלי חניה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.832811,
+                  "text": "יש לי דירה מוארת ושקטה בגבעתיים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.847546,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.867077,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.828016,
+                  "text": "בבניין יש מעלית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.846709,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.858962,
+                  "text": "כדאי לציין כי הדירה בלי חניה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.834455,
+                  "text": "בבניין יש ועד בית צנוע."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "מקום רגוע בלי רעש מהרחוב",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.14814814814814814,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.2962962962962963,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0059",
+              "score": 0.870446,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.872187,
+                  "text": "הדירה משופצת והיא שקטה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.868705,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.863787,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.8859,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.841674,
+                  "text": "מדובר בדירה מדהימה ברמת גן בשכונת נגבה שחייבים לראות!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.861583,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.875306,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.84786,
+                  "text": "דירה להשכרה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.858999,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.874503,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.843494,
+                  "text": "בבניין יש מעלית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.855234,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.868705,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.841763,
+                  "text": "מעלית, מחסן, ממ\"ד, דוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0188",
+              "score": 0.854345,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.876727,
+                  "text": "מדובר בדירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.831963,
+                  "text": "להשכרה דירת 2 חדרים בגבעתיים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0136",
+              "score": 0.853698,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.874503,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.832893,
+                  "text": "דירת 2.5 חדרים להשכרה בתל אביב ברחוב הברזל."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0033",
+              "score": 0.853688,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.87759,
+                  "text": "מדובר בדירה שקטה ומשופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.829786,
+                  "text": "דירה להשכרה בתל אביב בשכונת רמת אביב ברחוב איינשטיין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0024",
+              "score": 0.852102,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.852102,
+                  "text": "דירת 5 חדרים שקטה בשטח 115 מ\"ר בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0005",
+              "score": 0.850774,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.876173,
+                  "text": "הדירה ממוקמת במיקום נגיש."
+                },
+                {
+                  "number": 1,
+                  "score": 0.825374,
+                  "text": "מוצעת להשכרה דירת 3.5 חדרים בעיר גבעתיים."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "quiet",
+          "kind": "paraphrase",
+          "text": "בלי רעש של מכוניות ושכנים",
+          "relevant": 27,
+          "chance": 0.14754098360655737,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.1111111111111111,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.1111111111111111,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.14814814814814814,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0059",
+              "score": 0.859113,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.8546,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.849944,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.858607,
+                  "text": "חשוב לי לציין שהדירה בלי חניה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.841282,
+                  "text": "אני מציע דירה עם מעלית, מיזוג אוויר, סורגים ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0101",
+              "score": 0.849805,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.862408,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                },
+                {
+                  "number": 7,
+                  "score": 0.837203,
+                  "text": "החניה כלולה במחיר השכירות."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.848114,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.857665,
+                  "text": "כדאי לציין כי הדירה בלי חניה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.838563,
+                  "text": "הנכס ממוקם עם מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0190",
+              "score": 0.847139,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.852176,
+                  "text": "חניה כלולה במחיר השכירות."
+                },
+                {
+                  "number": 3,
+                  "score": 0.842103,
+                  "text": "הנכס כולל מיזוג אוויר ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.846447,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.863626,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 5,
+                  "score": 0.829268,
+                  "text": "מעלית, מחסן, ממ\"ד, דוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.845642,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 8,
+                  "score": 0.852096,
+                  "text": "הדירה שקטה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.839189,
+                  "text": "הדירה כוללת מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0026",
+              "score": 0.845279,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.847812,
+                  "text": "יש בה מעלית, מחסן, מיזוג אוויר, סורגים ודוד שמש!!"
+                },
+                {
+                  "number": 3,
+                  "score": 0.842746,
+                  "text": "הדירה מוארת ומשופצת בצורה מדהימה ביותר לא כדאי לפספס!!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0178",
+              "score": 0.844264,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.847508,
+                  "text": "יש בה מחסן, ממ\"ד, מקלט בבניין, מיזוג אוויר ודוד שמש מדהימים!"
+                },
+                {
+                  "number": 4,
+                  "score": 0.84102,
+                  "text": "הדירה אינה מרוהטת בכלל וקיימת בה מוארת מדהימה!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0052",
+              "score": 0.844118,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.84484,
+                  "text": "בדירה יש מעלית, מיזוג אוויר וסורגים."
+                },
+                {
+                  "number": 6,
+                  "score": 0.843396,
+                  "text": "החניה אינה כלולה בשכירות."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "exact",
+          "text": "דירה משופצת",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 1.0,
+          "recall_at_3": 0.08571428571428572,
+          "precision_at_5": 1.0,
+          "recall_at_5": 0.14285714285714285,
+          "precision_at_10": 0.8,
+          "recall_at_10": 0.22857142857142856,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0140",
+              "score": 0.88947,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.914359,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.864581,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.877206,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.883335,
+                  "text": "הדירה שלי גם משופצת."
+                },
+                {
+                  "number": 5,
+                  "score": 0.871076,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.870077,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                },
+                {
+                  "number": 7,
+                  "score": 0.856028,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0052",
+              "score": 0.868836,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.886999,
+                  "text": "הנכס משופצת."
+                },
+                {
+                  "number": 5,
+                  "score": 0.850673,
+                  "text": "בדירה יש מעלית, מיזוג אוויר וסורגים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0064",
+              "score": 0.86881,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884125,
+                  "text": "משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.853494,
+                  "text": "דירה להשכרה בתל אביב, רחוב ברודצקי."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.866817,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.89685,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.836784,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.866103,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.867625,
+                  "text": "הדירה אינה מרוהטת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.864581,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.865141,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.894844,
+                  "text": "הדירה משופצת כולה."
+                },
+                {
+                  "number": 3,
+                  "score": 0.835439,
+                  "text": "השטח של הדירה עומד על 116 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0027",
+              "score": 0.864585,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.877901,
+                  "text": "יש בדירה 4 חדרים והיא משופצת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.851269,
+                  "text": "הבית שלי לא מרוהט."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.864433,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.872837,
+                  "text": "הדירה משופצת והיא שקטה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.856028,
+                  "text": "הדירה בלי חניה."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "דירה שעברה שיפוץ לאחרונה",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.6666666666666666,
+          "recall_at_3": 0.05714285714285714,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.08571428571428572,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0140",
+              "score": 0.869629,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.88412,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.855138,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0027",
+              "score": 0.868632,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.869201,
+                  "text": "הבית שלי לא מרוהט."
+                },
+                {
+                  "number": 3,
+                  "score": 0.868064,
+                  "text": "יש בדירה 4 חדרים והיא משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.868515,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.872766,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.864263,
+                  "text": "יש מעלית בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.86837,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.869058,
+                  "text": "הדירה שלי גם משופצת."
+                },
+                {
+                  "number": 5,
+                  "score": 0.867682,
+                  "text": "הדירה ממוזגת ונגישה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0184",
+              "score": 0.867209,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.870959,
+                  "text": "יש לי דירה מוארת ושקטה בגבעתיים."
+                },
+                {
+                  "number": 6,
+                  "score": 0.863459,
+                  "text": "חשוב לי לציין שהדירה בלי חניה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0143",
+              "score": 0.864086,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873041,
+                  "text": "חשוב לי לספר שהדירה אינה מרוהטת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.855131,
+                  "text": "אני משכיר את הדירה שלי שנמצאת בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0196",
+              "score": 0.863775,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.871666,
+                  "text": "הדירה אינה מרוהטת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.855884,
+                  "text": "בדירה יש 3 חדרים והיא נמצאת בקומה 7 מתוך 8 קומות בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0041",
+              "score": 0.863077,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884937,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 2,
+                  "score": 0.841218,
+                  "text": "מדובר בנכס בגודל 2 חדרים בשטח 50 מ\"ר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.862295,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.862471,
+                  "text": "בדירה יש מחסן."
+                },
+                {
+                  "number": 4,
+                  "score": 0.86212,
+                  "text": "בבניין יש מעלית."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0051",
+              "score": 0.861695,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.884937,
+                  "text": "הדירה מוארת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.838453,
+                  "text": "לשכירות דירה בגבעתיים ברחוב רמב\"ם."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "same_root",
+          "text": "אחרי שיפוץ מלא",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.05714285714285714,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 0.25,
+          "top": [
+            {
+              "listing_id": "gen-0195",
+              "score": 0.854253,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.858716,
+                  "text": "הדירה מרוהטת לחלוטין."
+                },
+                {
+                  "number": 3,
+                  "score": 0.849791,
+                  "text": "ועד בית צנוע."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0168",
+              "score": 0.85084,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.856739,
+                  "text": "הדירה מרוהטת."
+                },
+                {
+                  "number": 4,
+                  "score": 0.844942,
+                  "text": "יש מעלית בבניין."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0032",
+              "score": 0.846406,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 1,
+                  "score": 0.850205,
+                  "text": "דירה להשכרה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.842606,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.845806,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.865746,
+                  "text": "הדירה משופצת כולה."
+                },
+                {
+                  "number": 2,
+                  "score": 0.825865,
+                  "text": "הנכס כולל 5 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0140",
+              "score": 0.845274,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.854744,
+                  "text": "הדירה משופצת."
+                },
+                {
+                  "number": 1,
+                  "score": 0.835804,
+                  "text": "מוצעת להשכרה דירה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.845051,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.847495,
+                  "text": "ממ\"ד."
+                },
+                {
+                  "number": 9,
+                  "score": 0.842606,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0070",
+              "score": 0.8436,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.849234,
+                  "text": "הדירה ממוזגת ונגישה."
+                },
+                {
+                  "number": 7,
+                  "score": 0.837966,
+                  "text": "הדירה שלי גם משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.842944,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.843596,
+                  "text": "דירה שקטה."
+                },
+                {
+                  "number": 1,
+                  "score": 0.842292,
+                  "text": "דירה להשכרה בתל אביב."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0023",
+              "score": 0.842516,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.843278,
+                  "text": "הדירה בלי חניה."
+                },
+                {
+                  "number": 4,
+                  "score": 0.841754,
+                  "text": "משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0095",
+              "score": 0.841397,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.844942,
+                  "text": "יש מעלית בבניין."
+                },
+                {
+                  "number": 1,
+                  "score": 0.837853,
+                  "text": "להשכרה דירה ברמת גן."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "הכל חדש אחרי חידוש יסודי",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.08571428571428572,
+          "precision_at_10": 0.4,
+          "recall_at_10": 0.11428571428571428,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0101",
+              "score": 0.82034,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.821421,
+                  "text": "החניה כלולה במחיר השכירות."
+                },
+                {
+                  "number": 5,
+                  "score": 0.819259,
+                  "text": "המקום שקטה ומשופצת בצורה מושלמת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0135",
+              "score": 0.81989,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 6,
+                  "score": 0.823808,
+                  "text": "ממ\"ד."
+                },
+                {
+                  "number": 9,
+                  "score": 0.815971,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0154",
+              "score": 0.818744,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 2,
+                  "score": 0.821517,
+                  "text": "בבלי."
+                },
+                {
+                  "number": 4,
+                  "score": 0.815971,
+                  "text": "מוארת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0086",
+              "score": 0.81844,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.826765,
+                  "text": "הדירה משופצת כולה."
+                },
+                {
+                  "number": 6,
+                  "score": 0.810115,
+                  "text": "אני מזמין אתכם ליצור איתי קשר לפרטים נוספים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0099",
+              "score": 0.817915,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.821336,
+                  "text": "חניה כלולה במחיר השכירות."
+                },
+                {
+                  "number": 2,
+                  "score": 0.814495,
+                  "text": "הנכס כולל מעלית, מיזוג אוויר, סורגים, דוד שמש ומטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0127",
+              "score": 0.817833,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.83004,
+                  "text": "הדירה משופצת לחלוטין ויש בה מעלית, מחסן, מקלט בבניין, מיזוג אוויר, דוד שמש ויחידת הורים מעולה!"
+                },
+                {
+                  "number": 4,
+                  "score": 0.805626,
+                  "text": "אין דמי תיווך בכלל!!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0132",
+              "score": 0.81678,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.819508,
+                  "text": "מדובר בנכס מעולה שחובה לראות."
+                },
+                {
+                  "number": 6,
+                  "score": 0.814051,
+                  "text": "צרו קשר עוד היום כדי לתאם ביקור בנכס המהמם הזה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0102",
+              "score": 0.816562,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.82004,
+                  "text": "היא מגיעה מרוהטת חלקית לנוחיותכם."
+                },
+                {
+                  "number": 2,
+                  "score": 0.813083,
+                  "text": "היא ממוקמת באזור הצפון החדש ברחוב אבן גבירול."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0029",
+              "score": 0.816318,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.819994,
+                  "text": "ממ\"ק."
+                },
+                {
+                  "number": 8,
+                  "score": 0.812642,
+                  "text": "ארנונה סבירה לאזור."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0067",
+              "score": 0.815945,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 4,
+                  "score": 0.826945,
+                  "text": "יש מעלית, ממ\"ד, מיזוג אוויר ודוד שמש!"
+                },
+                {
+                  "number": 5,
+                  "score": 0.804944,
+                  "text": "ארנונה בסך 650 ש\"ח לחודש!"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "feature": "renovated",
+          "kind": "paraphrase",
+          "text": "מטבח ואמבטיה חדשים, במצב מצוין",
+          "relevant": 35,
+          "chance": 0.1912568306010929,
+          "precision_at_3": 0.3333333333333333,
+          "recall_at_3": 0.02857142857142857,
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.08571428571428572,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.08571428571428572,
+          "reciprocal_rank": 1.0,
+          "top": [
+            {
+              "listing_id": "gen-0070",
+              "score": 0.87247,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.878656,
+                  "text": "הדירה ממוזגת ונגישה."
+                },
+                {
+                  "number": 6,
+                  "score": 0.866285,
+                  "text": "בנוסף, יש בה מטבח כשר."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0025",
+              "score": 0.868306,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.873856,
+                  "text": "בנוסף, יש בבניין מקלט ויש בדירה מטבח כשר."
+                },
+                {
+                  "number": 4,
+                  "score": 0.862755,
+                  "text": "יש בדירה מעלית, ממ\"ד, מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0187",
+              "score": 0.868021,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 7,
+                  "score": 0.881471,
+                  "text": "הדירה כוללת מטבח כשר."
+                },
+                {
+                  "number": 3,
+                  "score": 0.854571,
+                  "text": "מדובר בדירת 1 חדרים."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0059",
+              "score": 0.866061,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.867838,
+                  "text": "בדירה יש מיזוג אוויר ודוד שמש."
+                },
+                {
+                  "number": 5,
+                  "score": 0.864285,
+                  "text": "הדירה משופצת והיא שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0027",
+              "score": 0.86556,
+              "relevant": true,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.872532,
+                  "text": "יש אצלי בבית מעלית, ממ\"ק, מקלט בבניין, מיזוג אוויר ומטבח כשר."
+                },
+                {
+                  "number": 3,
+                  "score": 0.858587,
+                  "text": "יש בדירה 4 חדרים והיא משופצת."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0189",
+              "score": 0.863943,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.8799,
+                  "text": "כמו כן יש מטבח כשר, והדירה מרוהטת חלקית."
+                },
+                {
+                  "number": 2,
+                  "score": 0.847987,
+                  "text": "הנכס ממוקם עם מיזוג אוויר ודוד שמש."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0060",
+              "score": 0.862737,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.864758,
+                  "text": "בדירה יש מחסן."
+                },
+                {
+                  "number": 8,
+                  "score": 0.860717,
+                  "text": "הדירה שקטה."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0178",
+              "score": 0.862057,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.864695,
+                  "text": "יש בה מחסן, ממ\"ד, מקלט בבניין, מיזוג אוויר ודוד שמש מדהימים!"
+                },
+                {
+                  "number": 4,
+                  "score": 0.859419,
+                  "text": "הדירה אינה מרוהטת בכלל וקיימת בה מוארת מדהימה!"
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0126",
+              "score": 0.861553,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 3,
+                  "score": 0.866457,
+                  "text": "יש בה מעלית, מחסן, ממ\"ק, מיזוג אוויר, סורגים ומטבח כשר."
+                },
+                {
+                  "number": 4,
+                  "score": 0.856649,
+                  "text": "אני מחפש דיירים טובים לבית שלי."
+                }
+              ]
+            },
+            {
+              "listing_id": "gen-0091",
+              "score": 0.861527,
+              "relevant": false,
+              "sentences": [
+                {
+                  "number": 5,
+                  "score": 0.866721,
+                  "text": "מאפיינים: מחסן, ממ\"ד, מיזוג אוויר, דוד שמש, מטבח כשר."
+                },
+                {
+                  "number": 6,
+                  "score": 0.856334,
+                  "text": "דירה שקטה."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "mean": {
+        "precision_at_3": 0.5555555555555556,
+        "recall_at_3": 0.05815764482431149,
+        "precision_at_5": 0.56,
+        "recall_at_5": 0.09524352191018857,
+        "precision_at_10": 0.48666666666666664,
+        "recall_at_10": 0.16916022249355583,
+        "reciprocal_rank": 0.7574074074074074
+      },
+      "distinct_in_top": 32,
+      "mean_by_kind": {
+        "exact": {
+          "precision_at_3": 0.8888888888888888,
+          "recall_at_3": 0.09124949124949126,
+          "precision_at_5": 0.8666666666666667,
+          "recall_at_5": 0.14780898114231447,
+          "precision_at_10": 0.7333333333333334,
+          "recall_at_10": 0.2514041514041514,
+          "reciprocal_rank": 1.0
+        },
+        "paraphrase": {
+          "precision_at_3": 0.5,
+          "recall_at_3": 0.05297110297110297,
+          "precision_at_5": 0.4666666666666666,
+          "recall_at_5": 0.07819156152489486,
+          "precision_at_10": 0.3666666666666667,
+          "recall_at_10": 0.12663817663817664,
+          "reciprocal_rank": 0.7685185185185185
+        },
+        "same_root": {
+          "precision_at_3": 0.4444444444444444,
+          "recall_at_3": 0.04679826346493013,
+          "precision_at_5": 0.5,
+          "recall_at_5": 0.08601275267941934,
+          "precision_at_10": 0.48333333333333334,
+          "recall_at_10": 0.17056030389363722,
+          "reciprocal_rank": 0.625
+        }
+      },
+      "mean_by_feature": {
+        "bright": {
+          "precision_at_3": 0.26666666666666666,
+          "recall_at_3": 0.03076923076923077,
+          "precision_at_5": 0.24,
+          "recall_at_5": 0.046153846153846156,
+          "precision_at_10": 0.27999999999999997,
+          "recall_at_10": 0.10769230769230771,
+          "reciprocal_rank": 0.4222222222222222
+        },
+        "quiet": {
+          "precision_at_3": 0.9333333333333333,
+          "recall_at_3": 0.1037037037037037,
+          "precision_at_5": 0.8,
+          "recall_at_5": 0.14814814814814814,
+          "precision_at_10": 0.74,
+          "recall_at_10": 0.274074074074074,
+          "reciprocal_rank": 1.0
+        },
+        "renovated": {
+          "precision_at_3": 0.4666666666666666,
+          "recall_at_3": 0.04,
+          "precision_at_5": 0.64,
+          "recall_at_5": 0.09142857142857143,
+          "precision_at_10": 0.44000000000000006,
+          "recall_at_10": 0.12571428571428572,
+          "reciprocal_rank": 0.85
+        }
+      }
+    }
+  }
+}

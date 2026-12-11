@@ -196,6 +196,48 @@ def test_a_sentence_that_only_shares_the_neutral_word_with_the_query_loses_its_l
         assert corrected["bright"] > corrected["generic"]
 
 
+# --- the sentences behind a score ---
+
+
+def test_the_sentences_behind_a_score_are_named_best_first(encoder, index):
+    score, sentences = e.similarity_with_sentences(index, "אור", encoder, ["long"], variant="top_two_mean")["long"]
+    assert len(sentences) == 2
+    assert index.sentences[sentences[0][0]] == "הרבה אור."  # a position in index.sentences, and its score
+    assert sentences[0][1] > sentences[1][1]
+    assert score == pytest.approx((sentences[0][1] + sentences[1][1]) / 2)
+
+
+def test_the_best_sentence_form_names_one_sentence_and_the_whole_text_names_none(encoder, index):
+    score, sentences = e.similarity_with_sentences(index, "אור", encoder, ["long"], variant="best_sentence")["long"]
+    assert [index.sentences[position] for position, _ in sentences] == ["הרבה אור."]
+    assert score == pytest.approx(sentences[0][1])
+    _, none = e.similarity_with_sentences(index, "אור", encoder, ["long"], variant="whole_text")["long"]
+    assert none == []
+
+
+def test_a_listing_with_one_sentence_names_only_that_one(encoder, index):
+    _, sentences = e.similarity_with_sentences(index, "אור", encoder, ["short"])["short"]
+    assert [index.sentences[position] for position, _ in sentences] == ["דירה עם אור."]
+
+
+@pytest.mark.parametrize("neutral_query", [None, "מעלית"])
+def test_the_scores_with_sentences_are_exactly_the_scores_of_similarity(encoder, index, neutral_query):
+    for variant in e.VARIANTS:
+        scores = e.similarity(index, "אור", encoder, list(TEXTS), variant, neutral_query)
+        detailed = e.similarity_with_sentences(index, "אור", encoder, list(TEXTS), variant, neutral_query)
+        assert {listing_id: score for listing_id, (score, _) in detailed.items()} == scores
+
+
+def test_with_a_neutral_query_the_sentence_scores_are_the_ones_after_the_subtraction(encoder, index):
+    _, plain = e.similarity_with_sentences(index, "אור", encoder, ["long"], "top_two_mean")["long"]
+    _, corrected = e.similarity_with_sentences(index, "אור", encoder, ["long"], "top_two_mean", neutral_query="מעלית")["long"]
+    assert index.sentences[plain[0][0]] == index.sentences[corrected[0][0]] == "הרבה אור."
+    assert corrected[0][1] < plain[0][1]
+    # Without the subtraction the second sentence is one about an elevator; with it, that sentence falls behind.
+    assert "מעלית" in index.sentences[plain[1][0]]
+    assert "מעלית" not in index.sentences[corrected[1][0]]
+
+
 # --- saving and loading ---
 
 

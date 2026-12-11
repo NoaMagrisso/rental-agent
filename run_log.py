@@ -7,7 +7,8 @@
             step.record(criteria=...)
         run.finish("answered", shown=[...])
 
-Each line holds the request, every step in order (its kind, its time, its model usage, what it
+Each line holds the run manifest it was given (the commit, the configuration, the previous run:
+run_manifest.py; null when none was given), the request, every step in order (its kind, its time, its model usage, what it
 recorded, anything flagged for review, its error), the outcome, and totals. This is the record
 FR-10 asks for, and what review_traces.py reads.
 
@@ -26,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-LOG_VERSION = 1
+LOG_VERSION = 2  # 2 (2026-12-11): every line holds the run manifest of the run that wrote it (run_manifest.py)
 DEFAULT_PATH = Path(__file__).parent / "runs" / "agent-runs.jsonl"
 
 # What a step is: a call to the language model, a tool, plain code (search, ranking),
@@ -106,8 +107,10 @@ class RunLog:
         request: str,
         clock: Callable[[], float] = time.perf_counter,
         now: Callable[[], datetime] = datetime.now,
+        manifest: Optional[dict] = None,  # the run manifest (run_manifest.py); written as it is given
     ):
         self.path = Path(path)
+        self.manifest = manifest
         self.session_id = session_id
         self.turn = turn
         self.request = request
@@ -162,6 +165,7 @@ class RunLog:
             "session_id": self.session_id,
             "turn": self.turn,
             "started_at": self._started_at.isoformat(timespec="seconds"),
+            "run_manifest": self.manifest,
             "request": self.request,
             "steps": steps,
             "outcome": self._outcome,
