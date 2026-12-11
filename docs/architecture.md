@@ -1,0 +1,154 @@
+# Architecture
+
+Two diagrams of the apartment-search agent, as of 2026-12-11.
+
+- **Diagram 1, the agent flow,** is drawn from the real LangGraph graph of `agent.py` by `architecture_diagram.py`. A unit test fails when it no longer matches the graph.
+- **Diagram 2, data, tools and guardrails,** is written by hand. No test checks it.
+
+What is built today is stage e1: a fixed pipeline. Everything marked **planned** is not in the code.
+
+## Legend
+
+```mermaid
+flowchart LR
+	model_step("model step:<br/>sends a request to the language model"):::model
+	code_step("code step:<br/>plain code, with unit tests"):::code
+	planned_step("planned:<br/>not in the code yet"):::planned
+	turn_outcome(["a way a turn ends"]):::outcome
+	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
+	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
+	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
+	classDef outcome fill:#eeeeee,stroke:#616161,color:#1a1a1a
+```
+
+## 1. The agent flow
+
+One turn of a conversation: the renter writes a message, and the agent answers with up to three listings.
+
+<!-- agent-flow: written by architecture_diagram.py from the graph of agent.py. Do not edit by hand. -->
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	understand(understand)
+	search(search)
+	route(route)
+	explain(explain)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> understand;
+	route -. &nbsp;continue&nbsp; .-> explain;
+	search --> route;
+	understand --> search;
+	explain --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+	%% Overlay, written by hand in architecture_diagram.py. Everything above is drawn by LangGraph.
+	%% The label of every node: is the step the model or code.
+	understand("understand [model]<br/>then check_criteria [code]")
+	search("search [code]<br/>hard requirements, rules score, similarity")
+	route("route [code]<br/>e1: always continue<br/>planned in e2: a model decision")
+	explain("explain [model + code]<br/>the model adds one sentence per listing<br/>code checks every number in it")
+	%% Side exits. They are in the code, and are not edges of the graph.
+	place_not_in_data(["place_not_in_data<br/>no search, the place is named to the renter"])
+	without_sentence(["answered, without the sentence of the model<br/>the cards and the reasons built in code are shown"])
+	understand -.->|"a place that is not in the data"| place_not_in_data;
+	explain -.->|"the number check fails, the model fails,<br/>or a cap is reached"| without_sentence;
+	%% Planned, stage e2. Not in the code.
+	ask_user("ask_user [planned]<br/>interrupt: a question to the renter")
+	relax_or_narrow("relax_or_narrow [planned, model]<br/>relax one requirement, or ask the renter to narrow")
+	route -.->|"planned: needed information is missing"| ask_user;
+	ask_user -.->|"planned: the renter answers"| understand;
+	route -.->|"planned: zero or too many listings"| relax_or_narrow;
+	relax_or_narrow -.->|"planned"| search;
+	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
+	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
+	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
+	classDef outcome fill:#eeeeee,stroke:#616161,color:#1a1a1a
+	class understand,explain model
+	class search,route code
+	class place_not_in_data,without_sentence outcome
+	class ask_user,relax_or_narrow planned
+```
+<!-- agent-flow: end -->
+
+How to read it:
+
+- **The first part of the diagram is what LangGraph draws** for the compiled graph (`get_graph().draw_mermaid()`), not edited: the four nodes and their edges. A solid arrow is a fixed edge. The dotted arrow `continue` is the one conditional edge of the graph: it leaves `route`.
+- **The rest is an overlay written by hand** in `architecture_diagram.py`: the labels, the two side exits and the two planned steps. All its arrows are dotted and labelled.
+- **Model or code.** `understand` and `explain` each send one request to the language model. `search` and `route` are code. The model never filters and never ranks.
+- **`check_criteria` is not a node.** It is a step inside the node `understand`, logged on its own: code checks the model's answer (a place that is not in the data, a date that does not exist, a range upside down) before anything is searched. In the same way `check_explanation`, the number check, is a step inside `explain`.
+- **`route` is an empty router in e1.** It always answers `continue` and sends no request. In e2 a model decision takes its place.
+- **The side exits are in the code, not in the graph.** When a turn is stopped, the remaining nodes still run and do nothing, so LangGraph draws no edge for it.
+  - `place_not_in_data`: the renter named a place the data does not have. Nothing is searched, and the renter is told which place.
+  - Results without the model's sentence: when the number check rejects the model's answer, the model request fails, or a cap is reached before the explanation. The listings are still shown, with the card and the reasons that code builds.
+- **Not drawn:** three more ways a turn ends: `not_understood` (the model's answer could not be used), `no_results`, and `limit_reached` (a cap stopped the turn before the search).
+- **After the graph ends,** code builds the answer: the card of each listing, why it is in the list, and what it leaves open (`agent.build_answer`, `explain.cards`).
+- **Planned, stage e2** (design 9.4): `ask_user` stops the turn with a question to the renter (a LangGraph interrupt) and goes back to `understand` with the answer. `relax_or_narrow` is a model decision when the search finds nothing or too much, and goes back to `search`.
+
+To write the diagram again after the graph changes (no model, no network):
+
+```
+python architecture_diagram.py            writes the diagram between the two markers above
+python architecture_diagram.py --check    changes nothing; exits with 1 when this file is out of date
+python -m pytest tests/test_architecture_diagram.py
+```
+
+## 2. Data, tools and guardrails
+
+```mermaid
+flowchart LR
+	subgraph local_data["Local data: files on this machine"]
+		listings[("ingested/seed-2126-text-v1/listings.json<br/>200 synthetic listings, costs merged at ingest")]
+		index[("index/seed-2126-text-v1/*.npy<br/>sentence embeddings, multilingual-e5-base, run locally")]
+		runs[("runs/agent-runs.jsonl<br/>the run log: one JSON line per turn")]
+	end
+
+	agent("LangGraph agent, stage e1<br/>agent.py<br/>understand, search, route, explain")
+	llm("language model<br/>gemini-3.5-flash-lite, free tier<br/>through llm_client.py"):::model
+
+	subgraph mcp_server["Our own MCP server [planned: the server is not built]"]
+		search_listings("search_listings<br/>the code exists: search.py<br/>the MCP tool is planned"):::code
+		total_monthly_cost("total_monthly_cost<br/>the code exists: costs.py<br/>the MCP tool is planned"):::code
+		create_visit_event("create_visit_event [planned]<br/>write-like"):::planned
+		draft_inquiry("draft_inquiry [planned]<br/>write-like, first to be cut"):::planned
+	end
+
+	subgraph guards["Guardrails"]
+		number_check{{"number check on the model's sentence [code]<br/>a number with no source: no sentence is shown"}}:::code
+		request_caps{{"request caps [code]<br/>4 requests and 8 steps per turn,<br/>100 requests per day"}}:::code
+		fairness{{"no filtering or ranking by personal characteristics<br/>[a rule in both prompts, no check in code]"}}:::model
+		approval{{"human approval, an interrupt,<br/>before any write-like tool [planned]"}}:::planned
+	end
+
+	listings -->|"read"| agent
+	index -->|"read"| agent
+	agent -->|"writes every step"| runs
+	agent -->|"2 requests in an ordinary turn"| llm
+	agent -.->|"planned: tool calls.<br/>Today: direct calls to search.py and costs.py"| mcp_server
+
+	number_check -.->|"checks what the model wrote"| agent
+	request_caps -.->|"before every model step"| llm
+	fairness -.->|"in the prompts of understand and explain"| llm
+	approval -.->|"planned"| create_visit_event
+	approval -.->|"planned"| draft_inquiry
+
+	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
+	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
+	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
+	style mcp_server stroke:#757575,stroke-dasharray: 5 5
+```
+
+Notes:
+
+- **Everything is local except the language model.** The listings, the embedding index and the run log are files. The embedding model runs on the CPU from a local copy. The only thing that leaves the machine is a request to the language model.
+- **The MCP server is planned.** Today the agent calls `search.py` and `costs.py` directly, as Python functions. `search_listings` and `total_monthly_cost` are planned as thin MCP tools over that same code. `create_visit_event` and `draft_inquiry` do not exist; `draft_inquiry` is the first to be cut if time is short.
+- **The number check** (guardrail 2 of design 9.3) is code: every number in the model's sentence must match a field of the same listing, a value the cost code computed, a cost the extractor read from the listing's text, or a number the renter wrote. If one number has no source, no sentence of the model is shown for any listing. It checks numbers, not claims made in words.
+- **The request caps** (guardrail 4) are code: a model step starts only if all its attempts fit under the cap of the turn and the cap of the day. A turn that reaches a cap stops and says so.
+- **Fairness** (guardrail 5) is a rule in the two prompts: people are never something to search or rank by. No code checks it. The search is not given the renter's profile.
+- **Human approval** (guardrail 3) is planned together with the first write-like tool. No tool writes anything today.
+- **Not drawn:** guardrail 1 (the text of a listing is data, never instructions), and the ingest that builds `listings.json` once, offline (`ingest.py`).
