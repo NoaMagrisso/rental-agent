@@ -1,13 +1,120 @@
 # Architecture
 
-Two diagrams of the apartment-search agent, as of 2026-12-11.
+Four diagrams of the apartment-search agent, as of 2026-12-11: two overviews first, then two detailed diagrams.
 
+- **The two overviews** are written by hand, to be read in ten seconds. Unit tests check that they name every node of the real graph, the planned steps and the caps of the agent. No test checks how they are drawn.
 - **Diagram 1, the agent flow,** is drawn from the real LangGraph graph of `agent.py` by `architecture_diagram.py`. A unit test fails when it no longer matches the graph.
 - **Diagram 2, data, tools and guardrails,** is written by hand. No test checks it.
 
 What is built today is stage e1: a fixed pipeline. Everything marked **planned** is not in the code.
 
+## Overview 1. The agent flow
+
+One turn, from the renter's message to the cards. Details below: [1. The agent flow](#1-the-agent-flow).
+
+```mermaid
+flowchart TD
+	message(["Renter message"]):::io
+	understand("understand<br/>1 model request"):::model
+	check_criteria("check_criteria<br/>validates, no repair"):::code
+	stop("stop with message<br/>place not in data"):::code
+	route_ask("route<br/>e2: ask or go on"):::planned
+	ask_user("ask_user<br/>interrupt"):::planned
+	search("search<br/>filters, rules, embeddings"):::code
+	route_relax("route<br/>e2: relax or narrow"):::planned
+	relax_or_narrow("relax_or_narrow<br/>model decision"):::planned
+	explain("explain<br/>code reasons + one model sentence"):::model
+	results_only("results only<br/>number check failed"):::code
+	cards(["Cards to renter"]):::io
+
+	message --> understand --> check_criteria --> route_ask --> search --> route_relax --> explain --> cards
+	check_criteria --> stop
+	route_ask -.-> ask_user
+	ask_user -.-> understand
+	route_relax -.-> relax_or_narrow
+	relax_or_narrow -.-> search
+	explain --> results_only
+
+	subgraph legend["Legend"]
+		legend_model("Model request"):::model
+		legend_code("Code step"):::code
+		legend_planned("Planned in e2"):::planned
+	end
+	cards ~~~ legend_model
+	cards ~~~ legend_code
+	cards ~~~ legend_planned
+
+	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
+	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
+	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
+	classDef io fill:#f5f5f5,stroke:#9e9e9e,color:#1a1a1a
+```
+
+The overview shows steps, not graph nodes. In the code today (stage e1) `check_criteria` runs inside the node `understand`, and there is one `route`, after `search`, which always goes on. The dashed boxes are planned for e2.
+
+## Overview 2. Data, tools and guardrails
+
+What the agent reads and writes, the tools it calls, and the four guardrails. Details below: [2. Data, tools and guardrails](#2-data-tools-and-guardrails).
+
+```mermaid
+---
+config:
+  flowchart:
+    rankSpacing: 25
+    nodeSpacing: 25
+---
+flowchart TB
+	subgraph system[" "]
+		direction LR
+		subgraph local_data["Local data"]
+			direction TB
+			listings["listings.json<br/>merged corpus"]:::io
+			index["index (.npy)<br/>sentence vectors"]:::io
+			runs["runs/ log<br/>JSONL + manifest"]:::io
+			listings ~~~ index ~~~ runs
+		end
+		agent("LangGraph agent<br/>e1 built, e2 planned<br/>typed state, checkpointer"):::io
+		subgraph mcp_server["Own MCP server [planned]"]
+			direction TB
+			search_listings("search_listings<br/>filters + ranking"):::code
+			total_monthly_cost("total_monthly_cost<br/>costs.py wrapper"):::code
+			create_visit_event("create_visit_event<br/>.ics file, approval"):::planned
+			draft_inquiry("draft_inquiry<br/>draft only, approval"):::planned
+			search_listings ~~~ total_monthly_cost ~~~ create_visit_event ~~~ draft_inquiry
+		end
+		local_data <--> agent
+		agent -.-> mcp_server
+	end
+
+	subgraph guardrails["Guardrails"]
+		direction LR
+		number_check["Number check<br/>digits vs fields"]:::code
+		caps["Caps<br/>4 requests, 8 steps per turn"]:::code
+		no_profiling["No profiling<br/>guardrail 5, prompt rule"]:::model
+		approval["Approval [planned]<br/>human approves before<br/>any write-like tool"]:::planned
+		number_check ~~~ caps ~~~ no_profiling ~~~ approval
+	end
+	system ~~~ guardrails
+
+	%% Empty space under the guardrails: GitHub puts its zoom buttons in the bottom-right corner.
+	zoom_margin["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]
+	guardrails ~~~ zoom_margin
+
+
+	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
+	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
+	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
+	classDef io fill:#f5f5f5,stroke:#9e9e9e,color:#1a1a1a
+	style system fill:none,stroke:none
+	style mcp_server stroke:#757575,stroke-dasharray: 5 5
+	style zoom_margin fill:none,stroke:none
+```
+
+Same three styles as in overview 1. The MCP server is not built: today the agent calls `search.py` and `costs.py` directly, and no tool writes anything. Blue is code that exists, dashed is planned.
+
 ## Legend
+
+The styles of the two detailed diagrams below.
 
 ```mermaid
 flowchart LR

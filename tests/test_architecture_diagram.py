@@ -1,8 +1,12 @@
 """Unit tests for architecture_diagram.py: diagram 1 of docs/architecture.md is drawn from the real graph.
 
 The graph is the agent's own LangGraph graph, built with no model. The test of the saved file fails
-when docs/architecture.md no longer matches the graph. No model, no network.
+when docs/architecture.md no longer matches the graph. The two overview diagrams at the top of the
+document are written by hand; the tests at the end tie them to the graph and to the caps of the agent.
+No model, no network.
 """
+
+import re
 
 import pytest
 
@@ -157,3 +161,100 @@ def test_drawing_the_diagram_loads_neither_the_model_sdk_nor_the_embedding_model
         [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "[]"
+
+
+# --- the two overview diagrams, written by hand ---
+
+OVERVIEW_HEADINGS = ("## Overview 1. The agent flow", "## Overview 2. Data, tools and guardrails")
+DETAILS = ("(#1-the-agent-flow)", "(#2-data-tools-and-guardrails)")
+ARROW = re.compile(r"-->|-\.->|<-->|---")
+
+
+def saved_document() -> str:
+    return ad.DOC.read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
+def overview_section(number: int) -> str:
+    """An overview section of the saved document: from its heading to the next heading."""
+    heading = OVERVIEW_HEADINGS[number - 1] + "\n"
+    text = saved_document()
+    assert text.count(heading) == 1, f"docs/architecture.md must hold the heading {heading!r} once"
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def overview(number: int) -> str:
+    """The one Mermaid block of an overview section."""
+    blocks = re.findall(r"```mermaid\n(.*?)```", overview_section(number), flags=re.S)
+    assert len(blocks) == 1, f"overview {number} must be one mermaid block"
+    return blocks[0]
+
+
+def nodes_of_class(diagram: str, name: str) -> set[str]:
+    """The ids of the nodes that are given this class on their own line: id("label"):::name."""
+    return set(re.findall(rf"^\s*(\w+)[(\[{{].*:::{name}\s*$", diagram, flags=re.M))
+
+
+def test_the_two_overviews_come_before_the_detailed_diagrams_and_point_to_them():
+    text = saved_document()
+    first, second = (text.index(heading) for heading in OVERVIEW_HEADINGS)
+    assert first < second < text.index("## 1. The agent flow") < text.index(ad.BLOCK_START)
+    for number, link in enumerate(DETAILS, start=1):
+        assert link in overview_section(number)
+        assert re.search(r"^flowchart ", overview(number), flags=re.M)
+
+
+def test_overview_1_names_every_node_of_the_real_graph():
+    # A node added to the graph of agent.py (e2) must be added to the overview by hand.
+    diagram = overview(1)
+    nodes = [name for name in ad.agent_graph().nodes if not name.startswith("__")]
+    assert nodes
+    for name in nodes:
+        assert f'("{name}<br/>' in diagram, f"overview 1 does not show the node {name}"
+
+
+def test_overview_1_marks_the_model_steps_and_the_planned_steps_like_the_detailed_diagram():
+    diagram = overview(1)
+    model_steps = {name for name, (kind, _) in ad.NODE_LABELS.items() if kind == "model"}
+    assert nodes_of_class(diagram, "model") - {"legend_model"} == model_steps
+    # A step that is planned in the detailed diagram is planned here too; one that was built fails there first.
+    assert set(ad.PLANNED_LABELS) <= nodes_of_class(diagram, "planned")
+    assert {"check_criteria", "search"} <= nodes_of_class(diagram, "code")
+
+
+def test_overview_1_shows_the_two_exits_and_the_legend_of_three_styles():
+    diagram = overview(1)
+    for label in ("stop with message", "place not in data", "results only", "number check failed"):
+        assert label in diagram
+    assert "legend_model" in nodes_of_class(diagram, "model")
+    assert "legend_code" in nodes_of_class(diagram, "code")
+    assert "legend_planned" in nodes_of_class(diagram, "planned")
+    for style in ("model", "code", "planned"):
+        assert f"classDef {style} " in diagram
+
+
+def test_overview_2_shows_the_data_the_agent_and_the_four_tools_with_the_unbuilt_ones_as_planned():
+    diagram = overview(2)
+    for label in ("listings.json", "index (.npy)", "runs/ log", "LangGraph agent"):
+        assert label in diagram
+    assert {"create_visit_event", "draft_inquiry"} <= nodes_of_class(diagram, "planned")
+    assert {"search_listings", "total_monthly_cost"} <= nodes_of_class(diagram, "code")
+    # No MCP server exists yet: the box of the server says so.
+    assert 'subgraph mcp_server["Own MCP server [planned]"]' in diagram
+
+
+def test_overview_2_shows_the_four_guardrails_with_no_arrows():
+    diagram = overview(2)
+    guardrails = ("number_check", "caps", "no_profiling", "approval")
+    for name in guardrails:
+        assert re.search(rf"^\s*{name}\[", diagram, flags=re.M), f"overview 2 does not show the guardrail {name}"
+    assert "approval" in nodes_of_class(diagram, "planned")
+    for line in diagram.splitlines():
+        if ARROW.search(line):
+            assert not any(re.search(rf"\b{name}\b", line) for name in guardrails), line
+
+
+def test_the_caps_in_overview_2_are_the_caps_of_the_agent():
+    import agent as ag
+
+    expected = f"{ag.MAX_MODEL_REQUESTS_PER_TURN} requests, {ag.MAX_STEPS_PER_TURN} steps per turn"
+    assert expected in overview(2)
