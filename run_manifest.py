@@ -153,6 +153,7 @@ def configuration(
     # Imported here: reading a manifest (review_traces.py) needs none of them.
     import embeddings
     import explain
+    import relax
     import search
     import understand
     from ingest import normalized_sha256
@@ -165,6 +166,7 @@ def configuration(
         "neutral_query": neutral_query,
         "understand_prompt_version": understand.UNDERSTAND_PROMPT_VERSION,
         "explainer_prompt_version": explain.EXPLAINER_PROMPT_VERSION,
+        "relax_prompt_version": relax.RELAX_PROMPT_VERSION,
         "language_model": language_model,
         "embedding_model": embeddings.E5_MODEL,
         "corpus": ingest_manifest["corpus"],

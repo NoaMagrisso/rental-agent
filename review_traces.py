@@ -7,9 +7,11 @@
 
 The timeline of a run ends with the text the renter was shown, when the log holds it.
 
-No model, no network. A run needs a look when it did not end in "answered", when one of its steps
-raised an error (also one the agent handled), or when a step flagged something. Reading those
-runs, one by one, is the trace review of design section 9.1.
+No model, no network. A run needs a look when it ended in neither "answered" nor "asked" (a question
+to the renter is an ordinary way for a turn to end), when one of its steps raised an error (also one
+the agent handled), or when a step flagged something. A search that found nothing is flagged by the
+agent, so such a turn needs a look also when it ended in a question or in relaxed listings.
+Reading those runs, one by one, is the trace review of design section 9.1.
 """
 
 import argparse
@@ -22,7 +24,7 @@ from pathlib import Path
 from run_log import DEFAULT_PATH
 from run_manifest import in_words
 
-OK_OUTCOMES = ("answered",)
+OK_OUTCOMES = ("answered", "asked")
 REQUEST_CHARS = 60
 
 

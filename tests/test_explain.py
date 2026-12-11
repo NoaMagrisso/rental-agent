@@ -445,6 +445,75 @@ def test_the_reasons_name_each_requirement_the_listing_meets_in_the_order_of_the
     ]
 
 
+# Stage e2 (Noa, 2026-12-12): the renter said what the budget covers, so the reason says what was compared.
+BUDGET_REASON = 'העלות החודשית הכוללת, {total} ש"ח, בתוך התקציב של 9,500 ש"ח'
+
+
+@pytest.mark.parametrize(
+    "covers, total, said",
+    [
+        (None, "8,450", ""),  # not said: the vaad is counted and the arnona is not, and nothing is added to the reason
+        ("vaad", "8,450", " (התקציב כולל ועד בית, בלי ארנונה)"),
+        ("rent_only", "8,000", " (התקציב בלי ועד בית ובלי ארנונה)"),
+        ("arnona", "8,600", " (התקציב כולל ארנונה, בלי ועד בית)"),
+        ("vaad_and_arnona", "9,050", " (התקציב כולל ועד בית וארנונה)"),
+    ],
+)
+def test_the_reason_of_the_budget_says_what_the_renter_said_it_covers(covers, total, said):
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450}, arnona={"status": "extra", "amount": 1200, "period_months": 2})
+    criteria = Criteria(max_total_monthly=9500, budget_includes=covers)
+    item = found(listing, criteria=criteria)[0]
+    assert ex.reason_lines(item, criteria) == [BUDGET_REASON.format(total=total) + said]
+
+
+def test_every_cover_of_the_budget_has_words():
+    from schemas import BudgetIncludes
+
+    assert set(ex.BUDGET_COVERS_WORDS) == set(get_args(BudgetIncludes))
+
+
+def test_a_cost_the_budget_does_not_cover_is_shown_on_the_card_outside_the_total():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    lines = ex.card_lines(found(listing, criteria=Criteria(max_total_monthly=9500, budget_includes="rent_only"))[0])
+    assert 'עלות חודשית כוללת: 8,000 ש"ח לחודש' in lines
+    assert 'ועד בית: 450 ש"ח לחודש, לא בתוך העלות הכוללת' in lines
+
+
+# --- a requirement the agent relaxed for one answer (stage e2): marked on the card, in code ---
+
+
+def test_a_relaxed_requirement_is_marked_with_what_the_listing_says_about_it():
+    has, has_not, silent = (
+        one(make(features={"elevator": value, "storage": "no"})) for value in ("yes", "no", "unknown")
+    )
+    assert ex.relaxed_lines(has_not, ["elevator"]) == ["מעלית (אין)"]
+    assert ex.relaxed_lines(has, ["elevator"]) == ["מעלית (יש)"]
+    assert ex.relaxed_lines(silent, ["elevator"]) == ["מעלית (לא כתוב במודעה)"]
+    assert ex.relaxed_lines(has, ["elevator", "storage"]) == ["מעלית (יש)", "מחסן (אין)"]  # in the order relaxed
+    assert ex.relaxed_lines(has, []) == []
+
+
+def test_the_cards_carry_the_relaxed_marks_and_nothing_else_changes(path, stats):
+    results = found(make("a", rent=8000), make("b", rent=8100, features={"elevator": "yes"}))
+    explained = run_explain(path, results, FakeExplainer(stats, {"a": "", "b": ""}), stats)
+    marked, plain = ex.cards(explained, Criteria(), [], relaxed=["elevator"]), cards(explained)
+    assert [(card.listing_id, card.relaxed) for card in marked] == [("a", ["מעלית (אין)"]), ("b", ["מעלית (יש)"])]
+    assert [card.relaxed for card in plain] == [[], []]
+    for with_mark, without in zip(marked, plain):
+        assert (with_mark.lines, with_mark.meets, with_mark.open, with_mark.attention, with_mark.from_text) == (
+            without.lines, without.meets, without.open, without.attention, without.from_text
+        )
+
+
+def test_the_model_is_not_told_what_was_relaxed():
+    # build_prompt takes the request and the listings only: there is no way to hand it a relaxation.
+    import inspect
+
+    assert list(inspect.signature(ex.build_prompt).parameters) == ["request", "selected"]
+    assert list(inspect.signature(ex.fact_lines).parameters) == ["item"]
+    assert ex.EXPLAINER_PROMPT_VERSION == 3  # nothing sent to the model changed in stage e2
+
+
 def test_one_city_asked_is_said_as_the_city_asked_and_one_of_several_neighborhoods_as_one_of_them():
     criteria = Criteria(cities=["tel_aviv"], neighborhoods=["פלורנטין", "יפו"])
     assert ex.reason_lines(found(make(), criteria=criteria)[0], criteria) == [

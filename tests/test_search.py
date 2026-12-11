@@ -141,8 +141,56 @@ def test_an_incomplete_total_already_over_the_ceiling_is_dropped():
 def test_arnona_counts_only_when_the_budget_covers_it():
     listing = make("a", rent=7800, arnona={"status": "extra", "amount": 600, "period_months": 2})
     assert ids(s.search([listing], Criteria(max_total_monthly=8000))) == ["a"]
-    assert ids(s.search([listing], Criteria(max_total_monthly=8000, budget_includes_arnona=True))) == []
-    assert ids(s.search([listing], Criteria(max_total_monthly=8100, budget_includes_arnona=True))) == ["a"]
+    assert ids(s.search([listing], Criteria(max_total_monthly=8000, budget_includes="vaad_and_arnona"))) == []
+    assert ids(s.search([listing], Criteria(max_total_monthly=8100, budget_includes="vaad_and_arnona"))) == ["a"]
+
+
+# --- what the budget covers (Noa, 2026-12-12): the renter's answer decides which costs meet the ceiling ---
+
+# Rent 7,800, vaad 300 a month, arnona 600 for two months: 7,800 alone, 8,100 with the vaad,
+# 8,100 with the arnona, 8,400 with both.
+COVERED = {None: 8100, "vaad": 8100, "rent_only": 7800, "arnona": 8100, "vaad_and_arnona": 8400}
+
+
+def priced() -> IngestedListing:
+    return make(
+        "a", rent=7800, vaad={"status": "extra", "amount": 300},
+        arnona={"status": "extra", "amount": 600, "period_months": 2},
+    )
+
+
+@pytest.mark.parametrize("covers, total", COVERED.items())
+def test_the_total_compared_with_the_ceiling_holds_exactly_what_the_budget_covers(covers, total):
+    at_the_ceiling = s.search([priced()], Criteria(max_total_monthly=total, budget_includes=covers))
+    assert ids(at_the_ceiling) == ["a"] and at_the_ceiling.found[0].breakdown.total == total
+    assert ids(s.search([priced()], Criteria(max_total_monthly=total - 1, budget_includes=covers))) == []
+
+
+def test_a_budget_whose_cover_was_not_said_is_compared_as_before_with_the_vaad_and_without_the_arnona():
+    assert s.budget_costs(Criteria()) == s.budget_costs(Criteria(budget_includes="vaad")) == ((), ())
+
+
+def test_every_value_of_budget_includes_has_a_rule():
+    from schemas import BudgetIncludes
+
+    assert set(s.BUDGET_COVERS) == {None, *get_args(BudgetIncludes)}
+
+
+def test_a_rent_only_budget_does_not_wait_for_a_vaad_with_no_amount():
+    # With the vaad counted, a vague vaad leaves the budget open. A budget for the rent alone does not read the vaad.
+    listing = make("a", rent=7500, vaad={"status": "extra", "wording": "ועד בית צנוע"})
+    assert s.search([listing], Criteria(max_total_monthly=8000)).found[0].unknown == ["max_total_monthly"]
+    assert s.search([listing], Criteria(max_total_monthly=8000, budget_includes="rent_only")).found[0].unknown == []
+
+
+def test_a_listing_with_an_arnona_charge_and_no_amount_stays_open_when_the_budget_covers_arnona():
+    # As before the change: unknown stays unknown, and a charge with no amount leaves the budget open.
+    vague = make("vague", rent=7500, arnona={"status": "extra", "wording": "ארנונה סבירה"})
+    silent = make("silent", rent=7500)
+    result = s.search([vague, silent], Criteria(max_total_monthly=8000, budget_includes="arnona"))
+    assert {found.listing.listing_id: found.unknown for found in result.found} == {
+        "silent": [], "vague": ["max_total_monthly"],
+    }
 
 
 # --- entry date ---
@@ -351,6 +399,25 @@ def test_with_no_result_the_funnel_shows_which_requirement_blocks():
     assert ids(result) == []
     added = {row.requirement: row.added_without_it for row in result.funnel}
     assert added == {"rooms_min": 1, "max_total_monthly": 2}
+
+
+def test_removed_alone_counts_what_one_requirement_rules_out_of_the_whole_pool():
+    # Noa, 2026-12-11 (step 3.6): how many listings each filter removes on its own, whatever the others do.
+    listings = [
+        make("only-city-blocks", city="ramat_gan", rooms=3),
+        make("only-rooms-block", city="tel_aviv", rooms=2),
+        make("both-block", city="ramat_gan", rooms=2),
+        make("fits", city="tel_aviv", rooms=3),
+    ]
+    result = s.search(listings, Criteria(cities=["tel_aviv"], rooms_min=3))
+    assert {row.requirement: row.removed_alone for row in result.funnel} == {"city": 2, "rooms_min": 2}
+    assert {row.requirement: row.added_without_it for row in result.funnel} == {"city": 1, "rooms_min": 1}
+
+
+def test_removed_alone_does_not_count_a_listing_that_only_leaves_the_requirement_open():
+    listings = [make("yes", elevator="yes"), make("unknown", elevator="unknown"), make("no", elevator="no")]
+    [row] = s.search(listings, Criteria(must_have=["elevator"])).funnel
+    assert row.removed_alone == 1
 
 
 # --- the saved ingested corpus ---

@@ -134,7 +134,9 @@ def _cost_line(item: CostItem, rule: dict, rent: Optional[int], in_total: bool) 
     return CostLine(item.status, monthly, monthly, note, item.wording)
 
 
-def total_monthly_cost(costs: Costs | MergedCosts, also_include: tuple[str, ...] = ()) -> CostBreakdown:
+def total_monthly_cost(
+    costs: Costs | MergedCosts, also_include: tuple[str, ...] = (), exclude: tuple[str, ...] = ()
+) -> CostBreakdown:
     """Compute the monthly cost that is compared with the renter's ceiling.
 
     costs is either MergedCosts (a listing after ingest, all four costs) or Costs (the frozen
@@ -142,17 +144,24 @@ def total_monthly_cost(costs: Costs | MergedCosts, also_include: tuple[str, ...]
 
     also_include names costs that are outside the total by default but that this
     renter's budget does cover, for example ("arnona",).
+
+    exclude names costs that are in the total by default but that this renter's budget does not
+    cover, for example ("vaad",) for a budget that is for the rent alone. Such a cost is still
+    shown, apart from the total, and its missing amount does not make the total incomplete.
     """
-    for name in also_include:
+    for name in (*also_include, *exclude):
         if name not in COST_RULES:
             raise ValueError(f"unknown cost name: {name}")
+    in_both = sorted(set(also_include) & set(exclude))
+    if in_both:
+        raise ValueError(f"a cost cannot be both added to the total and left out of it: {', '.join(in_both)}")
 
     lines = {}
     missing = []
     for name, rule in COST_RULES.items():
         if isinstance(costs, Costs) and name in NOT_IN_HEBREW_TEST:
             continue
-        in_total = rule["in_total"] or name in also_include
+        in_total = (rule["in_total"] or name in also_include) and name not in exclude
         lines[name] = _cost_line(getattr(costs, name), rule, costs.rent_monthly, in_total)
         if in_total and lines[name].note == NOTE_AMOUNT_MISSING:
             missing.append(MissingCost(name=name, wording=lines[name].wording))

@@ -7,13 +7,15 @@ The diagram has two parts, in one Mermaid text:
 2. An overlay written by hand here, after it. Mermaid uses the last text given for a node, so the
    overlay can label the nodes of part 1 without touching its lines. The overlay holds:
    - the label of every node: whether the step is the model or code;
-   - two side exits that the code has and the graph does not show as edges (when a turn is stopped,
-     the remaining nodes run and do nothing);
-   - the two steps of stage e2, marked planned. They are not in the code.
+   - three ways a turn ends that the code has and the graph does not show as edges: two side exits
+     (when a turn is stopped, the remaining nodes run and do nothing), and the stop of ask_user,
+     where the turn ends with a question and the graph waits.
 
-The overlay can go stale, so three things are errors and not a wrong drawing: a node of the graph
-with no label here, a label for a node the graph no longer has, and a "planned" step that is a
-node of the graph by now.
+Until stage e2 was built (2026-12-12) the overlay also drew its two steps as "planned". They are
+nodes of the graph now, so LangGraph draws them and nothing here is planned.
+
+The overlay can go stale, so two things are errors and not a wrong drawing: a node of the graph
+with no label here, and a label for a node the graph no longer has.
 
 The graph is built with no model, no listings and no files: nothing runs, it is only drawn.
 
@@ -38,42 +40,36 @@ BLOCK_END = "<!-- agent-flow: end -->"
 OVERLAY_STARTS = "Overlay, written by hand in architecture_diagram.py. Everything above is drawn by LangGraph."
 
 # The label of every node of the graph (but its start and its end), and its kind: does the step send
-# a request to the model. check_criteria and check_explanation are steps in the run log, inside the
-# nodes understand and explain; they are not nodes of the graph.
+# a request to the model. check_criteria, check_explanation and check_decision are steps in the run
+# log, inside the nodes understand, explain and relax_or_narrow; they are not nodes of the graph.
 NODE_LABELS = {
     "understand": ("model", "understand [model]<br/>then check_criteria [code]"),
     "search": ("code", "search [code]<br/>hard requirements, rules score, similarity"),
-    "route": ("code", "route [code]<br/>e1: always continue<br/>planned in e2: a model decision"),
+    "route": ("code", "route [code]<br/>go on, ask the renter,<br/>or nothing found / too many"),
+    "ask_user": ("code", "ask_user [code, an interrupt]<br/>a question built in code;<br/>the renter's answer is a new turn"),
+    "relax_or_narrow": (
+        "model",
+        "relax_or_narrow [model + code]<br/>nothing found: the model relaxes one feature<br/>of a closed list, or asks<br/>too many: code asks to narrow",
+    ),
     "explain": ("model", "explain [model + code]<br/>the model adds one sentence per listing<br/>code checks every number in it"),
 }
 
-# Stage e2 (design 9.4). Not in the code: drawn as planned until they are nodes of the graph.
-PLANNED_LABELS = {
-    "ask_user": "ask_user [planned]<br/>interrupt: a question to the renter",
-    "relax_or_narrow": "relax_or_narrow [planned, model]<br/>relax one requirement, or ask the renter to narrow",
-}
-PLANNED_EDGES = (
-    ("route", "planned: needed information is missing", "ask_user"),
-    ("ask_user", "planned: the renter answers", "understand"),
-    ("route", "planned: zero or too many listings", "relax_or_narrow"),
-    ("relax_or_narrow", "planned", "search"),
-)
-
-# Two ways a turn ends that the code has (agent.py) and the graph does not draw.
+# Three ways a turn ends that the code has (agent.py) and the graph does not draw.
 OUTCOME_LABELS = {
     "place_not_in_data": "place_not_in_data<br/>no search, the place is named to the renter",
+    "asked": "asked<br/>the turn ends with the question,<br/>and the graph waits at ask_user",
     "without_sentence": "answered, without the sentence of the model<br/>the cards and the reasons built in code are shown",
 }
 OUTCOME_EDGES = (
     ("understand", "a place that is not in the data", "place_not_in_data"),
+    ("ask_user", "the interrupt", "asked"),
     ("explain", "the number check fails, the model fails,<br/>or a cap is reached", "without_sentence"),
 )
 
-# The same three kinds, and the same colors, as the legend and diagram 2 in docs/architecture.md.
+# The same kinds, and the same colors, as the legend and diagram 2 in docs/architecture.md.
 CLASS_DEFS = (
     "classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a",
     "classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a",
-    "classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5",
     "classDef outcome fill:#eeeeee,stroke:#616161,color:#1a1a1a",
 )
 
@@ -82,15 +78,12 @@ def agent_graph():
     """The graph of the agent as LangGraph can draw it. No model, no listings, nothing is run or written."""
     import agent  # here, so that reading or checking a document does not need langgraph
 
-    return agent.Agent([], {}, understander=None, explainer=None, stats={}).graph.get_graph()
+    return agent.Agent([], {}, understander=None, explainer=None, decider=None, stats={}).graph.get_graph()
 
 
 def _overlay(node_names: set[str]) -> list[str]:
     """The lines of the overlay, after checking it against the nodes the graph has now."""
     inner = node_names - {"__start__", "__end__"}
-    built = sorted(set(PLANNED_LABELS) & inner)
-    if built:
-        raise ValueError(f"a step that is in the graph is no longer planned: {', '.join(built)}")
     unlabelled = sorted(inner - set(NODE_LABELS))
     if unlabelled:
         raise ValueError(f"a node of the graph has no label in NODE_LABELS: {', '.join(unlabelled)}")
@@ -108,17 +101,13 @@ def _overlay(node_names: set[str]) -> list[str]:
         f"%% {OVERLAY_STARTS}",
         "%% The label of every node: is the step the model or code.",
         *(f'{name}("{label}")' for name, (_, label) in NODE_LABELS.items()),
-        "%% Side exits. They are in the code, and are not edges of the graph.",
+        "%% Ways a turn ends. They are in the code, and are not edges of the graph.",
         *(f'{name}(["{label}"])' for name, label in OUTCOME_LABELS.items()),
         *edges(OUTCOME_EDGES),
-        "%% Planned, stage e2. Not in the code.",
-        *(f'{name}("{label}")' for name, label in PLANNED_LABELS.items()),
-        *edges(PLANNED_EDGES),
         *CLASS_DEFS,
         f"class {of_kind('model')} model",
         f"class {of_kind('code')} code",
         f"class {','.join(OUTCOME_LABELS)} outcome",
-        f"class {','.join(PLANNED_LABELS)} planned",
     ]
 
 

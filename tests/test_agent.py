@@ -1,8 +1,9 @@
-"""Unit tests for the agent, stage e1: the fixed pipeline as a graph. Fake models, no network.
+"""Unit tests for the agent: the fixed pipeline (stage e1) as a graph. Fake models, no network.
 
-The listings are made up (the factory of test_explain.py). The two models are fakes that play a
+The listings are made up (the factory of test_explain.py). The models are fakes that play a
 scripted answer, or fail, so every branch of the pipeline is reached without a model request:
 the understanding (the fake of test_understand.py) and the explanation (the fake of test_explain.py).
+The questions to the renter and the relaxation (stage e2) are tested in test_agent_e2.py.
 """
 
 import json
@@ -17,7 +18,11 @@ import request_budget as rb
 import review_traces as rt
 import run_log as rl
 import understand as un
+import questions as q
+import relax as rx
+import search as s
 from test_explain import FAKE_PRICE, FakeExplainer, make, malicious
+from test_relax import FakeDecider
 from test_understand import FakeUnderstander, answer
 
 TODAY = date(2026, 12, 11)
@@ -35,9 +40,10 @@ def stats() -> dict:
     return {key: 0 for key in rl.USAGE_KEYS}
 
 
-def agent_of(tmp_path, listings, understander, explainer, stats, **options) -> ag.Agent:
+def agent_of(tmp_path, listings, understander, explainer, stats, decider=None, **options) -> ag.Agent:
+    # With no script the fake decider has nothing to answer: a test of the fixed pipeline never reaches it.
     return ag.Agent(
-        listings, LOCATIONS, understander, explainer, stats,
+        listings, LOCATIONS, understander, explainer, decider or FakeDecider(stats), stats,
         log_path=tmp_path / "runs" / "agent-runs.jsonl",
         daily_path=tmp_path / "cache" / "daily.json",
         today=lambda: TODAY,
@@ -111,7 +117,10 @@ def test_the_search_step_records_what_was_found_and_how_each_requirement_cut(tmp
     assert (detail["pool"], detail["found"], detail["sure"], detail["open"]) == (3, 2, 2, 0)
     assert detail["similarity_used"] is False
     assert [row["requirement"] for row in detail["funnel"]] == ["city", "rooms_min", "rooms_max", "max_total_monthly"]
-    assert detail["funnel"][1] == {"requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1}
+    assert detail["funnel"][1] == {
+        "requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1, "removed_alone": 1,
+    }
+    assert detail["relaxed"] == []  # the request as the renter gave it
     assert [top["listing_id"] for top in detail["top"]] == ["a", "b"]
     assert detail["top"][0]["total"] == 8000 and detail["top"][0]["unknown"] == []
 
@@ -145,7 +154,7 @@ def test_a_turn_returns_the_answer_as_data_and_prints_nothing(tmp_path, stats, c
     assert first.from_text == "לפי המודעה, הדירה מוארת."
     assert result.cards[1].from_text is None  # the model wrote nothing for b: its text added nothing
     assert result.notes == []
-    assert result.question is None  # e1 asks nothing
+    assert (result.question, result.question_kind, result.relaxed) == (None, None, [])  # nothing to ask, nothing relaxed
 
     # What a UI can show and the terminal does not: what was understood, and the funnel.
     assert result.understood["about_renter"] == ["עובדת מהבית"]
@@ -153,7 +162,9 @@ def test_a_turn_returns_the_answer_as_data_and_prints_nothing(tmp_path, stats, c
     assert result.understood["criteria"]["max_total_monthly"] == 9000
     assert result.pool == 3
     assert [row["requirement"] for row in result.funnel] == ["city", "rooms_min", "rooms_max", "max_total_monthly"]
-    assert result.funnel[1] == {"requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1}
+    assert result.funnel[1] == {
+        "requirement": "rooms_min", "remaining": 2, "remaining_unknown": 0, "added_without_it": 1, "removed_alone": 1,
+    }
     json.dumps(asdict(result), ensure_ascii=False)  # plain data all the way down
 
 
@@ -168,23 +179,31 @@ def test_the_run_log_holds_exactly_the_text_the_renter_was_shown(tmp_path, stats
     assert aw.WHY_LABEL in record["result"]["shown_text"]
 
 
+def rooms_question(listings) -> str:
+    """Stage e2: with nothing found, the renter is asked about the requirement that blocks the most."""
+    result = s.search(listings, un.to_criteria(answer(**THREE_ROOMS).criteria, TODAY, LOCATIONS)[0])
+    return q.blocking_question(result.funnel, result.pool).text
+
+
 def test_the_text_is_logged_also_when_nothing_was_found_or_searched(tmp_path, stats):
     agent, _, _ = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
     agent.turn("s1", REQUEST)
     understander = FakeUnderstander(stats, answer(unknown_places=["חולון"]))
     agent_of(tmp_path, [make("a")], understander, FakeExplainer(stats, {}), stats).turn("s2", "דירה בחולון")
     nothing_found, place = records(tmp_path)
-    assert nothing_found["result"]["shown_text"] == ag.NO_RESULTS + "\n"
+    assert nothing_found["result"]["shown_text"] == rooms_question([make("small", rooms=2)]) + "\n"
     assert place["result"]["shown_text"] == ag.PLACE_NOT_IN_DATA.format(places="חולון") + "\n"
 
 
 def test_an_answer_with_no_listing_still_holds_what_was_understood_and_the_funnel(tmp_path, stats):
     agent, _, _ = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
     result = agent.turn("s1", REQUEST)
-    assert (result.outcome, result.summary, result.cards, result.notes) == ("no_results", None, [], [ag.NO_RESULTS])
+    assert (result.outcome, result.summary, result.cards, result.notes) == ("asked", None, [], [])
     assert result.understood["criteria"]["rooms_min"] == 3
     assert result.pool == 1
-    assert result.funnel[1] == {"requirement": "rooms_min", "remaining": 0, "remaining_unknown": 0, "added_without_it": 1}
+    assert result.funnel[1] == {
+        "requirement": "rooms_min", "remaining": 0, "remaining_unknown": 0, "added_without_it": 1, "removed_alone": 1,
+    }
 
 
 def test_an_answer_with_no_search_holds_no_criteria_and_no_funnel(tmp_path, stats):
@@ -279,30 +298,17 @@ def test_the_note_is_shown_also_when_a_cap_stops_the_turn_before_the_explanation
     assert [card.attention for card in result.cards] == [[PETS_NOTE], []]
 
 
-# --- the router: empty in e1 ---
+# --- the router: plain code. In an ordinary turn it goes on to the explanation (the graph: test_agent_e2.py) ---
 
 
-def test_the_graph_is_the_fixed_pipeline_with_a_router_between_the_search_and_the_explanation(tmp_path, stats):
-    agent, _, _ = simple_agent(tmp_path, stats)
-    drawn = agent.graph.get_graph()
-    assert set(drawn.nodes) == {"__start__", "understand", "search", "route", "explain", "__end__"}
-    edges = {(edge.source, edge.target, edge.conditional) for edge in drawn.edges}
-    assert edges == {
-        ("__start__", "understand", False),
-        ("understand", "search", False),
-        ("search", "route", False),
-        ("route", "explain", True),  # the only decision point of the graph
-        ("explain", "__end__", False),
-    }
-
-
-def test_the_router_always_decides_to_continue_and_the_decision_is_logged(tmp_path, stats):
+def test_the_router_of_an_ordinary_turn_decides_to_continue_with_no_model_request(tmp_path, stats):
     agent, _, _ = simple_agent(tmp_path, stats)
     agent.turn("s1", REQUEST)
     route = step_named(records(tmp_path)[0], "route")
-    assert route["kind"] == "code" and route["usage"] is None  # no model request in e1
-    assert route["detail"] == {"decision": ag.CONTINUE}
-    assert ag.ROUTES == {ag.CONTINUE: "explain"}
+    assert route["kind"] == "code" and route["usage"] is None  # the router never calls the model
+    assert route["detail"] == {"decision": ag.CONTINUE, "question": None}
+    result = records(tmp_path)[0]["result"]
+    assert (result["question"], result["relaxed"]) == (None, [])
 
 
 # --- the similarity: only what the renter described in free words, only for the listings found ---
@@ -345,8 +351,10 @@ def test_with_no_free_text_the_similarity_is_not_asked(tmp_path, stats):
 
 
 def test_a_second_turn_starts_from_what_was_understood_and_the_first_request_stays_a_source(tmp_path, stats):
-    first = answer(about_renter=["עובדת מהבית"], **THREE_ROOMS)
-    second = answer(about_renter=["עובדת מהבית"], **THREE_ROOMS, must_have=["elevator"])
+    # The renter said what the budget covers, so the listing above the ceiling brings no question (stage e2).
+    said_vaad = dict(THREE_ROOMS, budget_includes="vaad")
+    first = answer(about_renter=["עובדת מהבית"], **said_vaad)
+    second = answer(about_renter=["עובדת מהבית"], **said_vaad, must_have=["elevator"])
     understander = FakeUnderstander(stats, first, second)
     explainer = FakeExplainer(stats, {"lift": "יש מעלית, והעלות מתחת לתקרה של 9,000."})
     listings = [make("lift", rent=8500, features={"elevator": "yes"}), make("stairs", rent=9500)]
@@ -440,16 +448,20 @@ def test_a_turn_that_was_not_understood_leaves_the_earlier_understanding_as_it_w
 # --- no listing, and an explanation that fails its check ---
 
 
-def test_no_listing_found_is_said_plainly_and_costs_one_request(tmp_path, stats):
+def test_no_listing_found_ends_in_a_question_to_the_renter_and_costs_one_request(tmp_path, stats):
+    # Until stage e2 this turn said only that nothing was found. Now it names what blocks (test_agent_e2.py).
     agent, _, explainer = simple_agent(tmp_path, stats, listings=[make("small", rooms=2)])
     shown = said(agent, "s1", REQUEST)
-    assert shown == ag.NO_RESULTS + "\n"
+    assert shown == rooms_question([make("small", rooms=2)]) + "\n"
+    assert shown.startswith(ag.NO_RESULTS)  # the question opens with the same plain sentence
     [record] = records(tmp_path)
     assert steps(record) == [
         ("understand_request", "model"), ("check_criteria", "guardrail"), ("search", "code"), ("route", "code"),
+        ("relax_or_narrow", "code"), ("ask_user", "interrupt"),
     ]
-    assert record["outcome"] == "no_results" and record["totals"]["model_requests"] == 1
+    assert record["outcome"] == "asked" and record["totals"]["model_requests"] == 1
     assert explainer.prompts == []
+    assert rt.needs_review(record)  # a search that found nothing stays marked (Noa, 2026-12-11)
 
 
 def test_an_explanation_that_fails_the_number_check_is_dropped_and_the_listings_are_still_shown(tmp_path, stats):
@@ -622,23 +634,28 @@ def test_the_real_models_retry_only_on_503_and_never_on_an_invalid_answer(monkey
         return "an answer"
 
     monkeypatch.setattr(llm_client, "generate_structured", fake_generate_structured)
-    understander, explainer, stats = ag.real_models()
+    understander, explainer, decider, stats = ag.real_models()
     assert stats is llm_client.stats
-    assert understander("p1") == "an answer" and explainer("p2") == "an answer"
+    assert understander("p1") == "an answer" and explainer("p2") == "an answer" and decider("p3") == "an answer"
     policy = {"retry_status_codes": frozenset({503}), "retry_invalid_output": False, "use_cache": True}
     assert calls == [
         ("p1", un.Understanding, {"max_attempts": ag.UNDERSTAND_MAX_ATTEMPTS, **policy}),
         ("p2", ex.Explanations, {"max_attempts": ag.EXPLAIN_MAX_ATTEMPTS, **policy}),
+        ("p3", rx.NextStep, {"max_attempts": ag.RELAX_MAX_ATTEMPTS, **policy}),
     ]
+
+
+def test_every_schema_sent_to_the_model_is_checked_with_the_sdk_before_a_run():
+    assert ag.MODEL_SCHEMAS == (un.Understanding, ex.Explanations, rx.NextStep)
 
 
 def test_a_fresh_run_sends_every_request_to_the_model_also_one_answered_before(monkeypatch):
     llm_client = pytest.importorskip("llm_client")
     options_seen = []
     monkeypatch.setattr(llm_client, "generate_structured", lambda prompt, schema, **options: options_seen.append(options))
-    understander, explainer, _ = ag.real_models(fresh=True)
-    understander("p1"), explainer("p2")
-    assert [options["use_cache"] for options in options_seen] == [False, False]
+    understander, explainer, decider, _ = ag.real_models(fresh=True)
+    understander("p1"), explainer("p2"), decider("p3")
+    assert [options["use_cache"] for options in options_seen] == [False, False, False]
 
 
 def test_every_turn_carries_the_run_manifest_the_agent_was_given(tmp_path, stats):
@@ -677,6 +694,7 @@ def test_the_manifest_of_an_agent_run_names_the_model_the_prompts_the_data_and_t
     assert configuration["fresh"] is True
     assert configuration["understand_prompt_version"] == un.UNDERSTAND_PROMPT_VERSION
     assert configuration["explainer_prompt_version"] == ex.EXPLAINER_PROMPT_VERSION
+    assert configuration["relax_prompt_version"] == rx.RELAX_PROMPT_VERSION
     assert configuration["similarity_variant"] == embeddings.DEFAULT_VARIANT
     assert configuration["similarity_weight"] == search.SIMILARITY_WEIGHT
     assert configuration["neutral_query"] is None  # the agent searches without the subtraction

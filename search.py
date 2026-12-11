@@ -14,6 +14,10 @@ list, after the listings that meet every requirement for sure, with the names of
 The ceiling is compared with the total monthly cost (costs.total_monthly_cost on the merged costs),
 not with the rent. An incomplete total is a lower bound: above the ceiling it is "no", under it
 it is "unknown", because the missing charge may push it over.
+
+Which costs that total holds follows what the renter said the budget covers (Criteria.budget_includes,
+BUDGET_COVERS; Noa, 2026-12-12). When the renter did not say, the vaad is counted and the arnona is
+not, as before. Parking and the broker fee are counted in every case: the renter is not asked about them.
 """
 
 from dataclasses import dataclass
@@ -34,6 +38,22 @@ Similarity = Callable[[list[str]], dict[str, float]]
 # How much the similarity counts in the rank score, against the rules score. Our decision, no source;
 # to be set on the development set (design section 9, "לפי מה מדרגים").
 SIMILARITY_WEIGHT = 0.5
+
+# What the renter said the budget covers -> the costs to add to the default total, and the costs to
+# leave out of it (the two arguments of costs.total_monthly_cost). By default the vaad is in the
+# total and the arnona is not, so None and "vaad" change nothing.
+BUDGET_COVERS = {
+    None: ((), ()),
+    "vaad": ((), ()),
+    "rent_only": ((), ("vaad",)),
+    "arnona": (("arnona",), ("vaad",)),
+    "vaad_and_arnona": (("arnona",), ()),
+}
+
+
+def budget_costs(criteria: Criteria) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The costs to add to the total and the costs to leave out of it, for this renter's budget."""
+    return BUDGET_COVERS[criteria.budget_includes]
 
 
 def _yes_if(condition: bool) -> str:
@@ -119,6 +139,7 @@ class FunnelRow:
     remaining: int  # listings that meet every requirement up to this one, for sure
     remaining_unknown: int  # not ruled out up to this one, but leaving something open
     added_without_it: int  # listings that only this requirement rules out: what dropping it would add
+    removed_alone: int  # listings of the whole pool that this requirement rules out, whatever the others say
 
 
 @dataclass
@@ -153,13 +174,13 @@ def search(
     if not 0 <= similarity_weight <= 1:
         raise ValueError(f"similarity_weight must be between 0 and 1, got {similarity_weight}")
     checks = requirements(criteria)
-    also_include = ("arnona",) if criteria.budget_includes_arnona else ()
+    also_include, exclude = budget_costs(criteria)
     active = [listing for listing in listings if listing.publication.status == "active"]
 
     found = []
     all_answers = []  # for every active listing: its answer to every requirement, in order
     for listing in active:
-        breakdown = total_monthly_cost(listing.costs, also_include)
+        breakdown = total_monthly_cost(listing.costs, also_include, exclude)
         answers = [check(listing, breakdown) for _, check in checks]
         all_answers.append(answers)
         if NO in answers:
@@ -183,6 +204,7 @@ def search(
                 added_without_it=sum(
                     answers[i] == NO and NO not in answers[:i] + answers[i + 1 :] for answers in all_answers
                 ),
+                removed_alone=sum(answers[i] == NO for answers in all_answers),
             )
         )
     return SearchResult(pool=len(active), found=found, funnel=funnel)

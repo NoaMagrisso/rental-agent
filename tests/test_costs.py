@@ -190,6 +190,41 @@ def test_unknown_arnona_is_never_added_even_when_requested():
     assert result.lines["arnona"].note == c.NOTE_UNKNOWN
 
 
+# --- a cost the renter's budget does not cover (Noa, 2026-12-12: budget_includes) ---
+
+
+def test_a_cost_the_budget_does_not_cover_is_shown_and_not_added():
+    result = total_monthly_cost(make_costs(vaad=item("extra", amount=300)), exclude=("vaad",))
+    assert result.total == 8000
+    assert result.lines["vaad"].monthly == 300
+    assert result.lines["vaad"].added_to_total == 0
+    assert result.lines["vaad"].note == c.NOTE_SHOWN_SEPARATELY
+
+
+def test_a_cost_left_out_of_the_total_never_makes_it_incomplete():
+    # A vague vaad makes the total a lower bound only when the vaad is counted in it.
+    vague = make_costs(vaad=item("extra", wording="ועד בית צנוע"))
+    assert total_monthly_cost(vague).complete is False
+    left_out = total_monthly_cost(vague, exclude=("vaad",))
+    assert left_out.complete is True and left_out.missing == []
+    assert left_out.lines["vaad"].note == c.NOTE_AMOUNT_MISSING  # the line still says the amount is not written
+
+
+def test_leaving_out_one_cost_leaves_the_others_in_the_total():
+    listing = make_costs(rent_monthly=12000, vaad=item("extra", amount=180), broker_fee=item("extra"))
+    assert total_monthly_cost(listing, exclude=("vaad",)).total == 13000  # the rent and the broker fee
+
+
+def test_a_cost_cannot_be_both_added_and_left_out():
+    with pytest.raises(ValueError, match="both"):
+        total_monthly_cost(make_costs(), also_include=("arnona",), exclude=("arnona",))
+
+
+def test_an_unknown_cost_name_to_leave_out_is_rejected():
+    with pytest.raises(ValueError, match="unknown cost name"):
+        total_monthly_cost(make_costs(), exclude=("electricity",))
+
+
 # --- everything together, and edge cases ---
 
 

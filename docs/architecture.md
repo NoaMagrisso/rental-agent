@@ -1,16 +1,18 @@
 # Architecture
 
-Four diagrams of the apartment-search agent, as of 2026-12-11: two overviews first, then two detailed diagrams.
+Four diagrams of the apartment-search agent, as of 2026-12-12: two overviews first, then two detailed diagrams.
 
-- **The two overviews** are written by hand, to be read in ten seconds. Unit tests check that they name every node of the real graph, the planned steps and the caps of the agent. No test checks how they are drawn.
+- **The two overviews** are written by hand, to be read in ten seconds. Unit tests check that they name every node of the real graph, which steps are the model and which are code, and the caps of the agent. No test checks how they are drawn.
 - **Diagram 1, the agent flow,** is drawn from the real LangGraph graph of `agent.py` by `architecture_diagram.py`. A unit test fails when it no longer matches the graph.
 - **Diagram 2, data, tools and guardrails,** is written by hand. No test checks it.
 
-What is built today is stage e1: a fixed pipeline. Everything marked **planned** is not in the code.
+What is built today is stage e2: the fixed pipeline of e1 inside a small bounded loop, with a question to the renter and a relaxation step. It was built and tested with fake models only: no request was sent to a real model at stage e2. Everything marked **planned** is not in the code.
+
+Overview 1 and the block of diagram 1 were rewritten on 2026-12-12 and were not looked at as drawn diagrams yet: only their text was checked, by the unit tests.
 
 ## Overview 1. The agent flow
 
-One turn, from the renter's message to the cards. Details below: [1. The agent flow](#1-the-agent-flow).
+One turn, from the renter's message to the cards, or to a question. Details below: [1. The agent flow](#1-the-agent-flow).
 
 ```mermaid
 flowchart TD
@@ -18,39 +20,39 @@ flowchart TD
 	understand("understand<br/>1 model request"):::model
 	check_criteria("check_criteria<br/>validates, no repair"):::code
 	stop("stop with message<br/>place not in data"):::code
-	route_ask("route<br/>e2: ask or go on"):::planned
-	ask_user("ask_user<br/>interrupt"):::planned
 	search("search<br/>filters, rules, embeddings"):::code
-	route_relax("route<br/>e2: relax or narrow"):::planned
-	relax_or_narrow("relax_or_narrow<br/>model decision"):::planned
+	route("route<br/>go on, ask, or nothing found / too many"):::code
+	ask_user("ask_user<br/>interrupt, the question is built in code"):::code
+	relax_or_narrow("relax_or_narrow<br/>model: relax one feature, or ask"):::model
 	explain("explain<br/>code reasons + one model sentence"):::model
 	results_only("results only<br/>number check failed"):::code
 	cards(["Cards to renter"]):::io
+	question(["Question to renter"]):::io
 
-	message --> understand --> check_criteria --> route_ask --> search --> route_relax --> explain --> cards
+	message --> understand --> check_criteria --> search --> route --> explain --> cards
 	check_criteria --> stop
-	route_ask -.-> ask_user
-	ask_user -.-> understand
-	route_relax -.-> relax_or_narrow
-	relax_or_narrow -.-> search
+	route --> ask_user
+	route --> relax_or_narrow
+	relax_or_narrow --> search
+	relax_or_narrow --> ask_user
+	relax_or_narrow --> explain
+	ask_user --> question
+	question -->|"the answer is a new turn"| understand
 	explain --> results_only
 
 	subgraph legend["Legend"]
 		legend_model("Model request"):::model
 		legend_code("Code step"):::code
-		legend_planned("Planned in e2"):::planned
 	end
 	cards ~~~ legend_model
 	cards ~~~ legend_code
-	cards ~~~ legend_planned
 
 	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
 	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
-	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
 	classDef io fill:#f5f5f5,stroke:#9e9e9e,color:#1a1a1a
 ```
 
-The overview shows steps, not graph nodes. In the code today (stage e1) `check_criteria` runs inside the node `understand`, and there is one `route`, after `search`, which always goes on. The dashed boxes are planned for e2.
+The overview shows steps, not graph nodes: in the code `check_criteria` runs inside the node `understand`. There is one `route`, after `search`, and it is plain code. `relax_or_narrow` sends a model request only when nothing was found and a feature can be relaxed; when too many listings were found, code adds a narrowing question to the cards.
 
 ## Overview 2. Data, tools and guardrails
 
@@ -73,7 +75,7 @@ flowchart TB
 			runs["runs/ log<br/>JSONL + manifest"]:::io
 			listings ~~~ index ~~~ runs
 		end
-		agent("LangGraph agent<br/>e1 built, e2 planned<br/>typed state, checkpointer"):::io
+		agent("LangGraph agent<br/>e1 and e2 built<br/>typed state, checkpointer"):::io
 		subgraph mcp_server["Own MCP server [planned]"]
 			direction TB
 			search_listings("search_listings<br/>filters + ranking"):::code
@@ -110,7 +112,7 @@ flowchart TB
 	style zoom_margin fill:none,stroke:none
 ```
 
-Same three styles as in overview 1. The MCP server is not built: today the agent calls `search.py` and `costs.py` directly, and no tool writes anything. Blue is code that exists, dashed is planned.
+The styles of overview 1, and a dashed one for what is planned. The MCP server is not built: today the agent calls `search.py` and `costs.py` directly, and no tool writes anything. Blue is code that exists, dashed is planned.
 
 ## Legend
 
@@ -130,7 +132,7 @@ flowchart LR
 
 ## 1. The agent flow
 
-One turn of a conversation: the renter writes a message, and the agent answers with up to three listings.
+One turn of a conversation: the renter writes a message, and the agent answers with up to three listings, or with a question.
 
 <!-- agent-flow: written by architecture_diagram.py from the graph of agent.py. Do not edit by hand. -->
 ```mermaid
@@ -144,10 +146,18 @@ graph TD;
 	understand(understand)
 	search(search)
 	route(route)
+	ask_user(ask_user)
+	relax_or_narrow(relax_or_narrow)
 	explain(explain)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> understand;
+	ask_user --> understand;
+	relax_or_narrow -. &nbsp;ask&nbsp; .-> ask_user;
+	relax_or_narrow -. &nbsp;continue&nbsp; .-> explain;
+	relax_or_narrow -. &nbsp;relax&nbsp; .-> search;
+	route -. &nbsp;ask&nbsp; .-> ask_user;
 	route -. &nbsp;continue&nbsp; .-> explain;
+	route -.-> relax_or_narrow;
 	search --> route;
 	understand --> search;
 	explain --> __end__;
@@ -158,44 +168,42 @@ graph TD;
 	%% The label of every node: is the step the model or code.
 	understand("understand [model]<br/>then check_criteria [code]")
 	search("search [code]<br/>hard requirements, rules score, similarity")
-	route("route [code]<br/>e1: always continue<br/>planned in e2: a model decision")
+	route("route [code]<br/>go on, ask the renter,<br/>or nothing found / too many")
+	ask_user("ask_user [code, an interrupt]<br/>a question built in code;<br/>the renter's answer is a new turn")
+	relax_or_narrow("relax_or_narrow [model + code]<br/>nothing found: the model relaxes one feature<br/>of a closed list, or asks<br/>too many: code asks to narrow")
 	explain("explain [model + code]<br/>the model adds one sentence per listing<br/>code checks every number in it")
-	%% Side exits. They are in the code, and are not edges of the graph.
+	%% Ways a turn ends. They are in the code, and are not edges of the graph.
 	place_not_in_data(["place_not_in_data<br/>no search, the place is named to the renter"])
+	asked(["asked<br/>the turn ends with the question,<br/>and the graph waits at ask_user"])
 	without_sentence(["answered, without the sentence of the model<br/>the cards and the reasons built in code are shown"])
 	understand -.->|"a place that is not in the data"| place_not_in_data;
+	ask_user -.->|"the interrupt"| asked;
 	explain -.->|"the number check fails, the model fails,<br/>or a cap is reached"| without_sentence;
-	%% Planned, stage e2. Not in the code.
-	ask_user("ask_user [planned]<br/>interrupt: a question to the renter")
-	relax_or_narrow("relax_or_narrow [planned, model]<br/>relax one requirement, or ask the renter to narrow")
-	route -.->|"planned: needed information is missing"| ask_user;
-	ask_user -.->|"planned: the renter answers"| understand;
-	route -.->|"planned: zero or too many listings"| relax_or_narrow;
-	relax_or_narrow -.->|"planned"| search;
 	classDef model fill:#ffe0b2,stroke:#e65100,color:#1a1a1a
 	classDef code fill:#e3f2fd,stroke:#1565c0,color:#1a1a1a
-	classDef planned fill:#ffffff,stroke:#757575,color:#424242,stroke-dasharray: 5 5
 	classDef outcome fill:#eeeeee,stroke:#616161,color:#1a1a1a
-	class understand,explain model
-	class search,route code
-	class place_not_in_data,without_sentence outcome
-	class ask_user,relax_or_narrow planned
+	class understand,relax_or_narrow,explain model
+	class search,route,ask_user code
+	class place_not_in_data,asked,without_sentence outcome
 ```
 <!-- agent-flow: end -->
 
 How to read it:
 
-- **The first part of the diagram is what LangGraph draws** for the compiled graph (`get_graph().draw_mermaid()`), not edited: the four nodes and their edges. A solid arrow is a fixed edge. The dotted arrow `continue` is the one conditional edge of the graph: it leaves `route`.
-- **The rest is an overlay written by hand** in `architecture_diagram.py`: the labels, the two side exits and the two planned steps. All its arrows are dotted and labelled.
-- **Model or code.** `understand` and `explain` each send one request to the language model. `search` and `route` are code. The model never filters and never ranks.
-- **`check_criteria` is not a node.** It is a step inside the node `understand`, logged on its own: code checks the model's answer (a place that is not in the data, a date that does not exist, a range upside down) before anything is searched. In the same way `check_explanation`, the number check, is a step inside `explain`.
-- **`route` is an empty router in e1.** It always answers `continue` and sends no request. In e2 a model decision takes its place.
-- **The side exits are in the code, not in the graph.** When a turn is stopped, the remaining nodes still run and do nothing, so LangGraph draws no edge for it.
+- **The first part of the diagram is what LangGraph draws** for the compiled graph (`get_graph().draw_mermaid()`), not edited: the six nodes and their edges. A solid arrow is a fixed edge. A dotted arrow from `route` or from `relax_or_narrow` is a conditional edge: these two nodes are the decision points of the graph, and the label is the decision.
+- **The rest is an overlay written by hand** in `architecture_diagram.py`: the labels, and three ways a turn ends that are not edges of the graph. All its arrows are dotted and labelled.
+- **Model or code.** `understand`, `relax_or_narrow` and `explain` send a request to the language model: one each. `search`, `route` and `ask_user` are code. The model never filters and never ranks, and it never words a question to the renter.
+- **`check_criteria` is not a node.** It is a step inside the node `understand`, logged on its own: code checks the model's answer (a place that is not in the data, a date that does not exist, a range upside down) before anything is searched. In the same way `check_explanation`, the number check, is a step inside `explain`, and `check_decision` is a step inside `relax_or_narrow`.
+- **`route` is plain code.** It reads what the model reported in `understand` and what the search counted, and decides: `continue` to the explanation; `ask`, when the renter gave a budget without saying what it covers, or named a feature without saying whether it is required, and the answer can add a listing; or `relax_or_narrow`, when nothing was found or more than 10 listings meet every requirement.
+- **`ask_user` is a LangGraph interrupt.** The graph stops there and the turn ends with the question, which is built in code (`questions.py`). The renter's next message resumes the graph from `ask_user` and goes to `understand`, with the question next to it. That message is a new turn, with caps of its own.
+- **`relax_or_narrow` has two cases.** Nothing found: code offers the model the required features of a closed list (parking, balcony, elevator, storage, air conditioning), and the model relaxes one of them for this answer only (`relax`, back to `search`) or chooses to ask (`ask`). With nothing to offer, or when relaxing everything would still find nothing, code asks without a model request. Too many: code adds a narrowing question to the first three listings (`continue`), with no model request. A budget, a place, a number of rooms, a date or a term of the rental is never relaxed by the agent.
+- **The loop is bounded by the caps only:** 8 steps and 4 model requests per turn. One relaxation fits; after a second one the listings are shown without the model's sentence.
+- **Ways a turn ends that are in the code, not in the graph.** When a turn is stopped, the remaining nodes still run and do nothing, so LangGraph draws no edge for it.
   - `place_not_in_data`: the renter named a place the data does not have. Nothing is searched, and the renter is told which place.
+  - `asked`: the interrupt of `ask_user`. The answer is the question alone.
   - Results without the model's sentence: when the number check rejects the model's answer, the model request fails, or a cap is reached before the explanation. The listings are still shown, with the card and the reasons that code builds.
-- **Not drawn:** three more ways a turn ends: `not_understood` (the model's answer could not be used), `no_results`, and `limit_reached` (a cap stopped the turn before the search).
-- **After the graph ends,** code builds the answer: the card of each listing, why it is in the list, and what it leaves open (`agent.build_answer`, `explain.cards`).
-- **Planned, stage e2** (design 9.4): `ask_user` stops the turn with a question to the renter (a LangGraph interrupt) and goes back to `understand` with the answer. `relax_or_narrow` is a model decision when the search finds nothing or too much, and goes back to `search`.
+- **Not drawn:** three more ways a turn ends: `not_understood` (the model's answer could not be used), `no_results` (nothing was found and a cap stopped the turn before a question, or the renter gave no requirement at all), and `limit_reached` (a cap stopped the turn before the search).
+- **After the graph ends,** code builds the answer: the card of each listing, why it is in the list, what it leaves open, and which requirement was relaxed (`agent.build_answer`, `explain.cards`).
 
 To write the diagram again after the graph changes (no model, no network):
 
@@ -207,7 +215,7 @@ python -m pytest tests/test_architecture_diagram.py
 
 ## 2. Data, tools and guardrails
 
-Left to right: the local files the agent reads, the four steps of the agent, and what a turn reaches. Each guardrail is a hexagon, next to what it guards.
+Left to right: the local files the agent reads, the four steps of the pipeline, and what a turn reaches. Each guardrail is a hexagon, next to what it guards. The two steps of the loop of stage e2 (`ask_user`, `relax_or_narrow`) are in diagram 1 and are not drawn here.
 
 ```mermaid
 ---
@@ -233,7 +241,7 @@ flowchart LR
 		index[("index/*.npy<br/>sentence embeddings")]
 	end
 
-	subgraph agent["LangGraph agent, stage e1"]
+	subgraph agent["LangGraph agent, the pipeline"]
 		understand("understand<br/>[model]"):::model
 		search("search<br/>[code]"):::code
 		route("route<br/>[code]"):::code
@@ -277,7 +285,7 @@ flowchart LR
 How to read it:
 
 - **The lines.** A solid arrow is something the code does today. A dotted arrow is planned. A plain line, with no arrowhead, ties a guardrail to what it guards.
-- **Everything is local except the language model.** The agent reads `ingested/seed-2126-text-v1/listings.json` (200 synthetic listings, their costs merged at ingest) and `index/seed-2126-text-v1/*.npy` (sentence embeddings of multilingual-e5-base, which runs on the CPU from a local copy). The only thing that leaves the machine is a request to the language model (gemini-3.5-flash-lite, free tier, through `llm_client.py`): two in an ordinary turn, one from `understand` and one from `explain`.
+- **Everything is local except the language model.** The agent reads `ingested/seed-2126-text-v1/listings.json` (200 synthetic listings, their costs merged at ingest) and `index/seed-2126-text-v1/*.npy` (sentence embeddings of multilingual-e5-base, which runs on the CPU from a local copy). The only thing that leaves the machine is a request to the language model (gemini-3.5-flash-lite, free tier, through `llm_client.py`): two in an ordinary turn, one from `understand` and one from `explain`. A turn that relaxes a feature sends a third, from `relax_or_narrow` (not drawn), through the same caps; a turn that ends in a question sends one.
 - **The run log** is `runs/agent-runs.jsonl`: one JSON line per turn, with every step of the turn. The arrow leaves `explain`, the last step, because the line is written when the turn ends.
 - **The request caps** (guardrail 4 of design 9.3) are code, and every request passes them: a model step starts only if all its attempts fit under the cap of the turn (4 requests, 8 steps) and the cap of the day (100 requests). A turn that reaches a cap stops and says so.
 - **The number check** (guardrail 2) is code, inside the step `explain`: every number in the model's sentence must match a field of the same listing, a value the cost code computed, a cost the extractor read from the listing's text, or a number the renter wrote. If one number has no source, no sentence of the model is shown for any listing. It checks numbers, not claims made in words.

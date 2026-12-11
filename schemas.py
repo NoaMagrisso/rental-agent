@@ -239,6 +239,10 @@ FeatureName = Literal[
 ]
 
 
+# What the renter said the budget covers, next to the rent (Noa, 2026-12-12). The rules are in search.BUDGET_COVERS.
+BudgetIncludes = Literal["rent_only", "vaad", "arnona", "vaad_and_arnona"]
+
+
 class Criteria(BaseModel):
     """What the renter asked for, as the search reads it (search.py).
 
@@ -253,7 +257,9 @@ class Criteria(BaseModel):
     rooms_max: Optional[float] = None
     # The ceiling is compared with the total monthly cost (FR-1), not with the rent.
     max_total_monthly: Optional[int] = None
-    budget_includes_arnona: bool = False  # the renter said the budget covers arnona too
+    # What the renter said the budget covers. None = the renter did not say: the vaad is counted and the
+    # arnona is not, as before this field existed (FR-1).
+    budget_includes: Optional[BudgetIncludes] = None
     min_area_sqm: Optional[int] = None
     entry_by: Optional[date] = None  # the renter must be able to move in on or before this date
     must_have: list[FeatureName] = []

@@ -42,6 +42,8 @@ Read `docs/data-generation-rules.md` before touching the generator, the writer p
 - What must be correct is done in code, with unit tests. What needs language understanding is done by the LLM.
 - The model reports only what the listing says. Every assumption lives in code (`COST_RULES` in `costs.py`), has a test, and is shown to the renter as an estimate.
 - Unknown stays unknown. Never guess, in code or in a prompt.
+- The model never words a question to the renter. Questions are built in code (`questions.py`), and code decides when one is asked.
+- The agent relaxes on its own only a feature of the closed list (`relax.RELAXABLE`), for one answer, marked on the card and never saved. A budget, a place, rooms, a date or a term of the rental changes only through a question to the renter (Noa, 2026-12-12).
 - Do not put examples from the test listings into a prompt. Prompt rules are general.
 - A change to the schema is a change to the model's input. Measure it like a prompt change.
 - Change one thing between two model runs, so a change in the score has one possible cause.
@@ -61,7 +63,7 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 
 - `python generate_text_corpus.py` calls the model (one request per batch of 5, plus retries). Never run it without Noa's explicit approval for that run, with the count and the tag she approved.
 - `python step3a_cost_extraction.py` calls the model (200 requests, one per listing of `corpus/seed-2126-text-v1/`). Never run it without Noa's explicit approval. Up to 3 attempts per listing, a retry only on 503, any other error stops the run, a hard cap of 350 requests across resumes (`cache/step3a-extractor-<version>-progress.json`). A resume is part of the same approved run.
-- `python agent.py` calls the model: the agent, stage e1 (`--say "<message>"`, repeated for the turns of one conversation, or typed messages). Never run it without Noa's explicit approval for that run, with the number of turns she approved. An ordinary turn is 2 requests (understand, explain). Caps, in code: 4 requests and 8 steps per turn, 100 requests per day by our own counter (`cache/agent-daily-requests.json`, local date, the agent only); up to 2 attempts per model step, a retry only on 503. `--fresh` is for a measurement run: every request goes to the model, no cached answer. The run log goes to `runs/agent-runs.jsonl` (`--log runs/<name>.jsonl` for a file of its own): outside git, not under `results/`; Noa picks what to commit (her decision, 2026-12-11). Every line holds the run manifest of the run (`run_manifest.py`).
+- `python agent.py` calls the model: the agent, stage e2 (`--say "<message>"`, repeated for the turns of one conversation, or typed messages). Never run it without Noa's explicit approval for that run, with the number of turns she approved. An ordinary turn is 2 requests (understand, explain); a turn that ends in a question to the renter is 1, and a turn that relaxes a feature is 3 (understand, decide, explain). A message after a question is the renter's answer: a new turn, with caps of its own. Caps, in code: 4 requests and 8 steps per turn, 100 requests per day by our own counter (`cache/agent-daily-requests.json`, local date, the agent only); up to 2 attempts per model step, a retry only on 503. `--fresh` is for a measurement run: every request goes to the model, no cached answer. The run log goes to `runs/agent-runs.jsonl` (`--log runs/<name>.jsonl` for a file of its own): outside git, not under `results/`; Noa picks what to commit (her decision, 2026-12-11). Every line holds the run manifest of the run (`run_manifest.py`).
 - `python fetch_streets.py` goes to the network (Overpass API). Never run it without Noa's explicit approval for that run.
 - The free tier allows 15 requests per minute and 500 per day. One test run is 10 model calls. Ask before running the model test more than once.
 - A 503 from the provider is a temporary overload, not a bug. The client retries up to 5 times.
@@ -73,6 +75,7 @@ python generate_corpus.py --seed 2126 --count 200    saves a corpus to corpus/se
 - Bump `MERGE_RULES_VERSION` (in `merge_costs.py`) by hand whenever a merge rule changes, and run `ingest.py` again.
 - Bump `EXPLAINER_PROMPT_VERSION` (in `explain.py`) by hand whenever `PROMPT_RULES`, the layout of `build_prompt`, `fact_lines` or `Explanations` changes.
 - Bump `UNDERSTAND_PROMPT_VERSION` (in `understand.py`) by hand whenever `PROMPT_RULES`, the layout of `build_prompt` or `Understanding` (`RequestCriteria`, `RenterProfile`) changes.
+- Bump `RELAX_PROMPT_VERSION` (in `relax.py`) by hand whenever its `PROMPT_RULES`, the layout of `build_prompt` or `NextStep` changes.
 - Bump `GENERATOR_VERSION` (in `generator.py`) by hand whenever a change can change a listing for the same seed: the order of the draws, a rule, an rng.
 - `generate_corpus.py` refuses to write into a corpus directory that holds files. Use `--overwrite` only with Noa's approval: a saved corpus is a committed, measured state.
 

@@ -66,7 +66,7 @@ from costs import (
 from answer import Card
 from run_log import RunLog, usage_between
 from schemas import Criteria
-from search import Found, requirements
+from search import Found, feature_value, requirements
 from text_common import CITY_NAMES, FEATURE_NAMES, REQUIREMENT_NAMES, numbers_in
 
 # Bump by hand whenever PROMPT_RULES, the layout of build_prompt, fact_lines or Explanations changes.
@@ -155,6 +155,16 @@ PREFERENCES_MET = "העדפות שמתקיימות"
 BUDGET_OPEN = "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב)"
 ENTRY_NOT_WRITTEN = f"תאריך הכניסה ({NOT_WRITTEN})"
 ENTRY_LATER_BUT_FLEXIBLE = "תאריך הכניסה (מאוחר מהתאריך שהתבקש, והמודעה אומרת שהתאריך גמיש)"
+# What the renter said the budget covers (Criteria.budget_includes), added to the reason of the budget so
+# the renter sees what was compared with it. Nothing is added when the renter did not say (stage e2).
+BUDGET_COVERS_WORDS = {
+    "rent_only": "התקציב בלי ועד בית ובלי ארנונה",
+    "vaad": "התקציב כולל ועד בית, בלי ארנונה",
+    "arnona": "התקציב כולל ארנונה, בלי ועד בית",
+    "vaad_and_arnona": "התקציב כולל ועד בית וארנונה",
+}
+# A requirement the agent relaxed for this answer (relaxed_lines): what the listing says about it.
+RELAXED_VALUES = {"yes": "יש", "no": "אין", "unknown": NOT_WRITTEN}
 
 # A note for this renter (attention_lines). The profile is short free phrases the model reported in the
 # renter's own words (understand.RenterProfile), with no field for a pet, so code looks in each phrase
@@ -318,9 +328,10 @@ def reason(name: str, item: Found, criteria: Criteria) -> Optional[str]:
             asked = f"לא יותר מ-{high:g} {AS_ASKED}"
         return f"{_rooms(listing.details.rooms)}, {asked}"
     if name == "max_total_monthly":
+        covers = BUDGET_COVERS_WORDS.get(criteria.budget_includes)
         return (
             f"העלות החודשית הכוללת, {_money(item.breakdown.total)}, "
-            f"בתוך התקציב של {_money(criteria.max_total_monthly)}"
+            f"בתוך התקציב של {_money(criteria.max_total_monthly)}" + (f" ({covers})" if covers else "")
         )
     if name == "min_area_sqm":
         return f'{listing.details.area_sqm} מ"ר, לפחות {criteria.min_area_sqm} מ"ר {AS_ASKED}'
@@ -362,6 +373,14 @@ def open_requirement(name: str, item: Found) -> str:
 def open_lines(item: Found) -> list[str]:
     """The hard requirements the listing leaves open, each with its reason, in the order of the search."""
     return [open_requirement(name, item) for name in item.unknown]
+
+
+def relaxed_lines(item: Found, relaxed: list[str]) -> list[str]:
+    """The requirements the agent relaxed for this answer (stage e2), each with what this listing says about it.
+
+    In the order they were relaxed. The listing is in the list although it may not have them.
+    """
+    return [f"{REQUIREMENT_NAMES[name]} ({RELAXED_VALUES[feature_value(item.listing, name)]})" for name in relaxed]
 
 
 # --- a note for this renter: what they told about themselves against a term of the listing ---
@@ -570,12 +589,14 @@ def explain(request: str, found: list[Found], explainer: Explainer, run: RunLog,
     return Explained(selected, {listing_id: texts[listing_id] for listing_id in listing_ids if texts[listing_id]}, [])
 
 
-def cards(explained: Explained, criteria: Criteria, about_renter: list[str]) -> list[Card]:
+def cards(explained: Explained, criteria: Criteria, about_renter: list[str], relaxed: list[str] = ()) -> list[Card]:
     """Everything the renter is shown about each selected listing, as data (answer.Card).
 
     All of it is built in code, from the listing and from what the search decided, except from_text:
     the model's sentence, which is here only when the whole answer passed the check.
-    about_renter is the renter's profile (understand.RenterProfile), read only for the notes.
+    criteria is what the search ran with. about_renter is the renter's profile
+    (understand.RenterProfile), read only for the notes. relaxed is the features the agent relaxed
+    for this answer (stage e2): each card says what its listing says about them.
     """
     return [
         Card(
@@ -583,6 +604,7 @@ def cards(explained: Explained, criteria: Criteria, about_renter: list[str]) -> 
             lines=card_lines(item),
             meets=reason_lines(item, criteria),
             open=open_lines(item),
+            relaxed=relaxed_lines(item, list(relaxed)),
             attention=attention_lines(item, about_renter),
             from_text=explained.explanations.get(item.listing.listing_id),
         )

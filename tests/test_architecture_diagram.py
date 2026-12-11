@@ -24,7 +24,7 @@ class FakeGraph:
         return self._drawing
 
 
-REAL_NODES = ("understand", "search", "route", "explain")
+REAL_NODES = ("understand", "search", "route", "ask_user", "relax_or_narrow", "explain")
 
 
 # --- the diagram: what LangGraph draws, then the overlay ---
@@ -50,25 +50,33 @@ def test_every_node_of_the_graph_is_labelled_as_model_or_code():
     assert 'search("search [code]' in overlay
     assert 'route("route [code]' in overlay
     assert 'explain("explain [model + code]' in overlay
-    assert "class understand,explain model" in overlay and "class search,route code" in overlay
+    assert 'ask_user("ask_user [code, an interrupt]' in overlay
+    assert 'relax_or_narrow("relax_or_narrow [model + code]' in overlay
+    assert "class understand,relax_or_narrow,explain model" in overlay
+    assert "class search,route,ask_user code" in overlay
 
 
-def test_the_two_steps_of_e2_are_drawn_as_planned_with_their_loops_back():
+def test_the_two_steps_of_e2_are_drawn_by_langgraph_with_their_loops_back_and_nothing_is_planned():
+    # Until 2026-12-12 the overlay drew them by hand as "planned". Now they are nodes of the graph.
+    graph = ad.agent_graph()
+    drawn, diagram = graph.draw_mermaid(), ad.agent_flow_mermaid(graph)
+    lines = [line.strip() for line in drawn.splitlines()]
+    assert "ask_user --> understand;" in lines  # the renter's answer is understood like any message
+    assert any(line.startswith("relax_or_narrow -.") and line.endswith("search;") for line in lines)  # the loop
+    assert any(line.startswith("route -.") and line.endswith("ask_user;") for line in lines)
+    assert any(line.startswith("route -.") and line.endswith("relax_or_narrow;") for line in lines)
+    assert "planned" not in diagram
+
+
+def test_the_three_ways_a_turn_ends_outside_the_graph_are_drawn():
     overlay = ad.agent_flow_mermaid(ad.agent_graph()).split(ad.OVERLAY_STARTS)[1]
-    assert 'ask_user("ask_user [planned]' in overlay and 'relax_or_narrow("relax_or_narrow [planned' in overlay
-    assert "class ask_user,relax_or_narrow planned" in overlay
-    for edge in ("route -.->", "ask_user -.->", "relax_or_narrow -.->"):
-        [line] = [line for line in overlay.splitlines() if line.strip().startswith(edge) and "planned" in line][:1]
-    assert any(line.strip().startswith("ask_user -.->") and line.rstrip().endswith("understand;") for line in overlay.splitlines())
-    assert any(line.strip().startswith("relax_or_narrow -.->") and line.rstrip().endswith("search;") for line in overlay.splitlines())
-
-
-def test_the_two_side_exits_are_drawn_and_are_not_planned():
-    overlay = ad.agent_flow_mermaid(ad.agent_graph()).split(ad.OVERLAY_STARTS)[1]
-    exits = [line for line in overlay.splitlines() if line.rstrip().endswith(("place_not_in_data;", "without_sentence;"))]
-    assert len(exits) == 2 and all("planned" not in line for line in exits)
-    assert exits[0].strip().startswith("understand -.->") and exits[1].strip().startswith("explain -.->")
-    assert "class place_not_in_data,without_sentence outcome" in overlay
+    exits = [
+        line.strip() for line in overlay.splitlines()
+        if line.rstrip().endswith(("place_not_in_data;", "asked;", "without_sentence;"))
+    ]
+    assert [line.split(" ")[0] for line in exits] == ["understand", "ask_user", "explain"]
+    assert all(line.split(" ")[1].startswith("-.->") for line in exits)
+    assert "class place_not_in_data,asked,without_sentence outcome" in overlay
 
 
 def test_the_outcome_drawn_for_a_place_outside_the_data_is_the_word_the_agent_logs():
@@ -76,6 +84,15 @@ def test_the_outcome_drawn_for_a_place_outside_the_data_is_the_word_the_agent_lo
 
     assert ag.PLACE_OUTSIDE_THE_DATA == "place_not_in_data"
     assert f'place_not_in_data(["{ag.PLACE_OUTSIDE_THE_DATA}<br/>' in ad.agent_flow_mermaid(ad.agent_graph())
+
+
+def test_the_outcome_drawn_for_a_question_is_the_word_the_agent_logs():
+    import agent as ag
+    from datetime import date
+
+    turn = ag.Turn(run=None, budget=None, today=date(2026, 12, 12), question={"kind": "budget_includes"})
+    assert ag.outcome_of(turn) == "asked"
+    assert 'asked(["asked<br/>' in ad.agent_flow_mermaid(ad.agent_graph())
 
 
 # --- a graph that changed must be noticed, not drawn wrong ---
@@ -88,13 +105,7 @@ def test_a_new_node_of_the_graph_with_no_label_is_an_error():
 
 def test_a_label_for_a_node_the_graph_no_longer_has_is_an_error():
     with pytest.raises(ValueError, match="not in the graph.*route"):
-        ad.agent_flow_mermaid(FakeGraph(("understand", "search", "explain")))
-
-
-def test_a_planned_step_that_is_now_in_the_graph_is_an_error():
-    # When e2 adds ask_user to the code, the overlay must stop calling it planned.
-    with pytest.raises(ValueError, match="no longer planned.*ask_user"):
-        ad.agent_flow_mermaid(FakeGraph((*REAL_NODES, "ask_user")))
+        ad.agent_flow_mermaid(FakeGraph(tuple(name for name in REAL_NODES if name != "route")))
 
 
 # --- the block in the document ---
@@ -212,24 +223,32 @@ def test_overview_1_names_every_node_of_the_real_graph():
         assert f'("{name}<br/>' in diagram, f"overview 1 does not show the node {name}"
 
 
-def test_overview_1_marks_the_model_steps_and_the_planned_steps_like_the_detailed_diagram():
+def test_overview_1_marks_the_model_steps_and_the_code_steps_like_the_detailed_diagram():
     diagram = overview(1)
+    for kind in ("model", "code"):
+        steps = {name for name, (node_kind, _) in ad.NODE_LABELS.items() if node_kind == kind}
+        assert steps <= nodes_of_class(diagram, kind)
     model_steps = {name for name, (kind, _) in ad.NODE_LABELS.items() if kind == "model"}
     assert nodes_of_class(diagram, "model") - {"legend_model"} == model_steps
-    # A step that is planned in the detailed diagram is planned here too; one that was built fails there first.
-    assert set(ad.PLANNED_LABELS) <= nodes_of_class(diagram, "planned")
-    assert {"check_criteria", "search"} <= nodes_of_class(diagram, "code")
+    assert "check_criteria" in nodes_of_class(diagram, "code")
+    # Stage e2 is built (2026-12-12): nothing in the flow of the agent is planned.
+    assert nodes_of_class(diagram, "planned") == set() and "planned" not in diagram.lower()
 
 
-def test_overview_1_shows_the_two_exits_and_the_legend_of_three_styles():
+def test_overview_1_shows_the_exits_the_question_and_the_legend_of_two_styles():
     diagram = overview(1)
-    for label in ("stop with message", "place not in data", "results only", "number check failed"):
+    for label in ("stop with message", "place not in data", "results only", "number check failed", "Question to renter"):
         assert label in diagram
     assert "legend_model" in nodes_of_class(diagram, "model")
     assert "legend_code" in nodes_of_class(diagram, "code")
-    assert "legend_planned" in nodes_of_class(diagram, "planned")
-    for style in ("model", "code", "planned"):
+    for style in ("model", "code"):
         assert f"classDef {style} " in diagram
+
+
+def test_overview_1_draws_the_two_loops_of_e2():
+    lines = [line.strip() for line in overview(1).splitlines()]
+    assert "relax_or_narrow --> search" in lines  # search again, with one feature relaxed
+    assert any(line.startswith("question -->") and line.endswith("understand") for line in lines)  # the answer
 
 
 def test_overview_2_shows_the_data_the_agent_and_the_four_tools_with_the_unbuilt_ones_as_planned():

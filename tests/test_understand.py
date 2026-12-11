@@ -22,8 +22,8 @@ LOCATIONS = {
 }
 NOTHING = dict(
     cities=[], neighborhoods=[], unknown_places=[], rooms_min=None, rooms_max=None, max_total_monthly=None,
-    budget_includes_arnona=False, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
-    entry_year=None, entry_start_of_month=False, must_have=[], nice_to_have=[], free_text=None,
+    budget_includes=None, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
+    entry_year=None, entry_start_of_month=False, must_have=[], nice_to_have=[], strength_not_said=[], free_text=None,
 )
 
 
@@ -78,9 +78,9 @@ def path(tmp_path):
     return tmp_path / "runs" / "agent-runs.jsonl"
 
 
-def run_understand(path, message: str, understander, stats: dict, previous=None) -> un.Understood:
+def run_understand(path, message: str, understander, stats: dict, previous=None, asked=None) -> un.Understood:
     with rl.RunLog(path, "s1", 1, message, clock=lambda: 100.0, now=lambda: datetime(2026, 12, 11, 10, 0, 0)) as run:
-        understood = un.understand(message, previous, understander, run, stats, TODAY, LOCATIONS)
+        understood = un.understand(message, previous, understander, run, stats, TODAY, LOCATIONS, asked)
         run.finish("answered")
     return understood
 
@@ -100,6 +100,8 @@ def test_the_model_reports_every_field_the_search_reads():
     assert read_by_search - reported == {"entry_by"}  # the date is built in code from the parts below
     assert reported - read_by_search == {
         "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year", "entry_start_of_month",
+        # Read by the router of the agent, to decide whether to ask "required or preferred?". Never by the search.
+        "strength_not_said",
     }
 
 
@@ -118,14 +120,39 @@ def test_a_request_with_nothing_said_gives_criteria_that_require_nothing():
 def test_what_the_renter_said_is_carried_over_as_it_is():
     criteria = criteria_of(
         cities=["tel_aviv", "givatayim"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3.5,
-        max_total_monthly=8000, budget_includes_arnona=True, min_area_sqm=60,
+        max_total_monthly=8000, budget_includes="arnona", min_area_sqm=60,
         must_have=["elevator"], nice_to_have=["balcony", "parking"], free_text="מוארת ושקטה",
     )
     assert criteria == Criteria(
         cities=["tel_aviv", "givatayim"], neighborhoods=["פלורנטין"], rooms_min=3, rooms_max=3.5,
-        max_total_monthly=8000, budget_includes_arnona=True, min_area_sqm=60,
+        max_total_monthly=8000, budget_includes="arnona", min_area_sqm=60,
         must_have=["elevator"], nice_to_have=["balcony", "parking"], free_text="מוארת ושקטה",
     )
+
+
+# --- what the budget covers, and how firmly a feature was asked for (prompt 4, Noa, 2026-12-12) ---
+
+
+@pytest.mark.parametrize("covers", ["rent_only", "vaad", "arnona", "vaad_and_arnona"])
+def test_what_the_renter_said_the_budget_covers_is_carried_over(covers):
+    assert criteria_of(max_total_monthly=8000, budget_includes=covers).budget_includes == covers
+
+
+def test_a_budget_whose_cover_was_not_said_stays_not_said_in_code():
+    # Unknown stays unknown: code never fills a value. The agent asks when the answer matters.
+    assert criteria_of(max_total_monthly=8000).budget_includes is None
+
+
+def test_a_value_the_schema_does_not_list_for_the_cover_of_the_budget_is_refused_by_the_schema():
+    with pytest.raises(ValueError):
+        asked(max_total_monthly=8000, budget_includes="everything")
+
+
+def test_how_firmly_a_feature_was_asked_for_is_reported_and_is_not_a_search_field():
+    request = asked(must_have=["elevator", "parking"], strength_not_said=["parking"])
+    criteria, problems = un.to_criteria(request, TODAY, LOCATIONS)
+    assert problems == [] and criteria.must_have == ["elevator", "parking"]  # still a hard requirement until the renter answers
+    assert "strength_not_said" not in Criteria.model_fields
 
 
 def test_an_empty_free_text_is_nothing_said():
@@ -279,7 +306,38 @@ def test_prompt_3_holds_the_three_rules_decided_after_the_first_real_run():
     for rule in (un.RENTER_FACT_RULE, un.FREE_TEXT_RULE, un.ENTRY_DATE_RULE):
         assert rule in prompt
         assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
-    assert un.UNDERSTAND_PROMPT_VERSION == 3
+
+
+def test_prompt_4_holds_the_three_rules_of_e2_and_the_version_was_bumped():
+    prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
+    for rule in (un.BUDGET_RULE, un.STRENGTH_RULE, un.ASKED_RULE):
+        assert rule in prompt
+        assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
+    assert un.UNDERSTAND_PROMPT_VERSION == 4
+
+
+def test_the_budget_rule_tells_the_model_to_leave_the_cover_null_when_the_renter_did_not_say_it():
+    for word in ("budget_includes", "rent_only", "vaad_and_arnona", "null", "did not say"):
+        assert word in un.BUDGET_RULE
+    assert "budget_includes_arnona" not in un.PROMPT_RULES  # replaced by budget_includes
+
+
+def test_the_strength_rule_keeps_a_plainly_named_feature_a_requirement_and_reports_that_it_was_not_called_one():
+    for word in ("strength_not_said", "must_have", "nice_to_have", "required"):
+        assert word in un.STRENGTH_RULE
+
+
+def test_the_prompt_holds_the_question_the_renter_was_asked_before_the_message():
+    question = "מעלית: חובה או עדיף?"
+    prompt = un.build_prompt("עדיף", answer(must_have=["elevator"]), TODAY, LOCATIONS, question)
+    assert f"{un.ASKED_HEADING}\n{question}" in prompt
+    assert prompt.index(question) < prompt.index(un.TEXT_OPEN)  # before the message, never inside it
+    assert un.NO_QUESTION not in prompt
+
+
+def test_a_prompt_with_no_question_asked_says_so():
+    prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
+    assert f"{un.ASKED_HEADING}\n{un.NO_QUESTION}" in prompt
 
 
 def test_a_fact_about_the_renter_is_told_to_go_to_the_profile_only():
@@ -332,6 +390,20 @@ def test_a_good_answer_gives_criteria_and_is_logged_as_a_model_step_and_a_guardr
     assert check_step["detail"]["problems"] == []
     assert check_step["detail"]["criteria"]["cities"] == ["tel_aviv"]
     assert not rt.needs_review(record)
+
+
+def test_the_step_gives_the_question_to_the_model_and_logs_that_one_was_asked(path, stats):
+    question = "התקציב כולל ועד בית, ארנונה, את שניהם, או שכר דירה בלבד?"
+    understander = FakeUnderstander(stats, answer(max_total_monthly=8000, budget_includes="rent_only"))
+    understood = run_understand(path, "רק שכירות", understander, stats, answer(max_total_monthly=8000), asked=question)
+    assert question in understander.prompts[0]
+    assert understood.criteria.budget_includes == "rent_only"
+    assert logged(path)["steps"][0]["detail"]["answers_a_question"] is True
+
+
+def test_a_step_with_no_question_logs_that_none_was_asked(path, stats):
+    run_understand(path, "דירה", FakeUnderstander(stats, answer()), stats)
+    assert logged(path)["steps"][0]["detail"]["answers_a_question"] is False
 
 
 def test_an_answer_the_code_refuses_gives_no_criteria_and_is_flagged(path, stats):

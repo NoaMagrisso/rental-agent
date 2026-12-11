@@ -9,6 +9,10 @@ Every string a renter reads was built in code, except Card.from_text: that one s
 model's, and it is here only after the number check passed (explain.py). Card.attention is code
 too: a note for this renter, from what they told about themselves and a field of the listing.
 
+Stage e2 (Noa, 2026-12-12): an answer can hold a question to the renter (Answer.question, with its
+kind), alone or next to the cards, and a card can say that a requirement was relaxed for this answer
+(Card.relaxed). Both are built in code.
+
 This file knows nothing about listings, the search or a model.
 """
 
@@ -19,6 +23,7 @@ from typing import Optional
 # Written by Claude Code; Noa edits them.
 WHY_LABEL = "למה היא ברשימה"
 OPEN_LABEL = "מה נשאר פתוח"
+RELAXED_LABEL = "דרישה שהוגמשה"
 ATTENTION_LABEL = "לתשומת לב"
 FROM_TEXT_LABEL = "מהטקסט של המודעה"
 
@@ -33,6 +38,9 @@ class Card:
     lines: list[str]  # what the listing says: the place, the size, the costs, the terms (explain.card_lines)
     meets: list[str] = field(default_factory=list)  # why it is in the list: the requirements it meets, said in code
     open: list[str] = field(default_factory=list)  # the requirements it leaves open, and why, said in code
+    # The requirements the agent relaxed for this answer only, each with what this listing says about it
+    # (explain.relaxed_lines). Empty when nothing was relaxed.
+    relaxed: list[str] = field(default_factory=list)
     # Notes for this renter, said in code: something the renter told about themselves meets a term of the
     # listing (explain.attention_lines). A note only: the listing was found and ranked without it.
     attention: list[str] = field(default_factory=list)
@@ -51,14 +59,18 @@ class Answer:
     understood: Optional[dict] = None  # {"criteria": the search criteria, "about_renter": the profile}; None = nothing was searched
     pool: Optional[int] = None  # the active listings the search started from
     funnel: list[dict] = field(default_factory=list)  # how much each hard requirement cut (search.FunnelRow as a dict)
-    # A question the agent asks the renter. Always None in e1; e2 fills it (its clarifying question).
+    # A question the agent asks the renter, built in code (questions.py). With outcome "asked" it is the
+    # whole answer and the conversation waits for the reply; next to cards it is the narrowing question.
     question: Optional[str] = None
+    question_kind: Optional[str] = None  # one of the kinds of questions.py; None when there is no question
+    # The features that were relaxed for this answer only (relax.RELAXABLE names). The request is not changed.
+    relaxed: list[str] = field(default_factory=list)
 
 
 def _card_text(rank: int, card: Card) -> str:
     first, *rest = card.lines
     block = [f"{rank}. {first}"] + [f"{INDENT}{line}" for line in rest]
-    for label, lines in ((WHY_LABEL, card.meets), (OPEN_LABEL, card.open)):
+    for label, lines in ((WHY_LABEL, card.meets), (OPEN_LABEL, card.open), (RELAXED_LABEL, card.relaxed)):
         if lines:
             block.append(f"{INDENT}{label}:")
             block += [f"{INDENT}- {line}" for line in lines]

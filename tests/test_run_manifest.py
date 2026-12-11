@@ -9,6 +9,7 @@ import pytest
 
 import embeddings
 import explain
+import relax
 import run_manifest as rm
 import search
 import understand
@@ -208,6 +209,7 @@ def test_the_configuration_names_what_can_change_a_result(data):
         "neutral_query": None,
         "understand_prompt_version": understand.UNDERSTAND_PROMPT_VERSION,
         "explainer_prompt_version": explain.EXPLAINER_PROMPT_VERSION,
+        "relax_prompt_version": relax.RELAX_PROMPT_VERSION,
         "language_model": "some-model",
         "embedding_model": embeddings.E5_MODEL,
         "corpus": "tiny",
