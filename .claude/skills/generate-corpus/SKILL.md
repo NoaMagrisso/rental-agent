@@ -9,7 +9,7 @@ The rules live in [docs/data-generation-rules.md](../../../docs/data-generation-
 
 ## 1. Before anything
 
-- Read `docs/data-generation-rules.md` and the last steps of `docs/build-log.md`.
+- Read `docs/data-generation-rules.md` and the last step files in `docs/build-log/` (the index is in `docs/build-log.md`).
 - Check that `GENERATOR_VERSION` (`generator.py`) and `WRITER_PROMPT_VERSION` (`text_stage.py`) were bumped for every change since the last saved corpus.
 - Run the unit tests: `python -m pytest`. Stop if anything fails.
 
@@ -37,6 +37,6 @@ The rules live in [docs/data-generation-rules.md](../../../docs/data-generation-
 
 ## 6. Record and hand over
 
-- Update `docs/build-log.md`: the run in its runs table (when, what changed, requests, tokens, failures), what was learned, the limits. No invented numbers.
+- Update the log (the step file in `docs/build-log/`, and the status table in `docs/build-log.md`): the run in its runs table (when, what changed, requests, tokens, failures), what was learned, the limits. No invented numbers.
 - Run `git status`, check that `.env` is not listed, and propose a Conventional Commit message with `git add` by file name.
 - **Never commit or push.** Noa commits herself.
