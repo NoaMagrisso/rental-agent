@@ -649,7 +649,7 @@ For the interview, evaluation, traces and the README come before extra integrati
 
 ### 9.3 Guardrails
 
-Status: planned (2026-12-10). Not built. Each guardrail gets a small test.
+Status: planned (2026-12-10). Guardrail 2 was built on 2026-12-11 with a fake model (see the end of this section); the others are not built. Each guardrail gets a small test.
 
 | # | Guardrail | How it is checked |
 |---|---|---|
@@ -665,6 +665,12 @@ Status: planned (2026-12-10). Not built. Each guardrail gets a small test.
 
 - **Guardrail 2:** a number is grounded if it matches a structured field, a value computed by a tool, or a value that appears in that listing's own text. So a vaad written only in the text, or a total monthly cost from the tool, is not rejected. This agrees with NFR-3 and the decision in 9.1.
 - **Guardrail 5:** the line is people versus apartment. Personal characteristics of people are never a filter or a ranking signal. Conditions of the apartment itself, such as pets allowed or roommates, are ordinary filters. The character of a neighborhood stays in V3 (section 9).
+
+**Built (2026-12-11), with a fake model, and one question open:**
+
+- **Guardrail 2 is built** (`explain.py`: `allowed_numbers`, `check_explanation`), together with the display of every price in code (`card_lines`). An explanation that fails the check is not shown, and the results are shown without it. No model request was made: how a real model behaves under the prompt is not seen.
+- **Guardrail 1 has a unit test only:** a made-up listing whose text plants a price and an instruction, and a fake model that obeys it. The malicious listing for the test set of a real model is still to come.
+- **Open, Noa's decision: how a number comes from the listing's own text.** The decision above says a value that appears in the listing's own text is a source. A number planted in a listing text is exactly such a value, so under that reading the check lets it through by definition (seen: with every digit of the text allowed, the tests of the malicious listing fail). Built for now, the narrower reading: a number comes from the text only through the extractor (`text_costs`). It keeps the example above, a vaad written only in the text. On corpus v1 it rejects nothing: all 592 numbers written in the 183 active texts are sources (a read-only count, no model). The decision above stays as written until Noa decides.
 
 ### 9.4 Building the agent: decisions (Noa, 2026-12-10)
 
