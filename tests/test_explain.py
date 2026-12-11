@@ -6,6 +6,7 @@ obeys an instruction planted in a listing text: the tests show what the code doe
 
 import json
 from datetime import date, datetime
+from typing import get_args
 
 import pytest
 
@@ -14,7 +15,7 @@ import review_traces as rt
 import run_log as rl
 import search as s
 from merge_costs import merge_costs
-from schemas import Criteria, FieldCosts, IngestedListing, TextCosts
+from schemas import Criteria, FeatureName, FieldCosts, IngestedListing, TextCosts
 
 COSTS = ("vaad", "arnona", "parking", "broker_fee")
 UNKNOWN = {"status": "unknown"}
@@ -22,6 +23,7 @@ FEATURE_FIELDS = (
     "elevator", "storage", "mamad", "mamak", "building_shelter", "air_conditioning", "bars",
     "accessible", "sun_boiler", "kosher_kitchen", "master_suite",
 )
+TERM_FIELDS = ("pets_allowed", "roommates_allowed", "long_term", "furnished")
 REQUEST = "דירת 3 חדרים בתל אביב, מוארת"
 
 
@@ -40,6 +42,8 @@ def make(
     in_text: dict | None = None,
     evidence: str = "",
     features: dict | None = None,
+    terms: dict | None = None,
+    entry_flexible: str = "no",
     **in_field: dict,
 ) -> IngestedListing:
     """A private listing in Tel Aviv: 3 rooms, 70 sqm, floor 2 of 4, rent 8,000, every cost unknown.
@@ -60,8 +64,8 @@ def make(
             "toilets": 1, "showers": 1, "balconies": 0, "parking_spots": 0,
         },
         features={name: (features or {}).get(name, "no") for name in FEATURE_FIELDS},
-        entry={"entry_date": entry_date, "entry_flexible": "no"},
-        terms={"pets_allowed": "unknown", "roommates_allowed": "unknown", "long_term": "unknown", "furnished": "unknown"},
+        entry={"entry_date": entry_date, "entry_flexible": entry_flexible},
+        terms={name: (terms or {}).get(name, "unknown") for name in TERM_FIELDS},
         field_costs=field_costs,
         text_costs=text_costs,
         costs=merge_costs(field_costs, text_costs, advertiser),
@@ -341,6 +345,107 @@ def test_the_facts_name_the_features_in_three_groups():
     assert "יש: מעלית" in facts
     assert 'לא כתוב במודעה אם יש: ממ"ד' in facts
     assert any(line.startswith("אין: ") and "מחסן" in line for line in facts)
+
+
+# --- the facts of prompt 2: the terms, what the listing leaves open, and the preferences it meets ---
+
+VAGUE_VAAD = {"vaad": {"status": "extra", "wording": "ועד בית צנוע"}}  # a charge with no amount: the total is a lower bound
+
+
+def test_the_facts_hold_the_terms_of_the_rental():
+    listing = make(terms={"pets_allowed": "yes", "roommates_allowed": "no", "furnished": "partly"})
+    facts = ex.fact_lines(one(listing))
+    assert "תנאים: חיות מחמד מותרות: כן; שותפים מותרים: לא; שכירות לטווח ארוך: לא כתוב במודעה" in facts
+    assert "ריהוט: חלקי" in facts
+
+
+def test_a_term_the_listing_does_not_state_is_not_written_never_a_no():
+    facts = ex.fact_lines(one(make()))
+    assert "תנאים: חיות מחמד מותרות: לא כתוב במודעה; שותפים מותרים: לא כתוב במודעה; שכירות לטווח ארוך: לא כתוב במודעה" in facts
+    assert "ריהוט: לא כתוב במודעה" in facts
+
+
+@pytest.mark.parametrize("furnished, words", [("unfurnished", "אין"), ("partly", "חלקי"), ("fully", "מלא")])
+def test_each_state_of_the_furniture_has_its_own_words(furnished, words):
+    assert f"ריהוט: {words}" in ex.fact_lines(one(make(terms={"furnished": furnished})))
+
+
+def test_the_terms_are_told_to_the_model_and_are_not_on_the_card():
+    item = one(make(terms={"pets_allowed": "yes"}))
+    assert not any("חיות מחמד" in line for line in ex.card_lines(item))
+
+
+def test_the_facts_name_each_requirement_the_listing_leaves_open_and_why():
+    listing = make(features={"elevator": "unknown"}, entry_date=None, in_text=VAGUE_VAAD)
+    criteria = Criteria(max_total_monthly=9000, entry_by=date(2027, 1, 1), must_have=["elevator"])
+    item = found(listing, criteria=criteria)[0]
+    assert item.unknown == ["max_total_monthly", "entry_by", "must_have:elevator"]
+    assert (
+        "דרישות של השוכר שהמודעה משאירה פתוחות: "
+        "התקציב (בעלות הכוללת חסר סכום, ולכן לא ידוע אם היא בתוך התקציב); "
+        "תאריך הכניסה (לא כתוב במודעה); "
+        "מעלית (לא כתוב במודעה)"
+    ) in ex.fact_lines(item)
+
+
+def test_an_entry_date_later_than_asked_is_open_only_because_the_listing_says_it_is_flexible():
+    listing = make(entry_date=date(2027, 3, 1), entry_flexible="yes")
+    item = found(listing, criteria=Criteria(entry_by=date(2027, 1, 1)))[0]
+    assert (
+        "דרישות של השוכר שהמודעה משאירה פתוחות: "
+        "תאריך הכניסה (מאוחר ממה שהשוכר ביקש, והמודעה אומרת שהתאריך גמיש)"
+    ) in ex.fact_lines(item)
+
+
+def test_a_listing_that_meets_every_requirement_for_sure_has_no_line_of_open_requirements():
+    listing = make(features={"elevator": "yes"})
+    item = found(listing, criteria=Criteria(max_total_monthly=9000, must_have=["elevator"]))[0]
+    assert item.unknown == []
+    assert not any(line.startswith(ex.OPEN_LABEL) for line in ex.fact_lines(item))
+
+
+def test_every_feature_a_renter_can_require_has_words_for_when_the_listing_leaves_it_open():
+    item = one(make())
+    for name in get_args(FeatureName):
+        assert ex.open_requirement(f"must_have:{name}", item) == f"{ex.REQUIREMENT_NAMES[name]} (לא כתוב במודעה)"
+
+
+def test_an_open_requirement_with_no_words_is_an_error_not_a_silent_gap():
+    with pytest.raises(ValueError, match="rooms_min"):
+        ex.open_requirement("rooms_min", one(make()))
+
+
+def test_the_facts_name_the_preferences_the_listing_meets_and_only_those():
+    listing = make(features={"elevator": "yes", "storage": "no", "mamad": "unknown"})
+    item = found(listing, criteria=Criteria(nice_to_have=["elevator", "storage", "mamad"]))[0]
+    assert "העדפות של השוכר שהמודעה מקיימת: מעלית" in ex.fact_lines(item)
+
+
+def test_a_listing_that_meets_no_preference_has_no_line_of_preferences():
+    item = found(make(), criteria=Criteria(nice_to_have=["elevator"]))[0]
+    assert not any(line.startswith(ex.MET_LABEL) for line in ex.fact_lines(item))
+
+
+def test_the_new_facts_bring_no_number_that_the_check_would_reject():
+    listing = make(features={"elevator": "unknown", "storage": "yes"}, entry_date=None, in_text=VAGUE_VAAD,
+                   terms={"pets_allowed": "yes", "furnished": "fully"})
+    criteria = Criteria(max_total_monthly=9000, entry_by=date(2027, 1, 1), must_have=["elevator"], nice_to_have=["storage"])
+    item = found(listing, criteria=criteria)[0]
+    facts = " ".join(ex.fact_lines(item))
+    assert ex.OPEN_LABEL in facts and ex.MET_LABEL in facts
+    assert ex.check_explanation(facts, ex.allowed_numbers(item, "")) == []
+
+
+def test_the_prompt_tells_the_model_what_to_do_with_an_open_requirement():
+    prompt = ex.build_prompt(REQUEST, found(make()))
+    assert ex.OPEN_REQUIREMENT_RULE in prompt
+    assert prompt.index(ex.OPEN_REQUIREMENT_RULE) < prompt.index("Listing a")
+
+
+def test_the_prompt_holds_the_rule_about_describing_places_and_not_people():
+    prompt = ex.build_prompt(REQUEST, found(make()))
+    assert ex.FAIRNESS_RULE in prompt
+    assert prompt.index(ex.FAIRNESS_RULE) < prompt.index(ex.TEXT_OPEN)
 
 
 # --- the step: one request, the check, the fallback, the run log ---

@@ -244,6 +244,14 @@ def test_a_later_prompt_holds_what_was_understood_so_far_and_only_the_new_messag
     assert "בעצם חשוב לי גם מעלית" in prompt
 
 
+def test_the_prompt_holds_the_rule_that_people_are_never_a_search_field():
+    # Guardrail 5 (design 9.3). The rule is guidance to the model; nothing in code can tell a
+    # description of people from a description of a place, so this is all a unit test can check.
+    prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
+    assert un.FAIRNESS_RULE in prompt
+    assert prompt.index(un.FAIRNESS_RULE) < prompt.index(un.TEXT_OPEN)
+
+
 def test_the_streets_are_not_in_the_prompt():
     # A renter is asked about cities and neighborhoods; a street is not a requirement the search reads.
     assert "ויטל" not in un.build_prompt("דירה", None, TODAY, LOCATIONS)

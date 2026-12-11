@@ -28,7 +28,10 @@ nor the embedding model, and the tests use fakes. The real ones are built in mai
 Run (calls the model, only with Noa's explicit approval):
     python agent.py                               an interactive conversation; an empty line ends it
     python agent.py --say "..." --say "..."       one conversation with these turns
-    python agent.py --say "..." --log results/<name>.jsonl     the run log goes to a file that is committed
+    python agent.py --say "..." --fresh           a measurement run: every request goes to the model, no cached answer
+    python agent.py --say "..." --log runs/<name>.jsonl        a run log of its own for this run
+
+The run log is written under runs/, outside git; Noa picks what to commit (her decision, 2026-12-11).
 """
 
 import argparse
@@ -54,6 +57,7 @@ ROOT = Path(__file__).parent
 DAILY_PATH = ROOT / "cache" / "agent-daily-requests.json"
 
 # Guardrail 4. The cap of 4 requests is the one proposed in design 9.4. The others are our decisions, no source.
+# All of them, and the two attempts with a retry only on 503 below, approved by Noa (2026-12-11).
 MAX_MODEL_REQUESTS_PER_TURN = 4
 MAX_STEPS_PER_TURN = 8  # e1 uses 4: the nodes of the graph
 MAX_MODEL_REQUESTS_PER_DAY = 100  # the free tier allows 500 a day, shared with every other script
@@ -314,14 +318,16 @@ class Agent:
 # --- the real models and the command line ---
 
 
-def real_models():
+def real_models(fresh: bool = False):
     """The understander and the explainer on the real model, and the client's counters.
 
     llm_client is imported here, so importing this file needs neither the SDK nor the API key.
+    fresh: no saved answer is used, so every request goes to the model. For a measurement run:
+    an answer from the cache costs no request and is not a measurement of the model.
     """
     from llm_client import generate_structured, stats
 
-    policy = {"retry_status_codes": RETRY_STATUS_CODES, "retry_invalid_output": False}
+    policy = {"retry_status_codes": RETRY_STATUS_CODES, "retry_invalid_output": False, "use_cache": not fresh}
 
     def understander(prompt: str) -> un.Understanding:
         return generate_structured(prompt, un.Understanding, max_attempts=UNDERSTAND_MAX_ATTEMPTS, **policy)
@@ -361,18 +367,23 @@ def _typed():
         yield message
 
 
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Talk to the apartment-search agent (stage e1). Calls the model.")
+    parser.add_argument("--say", action="append", help="a message of the renter; repeat it for the turns of one conversation")
+    parser.add_argument("--fresh", action="store_true", help="a measurement run: send every request to the model, also one answered before")
+    parser.add_argument("--log", type=Path, default=DEFAULT_PATH, help="the run log; the default is under runs/, outside git")
+    parser.add_argument("--ingested", type=Path, default=ROOT / "ingested" / "seed-2126-text-v1")
+    return parser
+
+
 def main(argv: list[str] | None = None) -> None:
     from ingest import load_ingested
     from locations import load_locations
 
-    parser = argparse.ArgumentParser(description="Talk to the apartment-search agent (stage e1). Calls the model.")
-    parser.add_argument("--say", action="append", help="a message of the renter; repeat it for the turns of one conversation")
-    parser.add_argument("--log", type=Path, default=DEFAULT_PATH, help="the run log; under results/ for a run that is committed")
-    parser.add_argument("--ingested", type=Path, default=ROOT / "ingested" / "seed-2126-text-v1")
-    args = parser.parse_args(argv)
+    args = build_parser().parse_args(argv)
 
     check_schemas_with_sdk()
-    understander, explainer, stats = real_models()
+    understander, explainer, stats = real_models(fresh=args.fresh)
     agent = Agent(
         load_ingested(args.ingested),
         load_locations(ROOT / "data" / "locations.json"),

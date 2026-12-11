@@ -437,11 +437,27 @@ def test_the_real_models_retry_only_on_503_and_never_on_an_invalid_answer(monkey
     understander, explainer, stats = ag.real_models()
     assert stats is llm_client.stats
     assert understander("p1") == "an answer" and explainer("p2") == "an answer"
-    policy = {"retry_status_codes": frozenset({503}), "retry_invalid_output": False}
+    policy = {"retry_status_codes": frozenset({503}), "retry_invalid_output": False, "use_cache": True}
     assert calls == [
         ("p1", un.Understanding, {"max_attempts": ag.UNDERSTAND_MAX_ATTEMPTS, **policy}),
         ("p2", ex.Explanations, {"max_attempts": ag.EXPLAIN_MAX_ATTEMPTS, **policy}),
     ]
+
+
+def test_a_fresh_run_sends_every_request_to_the_model_also_one_answered_before(monkeypatch):
+    llm_client = pytest.importorskip("llm_client")
+    options_seen = []
+    monkeypatch.setattr(llm_client, "generate_structured", lambda prompt, schema, **options: options_seen.append(options))
+    understander, explainer, _ = ag.real_models(fresh=True)
+    understander("p1"), explainer("p2")
+    assert [options["use_cache"] for options in options_seen] == [False, False]
+
+
+def test_the_command_line_uses_the_cache_and_logs_outside_git_unless_told_otherwise():
+    args = ag.build_parser().parse_args(["--say", "דירה"])
+    assert args.fresh is False
+    assert args.log == rl.DEFAULT_PATH and args.log.parent.name == "runs"  # runs/ is in .gitignore
+    assert ag.build_parser().parse_args(["--fresh"]).fresh is True
 
 
 def test_the_agent_loads_neither_the_model_sdk_nor_the_embedding_model_nor_the_data_generation_code():
