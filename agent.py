@@ -10,14 +10,17 @@
 - search: plain code (search.py): hard requirements, the rules score, and the similarity of the
   renter's free words to the listing texts. The model never ranks.
 - route: plain code, no model request. It reads what the model reported and what the search
-  counted, and decides: go on to the explanation, ask the renter a question (questions.py), or go
-  to relax_or_narrow because nothing was found, or more than relax.TOO_MANY sure matches were.
+  counted, and decides: go on to the explanation, ask the renter what the budget covers
+  (questions.py; the only question that may come before the first cards), or go to relax_or_narrow
+  because nothing was found, or more than relax.TOO_MANY sure matches were.
 - ask_user: a LangGraph interrupt. The graph stops, and the turn returns the question. The renter's
   next message resumes the graph from this node and is understood like any message, with the
   question next to it. That message is a new turn, with caps of its own (Noa, 2026-12-12).
-- relax_or_narrow: nothing found: the model may relax one feature of a closed list for this answer
-  only, or choose to ask (relax.py, one model request); the search then runs again. Too many: the
-  first listings are shown with a narrowing question, built in code, with no model request.
+- relax_or_narrow: nothing found: a feature the renter named with no word that makes it required
+  is asked about first ("required or preferred?", in code); otherwise the model may relax one
+  feature of a closed list for this answer only, or choose to ask (relax.py, one model request),
+  and the search then runs again. Too many: the first listings are shown with a narrowing question,
+  built in code, with no model request. Every question holds a count of the funnel.
 - explain: code says why each of the top listings is in the list; one model request adds, for each,
   at most one sentence about what only its text says, and code checks every number (explain.py).
 
@@ -415,12 +418,9 @@ class Agent:
         if turn.relaxed:
             # The search ran again with a feature relaxed. No question here: listings go on, nothing goes back.
             return (CONTINUE if result.found else RELAX_OR_NARROW), None
-        asked = state.get("asked", [])
-        strength_not_said = turn.understood.understanding.criteria.strength_not_said
-        # A question comes before anything is shown, and only when its answer can add a listing.
-        question = q.budget_question(turn.understood.criteria, result.funnel, asked) or q.must_or_nice_question(
-            turn.understood.criteria, strength_not_said, result.funnel, asked
-        )
+        # Before the first cards at most one question, and only about the budget, when its answer can add a
+        # listing (Noa, 2026-12-12). "Required or preferred?" is never asked here: what was found is shown.
+        question = q.budget_question(turn.understood.criteria, result.funnel, state.get("asked", []))
         if question:
             return ASK, question
         if not result.found or sure_matches(result) > rx.TOO_MANY:
@@ -451,7 +451,9 @@ class Agent:
         if result.found:
             # Too many: the first listings are shown, with a question that names what the renter can add.
             sure = sure_matches(result)
-            question = q.narrowing_question(turn.understood.criteria, sure, min(ex.MAX_LISTINGS, len(result.found)))
+            question = q.narrowing_question(
+                turn.understood.criteria, sure, min(ex.MAX_LISTINGS, len(result.found)), result.funnel, result.pool
+            )
             with turn.run.step("relax_or_narrow", "code") as step:
                 step.record(case="too_many", sure=sure, decision="narrow")
             turn.question = asdict(question)
@@ -459,13 +461,20 @@ class Agent:
 
         # Nothing found. Code works out what the model may choose from, and whether choosing can help at all.
         criteria = criteria_in_force(turn)
-        offered = rx.options(criteria, result.funnel, turn.understood.understanding.criteria.strength_not_said)
+        strength_not_said = turn.understood.understanding.criteria.strength_not_said
+        offered = rx.options(criteria, result.funnel, strength_not_said)
         features = [option.feature for option in offered]
         found_without_all = rx.found_without(self.listings, criteria, features) if features else 0
+        # "Required or preferred?" is asked here only, when nothing was found (Noa, 2026-12-12): about a feature
+        # the renter named plainly, before the model is asked whether to relax it. Read from the request as given.
+        must_or_nice = q.must_or_nice_question(
+            turn.understood.criteria, strength_not_said, turn.as_asked.funnel, state.get("asked", [])
+        )
         if not turn.as_asked.funnel:
             decision = CONTINUE  # the renter gave no requirement: there is nothing to relax or to ask about
-        elif found_without_all == 0:
-            decision = ASK  # no feature to relax, or relaxing all of them together still finds nothing
+        elif must_or_nice or found_without_all == 0:
+            # A question the renter can settle, no feature to relax, or relaxing all of them together finds nothing.
+            decision = ASK
         else:
             decision = MODEL_DECIDES
         with turn.run.step("relax_or_narrow", "code") as step:
@@ -485,7 +494,7 @@ class Agent:
                 turn.relaxed.append(decided.feature)
                 return {"route": RELAX}
         # Ask about the request as the renter gave it, also when a relaxation was tried first.
-        question = q.blocking_question(turn.as_asked.funnel, turn.as_asked.pool)
+        question = must_or_nice or q.blocking_question(turn.as_asked.funnel, turn.as_asked.pool)
         return {"route": ASK, "question": asdict(question)}
 
     def _explain(self, state: ConversationState, turn: Turn) -> dict:

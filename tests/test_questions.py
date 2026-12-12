@@ -142,28 +142,72 @@ def test_every_kind_of_hard_requirement_has_a_hebrew_name_in_the_blocking_questi
 # --- too many: a question that narrows, next to the first listings ---
 
 
+def narrow(criteria: Criteria, rows: list[FunnelRow], sure: int = 40, pool: int = 183) -> str:
+    return q.narrowing_question(criteria, sure=sure, shown=3, funnel=rows, pool=pool).text
+
+
 def test_the_narrowing_question_names_what_the_renter_has_not_said_yet():
-    question = q.narrowing_question(Criteria(cities=["tel_aviv"], rooms_min=3), sure=27, shown=3)
+    rows = [row("city", removed_alone=120), row("rooms_min", removed_alone=64)]
+    question = q.narrowing_question(Criteria(cities=["tel_aviv"], rooms_min=3), sure=27, shown=3, funnel=rows, pool=183)
     assert (question.kind, question.key) == (q.NARROW, "narrow")
     assert question.text == (
         "נמצאו 27 דירות שעומדות בכל הדרישות, ומוצגות 3 הראשונות. "
+        "הדרישה שפוסלת לבדה הכי הרבה דירות עכשיו: העיר (120 מתוך 183 במאגר). "
         "כדי לצמצם אפשר להוסיף: שכונה, תקציב, תאריך כניסה, מאפיין שחובה שיהיה. מה חשוב לך?"
     )
 
 
+def test_the_narrowing_question_names_the_requirement_that_rules_out_the_most_of_the_pool_and_a_tie_goes_to_the_first():
+    criteria = Criteria(cities=["tel_aviv"], rooms_min=3)
+    assert "מספר החדרים המינימלי (90 מתוך 183 במאגר)" in narrow(criteria, [row("city", 5, 50), row("rooms_min", 0, 90)])
+    assert "העיר (50 מתוך 183 במאגר)" in narrow(criteria, [row("city", 0, 50), row("rooms_min", 9, 50)])
+
+
+def test_the_narrowing_question_of_a_request_with_no_requirement_says_that_nothing_was_ruled_out():
+    # No requirement, so the funnel has no row to take a count from. The question says so, with the size of the pool.
+    assert narrow(Criteria(), [], sure=183) == (
+        "נמצאו 183 דירות שעומדות בכל הדרישות, ומוצגות 3 הראשונות. "
+        "עדיין לא ניתנה אף דרישה, ולכן אף דירה מתוך 183 במאגר לא נפסלה. "
+        "כדי לצמצם אפשר להוסיף: שכונה, תקציב, מספר חדרים, תאריך כניסה, מאפיין שחובה שיהיה. מה חשוב לך?"
+    )
+
+
 def test_the_narrowing_question_offers_a_number_of_rooms_only_when_none_was_given():
-    assert "מספר חדרים" in q.narrowing_question(Criteria(cities=["tel_aviv"]), sure=40, shown=3).text
-    assert "מספר חדרים" not in q.narrowing_question(Criteria(rooms_max=3), sure=40, shown=3).text
+    assert "מספר חדרים" in narrow(Criteria(cities=["tel_aviv"]), [row("city", removed_alone=120)])
+    assert "מספר חדרים" not in narrow(Criteria(rooms_max=3), [row("rooms_max", removed_alone=120)])
 
 
 def test_when_the_renter_gave_every_kind_of_requirement_the_narrowing_question_asks_to_tighten_one():
     full = Criteria(
         neighborhoods=["פלורנטין"], rooms_min=2, max_total_monthly=12000, entry_by="2027-01-10", must_have=["elevator"],
     )
-    assert q.narrowing_question(full, sure=11, shown=3).text == (
+    assert narrow(full, [row("neighborhood", removed_alone=150)], sure=11) == (
         "נמצאו 11 דירות שעומדות בכל הדרישות, ומוצגות 3 הראשונות. "
+        "הדרישה שפוסלת לבדה הכי הרבה דירות עכשיו: השכונה (150 מתוך 183 במאגר). "
         "כדי לצמצם אפשר להדק אחת מהדרישות. מה חשוב לך?"
     )
+
+
+# --- every question holds a number that code counted (Noa, 2026-12-12) ---
+
+
+def test_every_relaxation_question_and_every_narrowing_question_holds_a_count_of_the_funnel():
+    # The two counts are different numbers, so each question shows which field it was built from.
+    criteria = Criteria(must_have=["elevator"])
+    alone_adds = [row("must_have:elevator", added_without_it=37, removed_alone=91)]
+    alone_adds_nothing = [row("must_have:elevator", added_without_it=0, removed_alone=91)]
+
+    assert "דירות שרק הדרישה הזאת פוסלת: 37." in q.must_or_nice_question(criteria, ["elevator"], alone_adds, asked=[]).text
+    assert "דירות שרק היא פוסלת: 37." in q.blocking_question(alone_adds, pool=183).text
+    assert "(91 מתוך 183)" in q.blocking_question(alone_adds_nothing, pool=183).text
+    assert "(91 מתוך 183 במאגר)" in narrow(criteria, alone_adds)
+
+
+def test_the_count_of_every_question_is_a_slot_of_its_template_that_code_fills():
+    # The model never writes a question, so a number in one can only come from the funnel.
+    for template in (q.BUDGET_TEXT, q.MUST_OR_NICE_TEXT, q.BLOCKING_TEXT, q.BLOCKING_TOGETHER_TEXT, q.NARROW_CUT):
+        assert "{count}" in template
+    assert "{cut}" in q.NARROW_TEXT and "{pool}" in q.NARROW_NO_REQUIREMENT
 
 
 def test_the_questions_load_neither_a_model_nor_the_agent():

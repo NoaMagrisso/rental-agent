@@ -4,18 +4,25 @@ The model never words a question and never decides to ask one. It reports what t
 (understand.py), the search counts what each requirement cut (search.FunnelRow), and the functions
 here decide from both whether a question is worth asking and what it says.
 
-Four kinds (Noa, 2026-12-12):
+The questions are templates, and the list of what may be asked is closed (Noa, 2026-12-12): it is
+known exactly when the agent asks and what it says, each rule has a test, and the text of a listing
+cannot change the wording. Four kinds:
 
 - budget_includes: the renter gave a budget and did not say what it covers, and at least one listing
   is ruled out by the budget alone (added_without_it > 0), so the answer can change the results.
-  Asked once in a conversation.
-- must_or_nice: a required feature of the closed list (relax.RELAXABLE) that the renter named
-  without calling it required, and that alone rules out at least one listing. Asked once per feature.
+  Asked once in a conversation. The only question that may come before the first cards.
+- must_or_nice: nothing was found, and a required feature of the closed list (relax.RELAXABLE) that
+  the renter named without calling it required alone rules out at least one listing. Asked once per
+  feature, by the relaxation step, before the model is asked to decide. Never when listings were found.
 - blocking_requirement: nothing was found, and no feature was relaxed. The question names the
   requirement that blocks the most (FR-8). Any requirement can be named here, also a budget, a place
   or a term of the rental: those are never relaxed by the agent, only by the renter's answer.
 - narrow: more than relax.TOO_MANY listings meet every requirement. The question is shown next to
   the first listings and names the kinds of requirement the renter has not given yet.
+
+Every question holds a count of the funnel, filled in here: added_without_it (listings that only
+this requirement rules out) or removed_alone (listings of the whole pool that it rules out). A
+narrowing question of a request with no requirement has no funnel row; it gives the size of the pool.
 
 "The answer changes the results" is read from one number, added_without_it. It does not see an
 answer that would remove listings (a budget that turns out to cover the arnona too).
@@ -52,7 +59,12 @@ BLOCKING_TOGETHER_TEXT = (
     "לא נמצאו דירות שעומדות בכל הדרישות, וויתור על דרישה אחת בלבד לא מוסיף דירות. "
     "הדרישה שפוסלת לבדה הכי הרבה דירות: {name} ({count} מתוך {pool}). איזו דרישה אפשר לשנות?"
 )
-NARROW_TEXT = "נמצאו {sure} דירות שעומדות בכל הדרישות, ומוצגות {shown} הראשונות. כדי לצמצם אפשר {how}. מה חשוב לך?"
+NARROW_TEXT = (
+    "נמצאו {sure} דירות שעומדות בכל הדרישות, ומוצגות {shown} הראשונות. {cut} כדי לצמצם אפשר {how}. מה חשוב לך?"
+)
+# What the requirements given so far cut, from the funnel: the one that rules out the most of the pool.
+NARROW_CUT = "הדרישה שפוסלת לבדה הכי הרבה דירות עכשיו: {name} ({count} מתוך {pool} במאגר)."
+NARROW_NO_REQUIREMENT = "עדיין לא ניתנה אף דרישה, ולכן אף דירה מתוך {pool} במאגר לא נפסלה."
 NARROW_ADD = "להוסיף: {kinds}"
 NARROW_TIGHTEN = "להדק אחת מהדרישות"
 
@@ -106,7 +118,10 @@ def must_or_nice_question(
     criteria: Criteria, strength_not_said: list[str], funnel: list[FunnelRow], asked: list[str]
 ) -> Optional[Question]:
     """Ask "required or preferred?" about the first required feature that the renter named plainly, that can
-    be given up, that was not asked about, and that alone rules out at least one listing."""
+    be given up, that was not asked about, and that alone rules out at least one listing.
+
+    The caller asks it only when the search found nothing (agent.py, the relaxation step).
+    """
     for feature in criteria.must_have:
         key = f"{MUST_OR_NICE}:{feature}"
         if feature not in RELAXABLE or feature not in strength_not_said or key in asked:
@@ -133,8 +148,17 @@ def blocking_question(funnel: list[FunnelRow], pool: int) -> Question:
     return Question(BLOCKING_REQUIREMENT, f"{BLOCKING_REQUIREMENT}:{top.requirement}", text)
 
 
-def narrowing_question(criteria: Criteria, sure: int, shown: int) -> Question:
-    """Too many listings: name the kinds of requirement the renter has not given, in a fixed order."""
+def narrowing_question(criteria: Criteria, sure: int, shown: int, funnel: list[FunnelRow], pool: int) -> Question:
+    """Too many listings: say what the requirements given so far cut, and name the kinds the renter has not given.
+
+    The count is the funnel's: the requirement that rules out the most of the pool (removed_alone);
+    a tie goes to the first. The kinds are named in a fixed order.
+    """
+    if funnel:
+        top = max(funnel, key=lambda row: row.removed_alone)  # max keeps the first of equals
+        cut = NARROW_CUT.format(name=requirement_name(top.requirement), count=top.removed_alone, pool=pool)
+    else:
+        cut = NARROW_NO_REQUIREMENT.format(pool=pool)
     not_given = [
         ("שכונה", not criteria.neighborhoods),
         ("תקציב", criteria.max_total_monthly is None),
@@ -144,4 +168,4 @@ def narrowing_question(criteria: Criteria, sure: int, shown: int) -> Question:
     ]
     kinds = [name for name, missing in not_given if missing]
     how = NARROW_ADD.format(kinds=", ".join(kinds)) if kinds else NARROW_TIGHTEN
-    return Question(NARROW, NARROW, NARROW_TEXT.format(sure=sure, shown=shown, how=how))
+    return Question(NARROW, NARROW, NARROW_TEXT.format(sure=sure, shown=shown, cut=cut, how=how))

@@ -8,6 +8,8 @@ test_agent.py.
 
 import json
 
+import pytest
+
 import agent as ag
 import answer as aw
 import explain as ex
@@ -215,98 +217,140 @@ def test_a_step_cap_before_the_question_shows_what_was_found_and_the_question_is
     assert steps(records(tmp_path)[1])[0] == ("understand_request", "model")
 
 
-# --- required or preferred: asked about a feature the renter named plainly, when it alone rules listings out ---
+# --- required or preferred: asked only when nothing was found, inside the relaxation step (Noa, 2026-12-12) ---
 
 ELEVATOR_LISTINGS = [make("lift", rent=8000, features={"elevator": "yes"}), make("stairs", rent=8100)]
+NO_ELEVATOR = [make("s1", rent=8000), make("s2", rent=8100)]
 PLAINLY = answer(**THREE_ROOMS, must_have=["elevator"], strength_not_said=["elevator"])
 REQUIRED = answer(**THREE_ROOMS, must_have=["elevator"])
 PREFERRED = answer(**THREE_ROOMS, nice_to_have=["elevator"])
-ELEVATOR_QUESTION = q.MUST_OR_NICE_TEXT.format(feature="מעלית", count=1)
+ELEVATOR_QUESTION = q.MUST_OR_NICE_TEXT.format(feature="מעלית", count=2)
+ASKED_IN_THE_RELAXATION = SEARCHED + [("relax_or_narrow", "code"), ("ask_user", "interrupt")]
 
 
-def test_a_feature_named_with_no_word_of_strength_is_asked_about_when_it_alone_rules_a_listing_out(tmp_path, stats):
-    agent, _, explainer, _ = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [PLAINLY])
+def test_a_feature_named_with_no_word_of_strength_is_not_asked_about_when_listings_were_found(tmp_path, stats):
+    # "stairs" is ruled out by the elevator alone, so the answer could add a listing. Still no question:
+    # before the first cards only the budget may be asked about. What was found is shown.
+    agent, _, _, decider = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [PLAINLY], shown=["lift"])
+    result = agent.turn("s1", REQUEST)
+    assert (result.outcome, result.question) == ("answered", None)
+    assert [card.listing_id for card in result.cards] == ["lift"]
+    assert result.funnel[-1]["requirement"] == "must_have:elevator" and result.funnel[-1]["added_without_it"] == 1
+    [record] = records(tmp_path)
+    assert steps(record) == SEARCHED + EXPLAINED
+    assert step_named(record, "route")["detail"] == {"decision": ag.CONTINUE, "question": None}
+    assert decider.prompts == [] and waiting_at(agent, "s1") == ()
+
+
+def test_when_nothing_is_found_a_feature_named_with_no_word_of_strength_is_asked_about_before_the_model_decides(tmp_path, stats):
+    agent, _, explainer, decider = e2_agent(tmp_path, stats, NO_ELEVATOR, [PLAINLY])
     result = agent.turn("s1", REQUEST)
     assert (result.outcome, result.question, result.question_kind) == ("asked", ELEVATOR_QUESTION, q.MUST_OR_NICE)
+    assert (result.cards, result.relaxed) == ([], [])
     [record] = records(tmp_path)
-    assert steps(record) == SEARCHED + [("ask_user", "interrupt")]
+    assert steps(record) == ASKED_IN_THE_RELAXATION
+    # The router only sends the turn on: the question belongs to the relaxation step.
+    assert step_named(record, "route")["detail"] == {"decision": ag.RELAX_OR_NARROW, "question": None}
+    assert step_named(record, "relax_or_narrow")["detail"] == {
+        "case": "nothing_found", "offered": ["elevator"], "found_without_all": 2, "decision": ag.ASK,
+    }
     assert record["result"]["question"] == {"kind": q.MUST_OR_NICE, "key": "must_or_nice:elevator"}
-    assert record["totals"]["model_requests"] == 1 and explainer.prompts == []
+    assert record["totals"]["model_requests"] == 1  # the understanding only: no relaxation decision
+    assert decider.prompts == [] and explainer.prompts == []
+    assert rt.needs_review(record)  # a search that found nothing stays marked for a reviewer
 
 
-def test_an_answer_that_the_feature_is_only_preferred_brings_the_listing_without_it(tmp_path, stats):
-    agent, understander, _, _ = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [PLAINLY, PREFERRED], shown=["lift", "stairs"])
+def test_an_answer_that_the_feature_is_only_preferred_brings_the_listings_without_it_unmarked(tmp_path, stats):
+    agent, understander, _, _ = e2_agent(tmp_path, stats, NO_ELEVATOR, [PLAINLY, PREFERRED], shown=["s1", "s2"])
     agent.turn("s1", REQUEST)
     result = agent.turn("s1", "עדיף")
-    assert result.outcome == "answered"
-    assert [card.listing_id for card in result.cards] == ["lift", "stairs"]  # the one with the elevator first
-    assert result.cards[0].meets[-1] == "העדפות שמתקיימות: מעלית"
+    assert (result.outcome, result.relaxed) == ("answered", [])  # the renter changed the request: nothing is marked
+    assert [(card.listing_id, card.relaxed) for card in result.cards] == [("s1", []), ("s2", [])]
     assert f"{un.ASKED_HEADING}\n{ELEVATOR_QUESTION}" in understander.prompts[1]
+    assert steps(records(tmp_path)[1]) == [ANSWER_RECEIVED] + SEARCHED + EXPLAINED
 
 
-def test_an_answer_that_the_feature_is_required_keeps_it_a_requirement_and_it_is_not_asked_again(tmp_path, stats):
-    agent, _, _, _ = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [PLAINLY, REQUIRED], shown=["lift"])
+def test_an_answer_that_the_feature_is_required_hands_the_choice_to_the_model_and_it_is_not_asked_again(tmp_path, stats):
+    agent, _, _, decider = e2_agent(tmp_path, stats, NO_ELEVATOR, [PLAINLY, REQUIRED], decisions=[ASK])
     agent.turn("s1", REQUEST)
     result = agent.turn("s1", "חובה")
-    assert (result.outcome, result.question) == ("answered", None)
-    assert [card.listing_id for card in result.cards] == ["lift"]
+    assert (result.outcome, result.question_kind, result.relaxed) == ("asked", q.BLOCKING_REQUIREMENT, [])
+    assert "the renter called it required: yes" in decider.prompts[0]
+    second = records(tmp_path)[1]
+    assert steps(second) == [ANSWER_RECEIVED] + SEARCHED + DECIDED + [("ask_user", "interrupt")]
+    assert step_named(second, "relax_or_narrow")["detail"]["decision"] == ag.MODEL_DECIDES
 
 
-def test_a_feature_stays_a_requirement_while_the_question_about_it_waits(tmp_path, stats):
-    # The model answered again that the strength was not said. The question was asked once; nothing is relaxed.
-    agent, _, _, _ = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [PLAINLY, PLAINLY], shown=["lift"])
+def test_a_feature_is_asked_about_once_also_when_the_answer_did_not_say_how_firmly_it_is_wanted(tmp_path, stats):
+    # The model answered again that the strength was not said. The question is not repeated; the model decides.
+    agent, _, _, decider = e2_agent(tmp_path, stats, NO_ELEVATOR, [PLAINLY, PLAINLY], decisions=[ASK])
     agent.turn("s1", REQUEST)
     result = agent.turn("s1", "לא יודעת")
-    assert (result.outcome, result.question) == ("answered", None)
-    assert [card.listing_id for card in result.cards] == ["lift"]
+    assert (result.outcome, result.question_kind, result.relaxed) == ("asked", q.BLOCKING_REQUIREMENT, [])
     assert result.understood["criteria"]["must_have"] == ["elevator"]
-
-
-def test_a_feature_the_renter_called_required_is_not_asked_about(tmp_path, stats):
-    agent, _, _, _ = e2_agent(tmp_path, stats, ELEVATOR_LISTINGS, [REQUIRED], shown=["lift"])
-    assert agent.turn("s1", REQUEST).outcome == "answered"
+    assert "the renter called it required: no" in decider.prompts[0]
 
 
 def test_a_term_of_the_rental_is_never_asked_about_as_required_or_preferred(tmp_path, stats):
-    # Pets allowed is not in the closed list (Noa, 2026-12-12): it stays a requirement, with no question.
-    listings = [make("pets", terms={"pets_allowed": "yes"}), make("none", rent=8100, terms={"pets_allowed": "no"})]
+    # Pets allowed is not in the closed list (Noa, 2026-12-12): with nothing found the question is the blocking one.
+    listings = [make("none", terms={"pets_allowed": "no"})]
     plainly = answer(**THREE_ROOMS, must_have=["pets_allowed"], strength_not_said=["pets_allowed"])
-    agent, _, _, _ = e2_agent(tmp_path, stats, listings, [plainly], shown=["pets"])
+    agent, _, _, decider = e2_agent(tmp_path, stats, listings, [plainly])
     result = agent.turn("s1", REQUEST)
-    assert (result.outcome, result.question) == ("answered", None)
-    assert [card.listing_id for card in result.cards] == ["pets"]
+    assert (result.outcome, result.question_kind) == ("asked", q.BLOCKING_REQUIREMENT)
+    assert "חיות מחמד מותרות" in result.question and decider.prompts == []
 
 
-def test_the_budget_is_asked_about_first_and_the_feature_in_the_turn_of_the_answer(tmp_path, stats):
+def test_after_the_budget_question_the_listings_found_are_shown_with_no_second_question(tmp_path, stats):
+    # One question before the first cards, and only about the budget (Noa, 2026-12-12).
     listings = [
         make("lift", rent=8000, vaad=VAAD_300, features={"elevator": "yes"}),
         make("stairs", rent=8100, vaad=VAAD_300),
         make("over", rent=8900, vaad=VAAD_300, features={"elevator": "yes"}),
     ]
     with_vaad = dict(THREE_ROOMS, budget_includes="vaad")
-    understandings = [
-        PLAINLY,
-        answer(**with_vaad, must_have=["elevator"], strength_not_said=["elevator"]),
-        answer(**with_vaad, must_have=["elevator"]),
-    ]
+    understandings = [PLAINLY, answer(**with_vaad, must_have=["elevator"], strength_not_said=["elevator"])]
     agent, _, _, _ = e2_agent(tmp_path, stats, listings, understandings, shown=["lift"])
 
     first = agent.turn("s1", REQUEST)
     second = agent.turn("s1", "כולל ועד בית")
-    third = agent.turn("s1", "חובה")
+
+    assert (first.outcome, first.question_kind) == ("asked", q.BUDGET_INCLUDES)
+    assert (second.outcome, second.question) == ("answered", None)  # "stairs" would come back, and still no question
+    assert [card.listing_id for card in second.cards] == ["lift"]
+    _, answered = records(tmp_path)
+    assert steps(answered) == [ANSWER_RECEIVED] + SEARCHED + EXPLAINED
+    assert [record["totals"]["model_requests"] for record in records(tmp_path)] == [1, 2]
+
+
+def test_with_nothing_found_the_budget_is_asked_about_first_and_the_feature_in_the_turn_of_the_answer(tmp_path, stats):
+    # "over" is ruled out by the budget alone, "stairs" by the elevator alone. Nothing meets both.
+    listings = [make("stairs", rent=8100, vaad=VAAD_300), make("over", rent=8900, vaad=VAAD_300, features={"elevator": "yes"})]
+    with_vaad = dict(THREE_ROOMS, budget_includes="vaad")
+    understandings = [
+        PLAINLY,
+        answer(**with_vaad, must_have=["elevator"], strength_not_said=["elevator"]),
+        answer(**with_vaad, nice_to_have=["elevator"]),
+    ]
+    agent, _, _, decider = e2_agent(tmp_path, stats, listings, understandings, shown=["stairs"])
+
+    first = agent.turn("s1", REQUEST)
+    second = agent.turn("s1", "כולל ועד בית")
+    third = agent.turn("s1", "עדיף")
 
     assert (first.outcome, first.question_kind) == ("asked", q.BUDGET_INCLUDES)
     assert (second.outcome, second.question_kind) == ("asked", q.MUST_OR_NICE)  # one question in a turn
-    assert third.outcome == "answered" and [card.listing_id for card in third.cards] == ["lift"]
-    _, asked_again, answered = records(tmp_path)
-    assert steps(asked_again) == [ANSWER_RECEIVED] + SEARCHED + [("ask_user", "interrupt")]
+    assert third.outcome == "answered" and [card.listing_id for card in third.cards] == ["stairs"]
+    asked_first, asked_again, answered = records(tmp_path)
+    assert steps(asked_first) == SEARCHED + [("ask_user", "interrupt")]  # the budget question comes from the router
+    assert steps(asked_again) == [ANSWER_RECEIVED] + ASKED_IN_THE_RELAXATION
     assert steps(answered) == [ANSWER_RECEIVED] + SEARCHED + EXPLAINED
     assert [record["totals"]["model_requests"] for record in records(tmp_path)] == [1, 1, 2]
+    assert decider.prompts == []
 
 
 # --- nothing found: relax one feature of the closed list for this answer, or ask (Noa, 2026-12-12) ---
 
-NO_ELEVATOR = [make("s1", rent=8000), make("s2", rent=8100)]
 OFFER_ELEVATOR = (
     "- elevator (מעלית): the renter called it required: yes; "
     "listings that only this requirement rules out: 2; listings it rules out on its own: 2"
@@ -543,6 +587,17 @@ def test_a_question_after_a_relaxation_that_found_nothing_is_about_the_request_a
     assert len(result.funnel) == 6 and result.funnel[-2]["requirement"] == "must_have:elevator"
 
 
+def test_required_or_preferred_is_read_from_the_request_as_given_not_from_the_search_after_a_relaxation(tmp_path, stats):
+    # Each feature alone adds nothing, so neither is asked about. Once the elevator is relaxed the storage alone
+    # rules out both listings, but only in a request the renter did not make: the count would not be theirs.
+    both_plainly = answer(**THREE_ROOMS, must_have=["elevator", "storage"], strength_not_said=["elevator", "storage"])
+    agent, _, _, decider = e2_agent(tmp_path, stats, NEITHER, [both_plainly], decisions=[relax("elevator"), ASK])
+    result = agent.turn("s1", REQUEST)
+    assert (result.outcome, result.question_kind) == ("asked", q.BLOCKING_REQUIREMENT)
+    assert result.question == blocking_text(NEITHER, both_plainly)
+    assert len(decider.prompts) == 2
+
+
 def test_a_cap_after_a_relaxation_that_found_nothing_says_what_was_tried(tmp_path, stats):
     agent, _, _, _ = e2_agent(tmp_path, stats, NEITHER, [BOTH_REQUIRED], decisions=[relax("elevator")], max_steps=6)
     result = agent.turn("s1", REQUEST)
@@ -564,13 +619,22 @@ def many(count: int, **given) -> list:
 TOP_THREE = ["a00", "a01", "a02"]
 
 
+def narrowing_text(listings, understanding, sure: int) -> str:
+    """The narrowing question, from a search of the request as the renter gave it."""
+    result = s.search(listings, criteria_of(understanding))
+    return q.narrowing_question(criteria_of(understanding), sure, 3, result.funnel, result.pool).text
+
+
 def test_more_than_ten_sure_matches_show_the_first_three_with_a_narrowing_question(tmp_path, stats):
-    agent, _, explainer, decider = e2_agent(tmp_path, stats, many(11), [NOT_SAID], shown=TOP_THREE)
+    # Eleven listings meet everything; two more have two rooms, so the number of rooms rules out 2 of the 13.
+    listings = many(11) + [make("small1", rooms=2), make("small2", rooms=2)]
+    agent, _, explainer, decider = e2_agent(tmp_path, stats, listings, [NOT_SAID], shown=TOP_THREE)
 
     result = agent.turn("s1", REQUEST)
 
-    expected = q.narrowing_question(criteria_of(NOT_SAID), sure=11, shown=3).text
+    expected = narrowing_text(listings, NOT_SAID, sure=11)
     assert "נמצאו 11 דירות" in expected and "שכונה" in expected and "תקציב" not in expected
+    assert "מספר החדרים המינימלי (2 מתוך 13 במאגר)" in expected  # the count of the funnel, built in code
     assert (result.outcome, result.question, result.question_kind) == ("answered", expected, q.NARROW)
     assert [card.listing_id for card in result.cards] == TOP_THREE  # shown, not only asked
     assert aw.as_text(result).endswith("\n\n" + expected + "\n")
@@ -620,6 +684,31 @@ def test_the_narrowing_question_is_shown_also_when_a_cap_stops_the_explanation(t
     assert explainer.prompts == [] and len(result.cards) == 3
     assert result.question_kind == q.NARROW
     assert result.notes == [ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION]
+
+
+# --- every relaxation question and every narrowing question holds a count of the funnel (Noa, 2026-12-12) ---
+
+TWO_ROOMS_ONLY = [make("small", rooms=2)]
+COUNTED = [
+    # listings, understanding, the model's decisions, the kind of question, the funnel row, its field, how it is said
+    (NO_ELEVATOR, PLAINLY, [], q.MUST_OR_NICE, "must_have:elevator", "added_without_it", "פוסלת: {count}."),
+    (NO_ELEVATOR, REQUIRED, [ASK], q.BLOCKING_REQUIREMENT, "must_have:elevator", "added_without_it", "פוסלת: {count}."),
+    (TWO_ROOMS_ONLY, REQUIRED, [], q.BLOCKING_REQUIREMENT, "rooms_min", "removed_alone", "({count} מתוך {pool})"),
+    (many(11) + TWO_ROOMS_ONLY, NOT_SAID, [], q.NARROW, "rooms_min", "removed_alone", "({count} מתוך {pool} במאגר)"),
+]
+
+
+@pytest.mark.parametrize("listings, understanding, decisions, kind, requirement, field, said_as", COUNTED)
+def test_the_count_in_the_question_is_the_one_in_the_funnel_of_the_answer(
+    tmp_path, stats, listings, understanding, decisions, kind, requirement, field, said_as
+):
+    shown = TOP_THREE if kind == q.NARROW else ()
+    agent, _, _, _ = e2_agent(tmp_path, stats, listings, [understanding], shown=shown, decisions=decisions)
+    result = agent.turn("s1", REQUEST)
+    assert result.question_kind == kind
+    [row] = [row for row in result.funnel if row["requirement"] == requirement]
+    assert row[field] > 0  # a number that says something, not a zero that is in every text
+    assert said_as.format(count=row[field], pool=result.pool) in result.question
 
 
 # --- the graph of e2 ---

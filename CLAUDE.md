@@ -42,7 +42,7 @@ Read `docs/data-generation-rules.md` before touching the generator, the writer p
 - What must be correct is done in code, with unit tests. What needs language understanding is done by the LLM.
 - The model reports only what the listing says. Every assumption lives in code (`COST_RULES` in `costs.py`), has a test, and is shown to the renter as an estimate.
 - Unknown stays unknown. Never guess, in code or in a prompt.
-- The model never words a question to the renter. Questions are built in code (`questions.py`), and code decides when one is asked.
+- The model never words a question to the renter. Questions are built in code (`questions.py`) from templates, the list of what may be asked is closed, and code decides when one is asked. Before the first cards the agent asks at most one question, and only what the budget covers; "required or preferred?" is asked only when the search found nothing. Every relaxation or narrowing question holds a count of the funnel (Noa, 2026-12-12).
 - The agent relaxes on its own only a feature of the closed list (`relax.RELAXABLE`), for one answer, marked on the card and never saved. A budget, a place, rooms, a date or a term of the rental changes only through a question to the renter (Noa, 2026-12-12).
 - Do not put examples from the test listings into a prompt. Prompt rules are general.
 - A change to the schema is a change to the model's input. Measure it like a prompt change.
