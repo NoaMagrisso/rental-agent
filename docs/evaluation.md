@@ -30,7 +30,7 @@ Related: [data.md](data.md) (the data being evaluated), [architecture.md](archit
 
 The last two runs of v2 were `--fresh` with no code change, so the mismatches change between runs. Three known limits were frozen with v2: L02 (`vaad.period_months` came back as 1 in 2 of 3 runs), L03 ("לפרטים בפרטי" read as "no broker" in 1 of 3 runs, the serious one), and L06 (VAT missing from the wording in 1 of 3 runs). Decision: three runs on ten listings are not enough to change the wording. What it does not show: the answer sheet was fixed after seeing outputs, and the v2 rules were written after seeing the errors, so 132/132 shows that the model follows the rules, not that it generalizes. The retry was raised from 3 to 5 attempts after 503 errors.
 
-**The text stage.** Run 2i wrote the 200 texts: 200 of 200 written, 46 requests, 136,942 tokens. 183 passed the check on the first attempt, 10 on the second, 7 on the third. The failures over all attempts: 18 missing planted word, 8 missing cost keyword, 8 missing amount, 2 missing wording. No forbidden planted word was written.
+**The text stage.** Run 2i wrote the 200 texts: 200 of 200 written, 46 requests, 136,942 tokens. 183 passed the check on the first attempt, 10 on the second, 7 on the third. The failures over all attempts (39 in the answer sheet): 18 missing planted word, 8 missing cost keyword, 8 missing amount, 2 missing wording, and 3 attempts that returned no text. No forbidden planted word was written. The run log counts 46 requests and 48 API calls.
 
 **The hard cases, by state of the text** (step 3a, 800 cost cells, scoring rule 2: a vague vaad or arnona is "extra" with no amount and its wording kept):
 
@@ -40,12 +40,14 @@ The last two runs of v2 were `--fresh` with no code change, so the mismatches ch
 | Prompt 2 | 776/800 (97%) | 213/236 (90%) | 563/564 (100%) | 207 |
 | Prompt 3 | 785/800 (98%) | 222/236 (94%) | 563/564 (100%) | 251 |
 
+"Requests" is the number of API calls in the saved run (`requests.api_calls`). The runs also had cache hits: 10 in prompt 1 and 341 in prompt 3, so a request count is not the number of listings sent fresh.
+
 A "model" that answers unknown for every cost scores 564/800 (70%) overall and 0% on the 236 costs the text speaks about; that is why the table has two columns.
 
 **What broke and was fixed.**
 
-- Prompt 1 failed 77 cells. 47 were "no broker fee" answers where the text was silent, caused by a rule "an owner's listing means none"; 29 of 30 vague wordings failed. Prompt 2 removed the owner rule and added a line about the wording: 24 failures.
-- Prompt 3 added exactly one line about a vague charge (ASCII only, with no Hebrew example, because an example would come from the test listings): 15 failures. Vague vaad and arnona were read as "extra" with the wording in 23 of 24.
+- Prompt 1 failed 73 cells under scoring rule 2, the rule of the table (77 under rule 1, the rule in force when it ran). 47 were "no broker fee" answers where the text was silent, caused by a rule "an owner's listing means none"; 25 of 30 vague wordings failed under rule 2 (29 of 30 under rule 1). Prompt 2 removed the owner rule and added a line about the wording: 24 failures.
+- Prompt 3 added exactly one line about a vague charge (ASCII only, with no Hebrew example, because an example would come from the test listings): 15 failures. Vague vaad and arnona were read as "extra" with no amount in 23 of 24 and the wording was kept in 23 of 24; it matched the expected wording exactly in 17 of 24 (6 quotes left out the name of the cost, for example "כמו בשאר הבניין" for "ארנונה כמו בשאר הבניין", and 1 had no wording).
 - All amounts, `months_of_rent` and `period_months` were 200/200 on prompt 3. What is left is status: broker fee 196/200, parking 198/200, arnona 199/200.
 - Two failures that are defects of the data, not of the model: gen-0124 and gen-0120 (see [data.md](data.md)). They are still counted as failures; the table was not corrected by hand.
 - gen-0100 ("השוכר לא משלם עמלה") flipped between runs and was left alone. Vague parking went from 2 of 3 to 0 of 3 on prompt 3 (a cell of 3, one run: unknown whether it is stable).
@@ -60,7 +62,7 @@ A "model" that answers unknown for every cost scores 564/800 (70%) overall and 0
 
 ## b. Search and ranking
 
-**What is code, with unit tests.** Hard requirements have three answers: yes, no, unknown. "No" drops the listing; "unknown" stays, ranked after the certain matches, with the open requirement named on the card. The budget ceiling is compared with the total monthly cost, not the rent; an incomplete total is a lower bound, so it is "no" if it is already over the ceiling and "unknown" if it is under. An entry date that is too late but flexible is "unknown". The funnel (FR-15) counts, for every requirement, how many listings remain, how many remain with something open, and how many would be added if only that requirement were removed. The order is: certain first, then the rules score, then the lower total cost, then the id. `test_search.py` holds 38 tests; three hand-made mutations (the ceiling on rent, "unknown" dropped like "no", an archived listing admitted) were all caught.
+**What is code, with unit tests.** Hard requirements have three answers: yes, no, unknown. "No" drops the listing; "unknown" stays, ranked after the certain matches, with the open requirement named on the card. The budget ceiling is compared with the total monthly cost, not the rent; an incomplete total is a lower bound, so it is "no" if it is already over the ceiling and "unknown" if it is under. An entry date that is too late but flexible is "unknown". The funnel (FR-15) counts, for every requirement, how many listings remain, how many remain with something open, and how many would be added if only that requirement were removed. The order is: certain first, then the rules score, then the lower total cost, then the id. `test_search.py` holds 42 tests today (counted with `pytest --collect-only`); three hand-made mutations (the ceiling on rent, "unknown" dropped like "no", an archived listing admitted) were all caught.
 
 **The ambiguous cases.** A missing entry date, a vague cost and a conflict are kept in the data and shown, never guessed: a conflict resolves to the costlier reading and is flagged, a vague cost makes the total "at least", an unknown requirement is listed as open. A real example (run 3): of 183 active listings, 52 remained after the city, 21 after the minimum rooms, 5 after the maximum rooms; the date alone removed 20 and left 1 open.
 
