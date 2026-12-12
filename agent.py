@@ -43,12 +43,18 @@ if all its attempts fit under both request caps. When a cap stops the turn, the 
 before the search nothing is shown; after it, what was found is shown without the model's sentences.
 Nothing else bounds the loop: there is no rule of one relaxation per turn (Noa, 2026-12-12).
 
+Two more rules of the conversation, in code here (Noa, 2026-12-12). At most MAX_QUESTIONS_IN_A_ROW
+turns in a row end with a question and no result: after that the turn shows what the search found,
+and when that is nothing it says so with the numbers of the funnel. A relaxation is not a question
+and is not held back. And a message longer than MAX_MESSAGE_CHARS is not read: no step runs, the
+renter is asked to shorten it, and a question that waits for an answer keeps waiting.
+
 What is kept between the turns of a conversation is the graph state, held in memory by the
 LangGraph checkpointer under the session id: the renter's messages, the last understanding, the
 question the renter was asked last, and which questions were already answered.
 Only plain JSON goes there. The working objects of one turn (the run log, the budget, the search
 result, what was relaxed) are in Turn, the context of one run of the graph, and are gone when the
-turn ends.
+turn ends. The Agent itself counts, per conversation, the turns and the questions asked in a row.
 
 The three models and the similarity come in as functions, so this file imports neither the model SDK
 nor the embedding model, and the tests use fakes. The real ones are built in main().
@@ -94,6 +100,14 @@ DAILY_PATH = ROOT / "cache" / "agent-daily-requests.json"
 MAX_MODEL_REQUESTS_PER_TURN = 4
 MAX_STEPS_PER_TURN = 8  # an ordinary turn uses 4; with one relaxation 7, and 8 when the turn also answers a question
 MAX_MODEL_REQUESTS_PER_DAY = 100  # the free tier allows 500 a day, shared with every other script
+# At most this many turns in a row may end with a question and no result (Noa, 2026-12-12). After that the
+# turn shows what the search found, also when it is nothing. A narrowing question comes with listings
+# and is not counted. A relaxation is not a question: only the caps above limit it.
+MAX_QUESTIONS_IN_A_ROW = 2
+# A renter's message longer than this is not read: no step runs, and the renter is asked to shorten it
+# (Noa, 2026-12-12). It bounds what one message costs, how much room hidden instructions have, and what
+# the model is asked to read at once. Counted in characters. The number is our decision, no source.
+MAX_MESSAGE_CHARS = 1000
 
 # The quota policy of the three model steps: a second attempt only after a 503 (the provider is
 # overloaded), never after an answer that fails the schema. The understanding and the explanation
@@ -125,6 +139,7 @@ LOGGED_TOP = 5  # the search step records this many listings from the top (the k
 
 # Renter-facing Hebrew, impersonal. Written by Claude Code; Noa edits it.
 NOT_UNDERSTOOD = "הבקשה לא הובנה הפעם, ולכן לא בוצע חיפוש. אפשר לנסות שוב, או לנסח אותה אחרת."
+MESSAGE_TOO_LONG = "ההודעה ארוכה מדי: {chars:,} תווים, והמקסימום הוא {limit:,}. היא לא נקראה. אפשר לקצר אותה ולשלוח שוב."
 PLACE_NOT_IN_DATA = "המקום שביקשת לא נמצא במאגר: {places}. לא בוצע חיפוש, כדי לא להציג דירות ממקום אחר."
 NO_RESULTS = "לא נמצאו דירות שעומדות בכל הדרישות."
 LIMIT_REACHED = {
@@ -143,6 +158,9 @@ RELAXED_FOR_THIS_ANSWER = (
     "הבקשה עצמה לא שונתה, ועל כל דירה מסומן מה הוגמש."
 )
 NO_RESULTS_ALSO_RELAXED = "לא נמצאו דירות שעומדות בכל הדרישות, גם כשהוגמשו: {features}."
+# Nothing was found and a question was due, after MAX_QUESTIONS_IN_A_ROW questions in a row. Said after the
+# numbers of the funnel (questions.blocking_numbers).
+NO_MORE_QUESTIONS = "כדי לא לשאול עוד שאלה ברצף, התוצאה מוצגת כמו שהיא. אפשר לשנות דרישה ולשלוח שוב."
 
 
 class ConversationState(TypedDict, total=False):
@@ -166,6 +184,9 @@ class Turn:
     budget: TurnBudget
     today: date
     resuming: bool = False  # this turn is the renter's answer to a question: the graph goes on from ask_user
+    asked_in_a_row: int = 0  # the turns just before this one that ended with a question and no result
+    may_ask: bool = True  # False after MAX_QUESTIONS_IN_A_ROW such turns: this turn shows what the search found
+    held_back: list[str] = field(default_factory=list)  # the keys of the questions this turn did not ask for that reason
     understood: Optional[un.Understood] = None
     as_asked: Optional[SearchResult] = None  # the search of the request as the renter gave it, nothing relaxed
     result: Optional[SearchResult] = None  # the last search of the turn: the same one, or the one after a relaxation
@@ -266,6 +287,10 @@ def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
 
     if not turn.result.found:
         answer.notes.append(NO_RESULTS_ALSO_RELAXED.format(features=_names(turn.relaxed)) if turn.relaxed else NO_RESULTS)
+        if turn.held_back:
+            # A question was due and was not asked: the renter is told what the funnel counted, as a statement.
+            answer.notes.append(q.blocking_numbers(turn.as_asked.funnel, turn.as_asked.pool))
+            answer.notes.append(NO_MORE_QUESTIONS)
         if turn.stopped:
             answer.notes.append(f"{LIMIT_REACHED[turn.stopped]} {NOTHING_MORE_TRIED}")
         return answer
@@ -304,6 +329,7 @@ class Agent:
         max_steps: int = MAX_STEPS_PER_TURN,
         max_requests: int = MAX_MODEL_REQUESTS_PER_TURN,
         daily_cap: int = MAX_MODEL_REQUESTS_PER_DAY,
+        max_questions_in_a_row: int = MAX_QUESTIONS_IN_A_ROW,
     ):
         self.listings = listings
         self.locations = locations
@@ -319,7 +345,9 @@ class Agent:
         self._today = today
         self._max_steps = max_steps
         self._max_requests = max_requests
+        self._max_questions = max_questions_in_a_row
         self._turns: dict[str, int] = {}  # turns so far, per conversation
+        self._asked_in_a_row: dict[str, int] = {}  # per conversation: the last turns that ended with a question
         self.graph = self._build_graph()
 
     def _build_graph(self):
@@ -369,6 +397,15 @@ class Agent:
             step.flag(f"the turn stopped before {before}: {limit}")
         turn.stopped = limit
 
+    def _hold_back(self, turn: Turn, question: q.Question) -> None:
+        """A question was due, after the most questions allowed in a row. It is not asked; the run log says which."""
+        if question.key in turn.held_back:
+            return
+        with turn.run.step("question_cap", "guardrail") as step:
+            step.record(question=question.key, in_a_row=turn.asked_in_a_row, limit=self._max_questions)
+            step.flag(f"a question was not asked, after {turn.asked_in_a_row} in a row: {question.key}")
+        turn.held_back.append(question.key)
+
     # --- the six nodes ---
 
     def _understand(self, state: ConversationState, turn: Turn) -> dict:
@@ -409,23 +446,27 @@ class Agent:
     def _route(self, state: ConversationState, turn: Turn) -> dict:
         """Decide what comes after a search. Plain code: the model reported, the search counted."""
         with turn.run.step("route", "code") as step:
-            decision, question = self._after_search(state, turn)
+            decision, question, not_asked = self._after_search(state, turn)
             step.record(decision=decision, question=question.key if question else None)
+        if not_asked:
+            self._hold_back(turn, not_asked)
         return {"route": decision, "question": asdict(question)} if question else {"route": decision}
 
-    def _after_search(self, state: ConversationState, turn: Turn) -> tuple[str, Optional[q.Question]]:
+    def _after_search(
+        self, state: ConversationState, turn: Turn
+    ) -> tuple[str, Optional[q.Question], Optional[q.Question]]:
+        """The decision, the question to ask, and the question that was due and may not be asked."""
         result = turn.result
         if turn.relaxed:
             # The search ran again with a feature relaxed. No question here: listings go on, nothing goes back.
-            return (CONTINUE if result.found else RELAX_OR_NARROW), None
+            return (CONTINUE if result.found else RELAX_OR_NARROW), None, None
         # Before the first cards at most one question, and only about the budget, when its answer can add a
         # listing (Noa, 2026-12-12). "Required or preferred?" is never asked here: what was found is shown.
         question = q.budget_question(turn.understood.criteria, result.funnel, state.get("asked", []))
-        if question:
-            return ASK, question
-        if not result.found or sure_matches(result) > rx.TOO_MANY:
-            return RELAX_OR_NARROW, None
-        return CONTINUE, None
+        if question and turn.may_ask:
+            return ASK, question, None
+        decision = RELAX_OR_NARROW if not result.found or sure_matches(result) > rx.TOO_MANY else CONTINUE
+        return decision, None, question
 
     def _ask_user(self, state: ConversationState, turn: Turn) -> dict:
         """Stop the graph on a question to the renter (a LangGraph interrupt), and go on from here with the answer.
@@ -470,17 +511,26 @@ class Agent:
         must_or_nice = q.must_or_nice_question(
             turn.understood.criteria, strength_not_said, turn.as_asked.funnel, state.get("asked", [])
         )
-        if not turn.as_asked.funnel:
-            decision = CONTINUE  # the renter gave no requirement: there is nothing to relax or to ask about
-        elif must_or_nice or found_without_all == 0:
-            # A question the renter can settle, no feature to relax, or relaxing all of them together finds nothing.
-            decision = ASK
+        nothing_to_ask_about = not turn.as_asked.funnel  # the renter gave no requirement
+        if nothing_to_ask_about:
+            decision = CONTINUE  # there is nothing to relax either
+        elif must_or_nice and turn.may_ask:
+            decision = ASK  # a question the renter can settle
+        elif found_without_all == 0:
+            # No feature to relax, or relaxing all of them together finds nothing. Ask, or after the most
+            # questions allowed in a row show the empty result.
+            decision = ASK if turn.may_ask else CONTINUE
         else:
-            decision = MODEL_DECIDES
+            decision = MODEL_DECIDES  # also when no question may be asked: a relaxation is not a question
         with turn.run.step("relax_or_narrow", "code") as step:
             step.record(case="nothing_found", offered=features, found_without_all=found_without_all, decision=decision)
             step.flag("the search found nothing")  # every such turn is marked for a reviewer (Noa, 2026-12-11)
+        if must_or_nice and not turn.may_ask:
+            self._hold_back(turn, must_or_nice)
+            must_or_nice = None
         if decision == CONTINUE:
+            if not nothing_to_ask_about:
+                self._hold_back(turn, q.blocking_question(turn.as_asked.funnel, turn.as_asked.pool))
             return {"route": CONTINUE}
         if decision == MODEL_DECIDES:
             refusal = turn.budget.refusal(RELAX_MAX_ATTEMPTS)
@@ -495,6 +545,9 @@ class Agent:
                 return {"route": RELAX}
         # Ask about the request as the renter gave it, also when a relaxation was tried first.
         question = must_or_nice or q.blocking_question(turn.as_asked.funnel, turn.as_asked.pool)
+        if not turn.may_ask:
+            self._hold_back(turn, question)
+            return {"route": CONTINUE}  # the empty result is shown, with the numbers of the funnel
         return {"route": ASK, "question": asdict(question)}
 
     def _explain(self, state: ConversationState, turn: Turn) -> dict:
@@ -513,6 +566,13 @@ class Agent:
 
     # --- one turn ---
 
+    def _refuse_long_message(self, run: RunLog, chars: int) -> Answer:
+        """The message is longer than MAX_MESSAGE_CHARS: it is not read, and the renter is asked to shorten it."""
+        with run.step("message_length", "guardrail") as step:
+            step.record(chars=chars, limit=MAX_MESSAGE_CHARS)
+            step.flag(f"the message was not read: {chars} characters, the limit is {MAX_MESSAGE_CHARS}")
+        return Answer("message_too_long", notes=[MESSAGE_TOO_LONG.format(chars=chars, limit=MAX_MESSAGE_CHARS)])
+
     def turn(self, session_id: str, message: str) -> Answer:
         """Run one turn of a conversation and return the answer as data. Always writes one line to the run log.
 
@@ -525,11 +585,30 @@ class Agent:
         resuming = self.graph.get_state(config).next == ("ask_user",)
         # A new budget and a new line of the run log either way: an answer is a new turn (Noa, 2026-12-12).
         budget = TurnBudget(self.daily, self._max_steps, self._max_requests, self.daily_cap)
-        with RunLog(self.log_path, session_id, number, message, manifest=self.manifest) as run:
-            turn = Turn(run, budget, self._today(), resuming=resuming)
+        # The run log keeps at most the limit of a message too: a longer one is not read, and not stored whole.
+        with RunLog(self.log_path, session_id, number, message[:MAX_MESSAGE_CHARS], manifest=self.manifest) as run:
+            if len(message) > MAX_MESSAGE_CHARS:
+                # Before the graph: nothing is understood, searched or resumed. A question that waits keeps waiting.
+                answer = self._refuse_long_message(run, len(message))
+                run.finish(
+                    answer.outcome, shown=[], explanation_shown=False, question=None, relaxed=[],
+                    requests_today=self.daily.used(), shown_text=as_text(answer),
+                )
+                return answer
+            in_a_row = self._asked_in_a_row.get(session_id, 0)
+            turn = Turn(
+                run, budget, self._today(), resuming=resuming,
+                asked_in_a_row=in_a_row, may_ask=in_a_row < self._max_questions,
+            )
             start = Command(resume=message) if resuming else {"message": message, "route": CONTINUE}
             self.graph.invoke(start, config, context=turn)
             answer = build_answer(turn, self.locations)
+            # A question with no result adds one to the row; a result that was shown, also an empty one,
+            # starts it again. A turn that showed neither (not understood, a cap before the search) changes nothing.
+            if answer.outcome == "asked":
+                self._asked_in_a_row[session_id] = in_a_row + 1
+            elif answer.outcome in ("answered", "no_results"):
+                self._asked_in_a_row[session_id] = 0
             run.finish(
                 answer.outcome,
                 shown=[item.listing.listing_id for item in turn.explained.listings] if turn.explained else [],

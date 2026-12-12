@@ -703,6 +703,55 @@ def test_the_manifest_of_an_agent_run_names_the_model_the_prompts_the_data_and_t
     assert manifest["changes_since_previous_run"] == ["the previous run has no run manifest: nothing is compared"]
 
 
+# --- the length of the renter's message: checked in code before anything is read (Noa, 2026-12-12) ---
+
+
+def test_a_message_longer_than_the_limit_is_not_read_and_the_renter_is_asked_to_shorten_it(tmp_path, stats):
+    assert ag.MAX_MESSAGE_CHARS == 1000
+    agent, understander, explainer = simple_agent(tmp_path, stats)
+    too_long = "דירת 3 חדרים. " + "ב" * 987  # 1,001 characters
+    assert len(too_long) == 1001
+
+    result = agent.turn("s1", too_long)
+
+    assert result.outcome == "message_too_long"
+    assert result.notes == [
+        "ההודעה ארוכה מדי: 1,001 תווים, והמקסימום הוא 1,000. היא לא נקראה. אפשר לקצר אותה ולשלוח שוב."
+    ]
+    assert (result.summary, result.cards, result.question, result.understood) == (None, [], None, None)
+    assert understander.prompts == [] and explainer.prompts == []  # no step of the pipeline ran
+
+    [record] = records(tmp_path)
+    assert steps(record) == [("message_length", "guardrail")]
+    step = step_named(record, "message_length")
+    assert step["detail"] == {"chars": 1001, "limit": 1000}
+    assert len(step["flags"]) == 1
+    assert record["outcome"] == "message_too_long"
+    assert record["request"] == too_long[:1000]  # the run log keeps the start of the message, not all of it
+    assert record["result"]["shown_text"] == result.notes[0] + "\n"
+    assert record["totals"]["model_requests"] == 0 and agent.daily.used() == 0
+    assert rt.needs_review(record)
+
+
+def test_a_message_of_exactly_the_limit_is_read(tmp_path, stats):
+    agent, understander, _ = simple_agent(tmp_path, stats)
+    at_the_limit = "דירת 3 חדרים. " + "ב" * 986
+    assert len(at_the_limit) == ag.MAX_MESSAGE_CHARS
+    assert agent.turn("s1", at_the_limit).outcome == "answered"
+    assert at_the_limit in understander.prompts[0]
+    assert records(tmp_path)[0]["request"] == at_the_limit
+
+
+def test_a_message_that_was_too_long_leaves_the_conversation_as_it_was(tmp_path, stats):
+    agent, understander, explainer = simple_agent(tmp_path, stats)
+    agent.turn("s1", "ב" * 5000)
+    result = agent.turn("s1", REQUEST)
+    assert result.outcome == "answered"
+    assert un.NOTHING_YET in understander.prompts[0]  # the first message the model sees is the second one
+    assert "בבבבב" not in understander.prompts[0] and "בבבבב" not in explainer.prompts[0]
+    assert [record["run_id"] for record in records(tmp_path)] == ["s1:1", "s1:2"]  # it was still a turn
+
+
 def test_the_command_line_uses_the_cache_and_logs_outside_git_unless_told_otherwise():
     args = ag.build_parser().parse_args(["--say", "דירה"])
     assert args.fresh is False

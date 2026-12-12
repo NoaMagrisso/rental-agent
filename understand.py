@@ -55,7 +55,10 @@ from text_common import CITY_NAMES, REQUIREMENT_NAMES
 # 4 (2026-12-12, stage e2, not run yet; version 3 was not run either): budget_includes replaces
 # budget_includes_arnona (BUDGET_RULE); strength_not_said is new (STRENGTH_RULE); the prompt holds the
 # question the renter was asked before the message (ASKED_RULE, ASKED_HEADING). The schema changed with it.
-UNDERSTAND_PROMPT_VERSION = 4
+# 5 (2026-12-12, not run yet; version 4 was not run either): the description of RequestCriteria, which is
+# part of the schema the model gets, no longer says which step of the agent reads strength_not_said. It
+# named the router, and since the questions policy of that day the relaxation step reads it. No rule changed.
+UNDERSTAND_PROMPT_VERSION = 5
 
 # "The start of the month" means on or before this day of it. Our decision, no source (Noa, 2026-12-11).
 START_OF_MONTH_DAY = 10
@@ -150,9 +153,9 @@ class RequestCriteria(BaseModel):
 
     The fields of schemas.Criteria, with three differences: the entry date is reported in parts
     (also "the start of the month", which code turns into a day), a place that is not in the
-    data has a field of its own, and strength_not_said, which the search never reads: the router
-    of the agent reads it to decide whether to ask "required or preferred?". Every field is
-    required, so "the renter did not say" is always written on purpose.
+    data has a field of its own, and strength_not_said only reports how the renter named a feature:
+    it filters nothing. Every field is required, so "the renter did not say" is always written
+    on purpose.
     """
 
     cities: list[City] = Field(description="Cities the renter wants. Empty if the renter named none.")

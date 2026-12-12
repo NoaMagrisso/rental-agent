@@ -113,6 +113,19 @@ def test_when_dropping_one_requirement_adds_nothing_the_question_says_so_and_nam
     )
 
 
+def test_the_numbers_of_the_most_blocking_requirement_can_be_said_without_a_question():
+    # After two questions in a row the agent asks no third one (agent.py): it says the same numbers as a statement.
+    alone = [row("city", 0, 50), row("max_total_monthly", 8, 120)]
+    together = [row("city", 0, 50), row("max_total_monthly", 0, 120)]
+    assert q.blocking_numbers(alone, pool=183) == "הדרישה שחוסמת הכי הרבה: התקציב. דירות שרק היא פוסלת: 8."
+    assert q.blocking_numbers(together, pool=183) == (
+        "ויתור על דרישה אחת בלבד לא מוסיף דירות. הדרישה שפוסלת לבדה הכי הרבה דירות: התקציב (120 מתוך 183)."
+    )
+    for rows in (alone, together):
+        assert q.blocking_numbers(rows, pool=183) in q.blocking_question(rows, pool=183).text  # the same words
+        assert "?" not in q.blocking_numbers(rows, pool=183)
+
+
 def test_what_only_one_requirement_rules_out_counts_before_how_much_of_the_pool_it_rules_out():
     # The city rules out most of the pool, but dropping it alone adds less than dropping the budget.
     # (Found by a mutation check: in the tests above the same row led on both counts.)

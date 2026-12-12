@@ -201,6 +201,20 @@ def test_an_answer_that_was_not_understood_leaves_the_question_for_the_next_mess
     assert f"{un.ASKED_HEADING}\n{BUDGET_QUESTION}" in understander.prompts[2]
 
 
+def test_an_answer_that_is_too_long_is_not_read_and_the_question_keeps_waiting(tmp_path, stats):
+    agent, understander, _, _ = e2_agent(tmp_path, stats, BUDGET_LISTINGS, [NOT_SAID, RENT_ONLY], shown=["in", "over"])
+    agent.turn("s1", REQUEST)
+    refused = agent.turn("s1", "רק שכר דירה. " + "ב" * 1000)
+    assert refused.outcome == "message_too_long"
+    assert waiting_at(agent, "s1") == ("ask_user",)  # the graph was not resumed: the question is still the last word
+    result = agent.turn("s1", "רק שכר דירה")
+    assert result.outcome == "answered" and len(result.cards) == 2
+    _, long_answer, third = records(tmp_path)
+    assert steps(long_answer) == [("message_length", "guardrail")]
+    assert steps(third)[0] == ANSWER_RECEIVED
+    assert len(understander.prompts) == 2  # the long answer cost no model request
+
+
 def test_a_step_cap_before_the_question_shows_what_was_found_and_the_question_is_not_remembered(tmp_path, stats):
     # Three steps: the understanding, the search and the router. The question would be the fourth.
     agent, understander, _, _ = e2_agent(tmp_path, stats, BUDGET_LISTINGS, [NOT_SAID, NOT_SAID], max_steps=3)
@@ -684,6 +698,129 @@ def test_the_narrowing_question_is_shown_also_when_a_cap_stops_the_explanation(t
     assert explainer.prompts == [] and len(result.cards) == 3
     assert result.question_kind == q.NARROW
     assert result.notes == [ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION]
+
+
+# --- at most two questions in a row; after that the turn shows what the search found (Noa, 2026-12-12) ---
+
+# "over" is ruled out by the budget alone, "stairs" by the elevator alone. Nothing meets both.
+STAIRS_AND_OVER = [make("stairs", rent=8100, vaad=VAAD_300), make("over", rent=8900, vaad=VAAD_300, features={"elevator": "yes"})]
+WITH_VAAD = dict(THREE_ROOMS, budget_includes="vaad")
+CAP_STEP = ("question_cap", "guardrail")
+
+
+def numbers_text(listings, understanding) -> str:
+    """What the funnel counted for the most blocking requirement, from a search of the request as the renter gave it."""
+    result = s.search(listings, criteria_of(understanding))
+    return q.blocking_numbers(result.funnel, result.pool)
+
+
+def test_after_two_questions_in_a_row_a_third_is_not_asked_and_the_empty_result_is_shown_with_the_funnel_numbers(tmp_path, stats):
+    assert ag.MAX_QUESTIONS_IN_A_ROW == 2
+    required = answer(**WITH_VAAD, must_have=["elevator"])
+    understandings = [PLAINLY, answer(**WITH_VAAD, must_have=["elevator"], strength_not_said=["elevator"]), required]
+    agent, _, explainer, decider = e2_agent(tmp_path, stats, STAIRS_AND_OVER, understandings, decisions=[ASK])
+
+    first = agent.turn("s1", REQUEST)
+    second = agent.turn("s1", "כולל ועד בית")
+    third = agent.turn("s1", "חובה")
+
+    assert [(turn.outcome, turn.question_kind) for turn in (first, second)] == [
+        ("asked", q.BUDGET_INCLUDES), ("asked", q.MUST_OR_NICE),
+    ]
+    # The model chose to ask. A third question in a row is not asked: the empty result is shown, with the numbers.
+    numbers = numbers_text(STAIRS_AND_OVER, required)
+    assert numbers == "הדרישה שחוסמת הכי הרבה: התקציב. דירות שרק היא פוסלת: 1."
+    assert (third.outcome, third.question, third.cards) == ("no_results", None, [])
+    assert third.notes == [ag.NO_RESULTS, numbers, ag.NO_MORE_QUESTIONS]
+    assert aw.as_text(third) == f"{ag.NO_RESULTS}\n\n{numbers}\n\n{ag.NO_MORE_QUESTIONS}\n"
+    assert third.funnel[-2]["requirement"] == "max_total_monthly"  # the same numbers are in the answer as data
+
+    record = records(tmp_path)[2]
+    assert steps(record) == [ANSWER_RECEIVED] + SEARCHED + DECIDED + [CAP_STEP]
+    cap = step_named(record, "question_cap")
+    assert cap["detail"] == {"question": "blocking_requirement:max_total_monthly", "in_a_row": 2, "limit": 2}
+    assert len(cap["flags"]) == 1
+    assert record["outcome"] == "no_results" and record["result"]["question"] is None
+    assert record["totals"]["model_requests"] == 2 and explainer.prompts == []
+    assert waiting_at(agent, "s1") == ()  # the conversation does not wait for an answer
+
+
+def test_a_turn_that_shows_its_result_starts_the_count_of_questions_again(tmp_path, stats):
+    agent, _, _, _ = e2_agent(
+        tmp_path, stats, NO_ELEVATOR, [REQUIRED] * 3, decisions=[ASK] * 3, max_questions_in_a_row=1
+    )
+    outcomes = [agent.turn("s1", message).outcome for message in (REQUEST, "ומה עוד?", "ועכשיו?")]
+    assert outcomes == ["asked", "no_results", "asked"]  # the empty result was shown, so the third turn may ask
+
+
+def test_a_turn_that_was_not_understood_does_not_start_the_count_again(tmp_path, stats):
+    understandings = [REQUIRED, RuntimeError("provider returned 503"), REQUIRED]
+    agent, _, _, _ = e2_agent(
+        tmp_path, stats, NO_ELEVATOR, understandings, decisions=[ASK] * 2, max_questions_in_a_row=1
+    )
+    outcomes = [agent.turn("s1", message).outcome for message in (REQUEST, "אפשר בלי", "אפשר בלי")]
+    assert outcomes == ["asked", "not_understood", "no_results"]  # nothing was shown in between: still one in a row
+
+
+def test_a_narrowing_question_comes_with_listings_and_is_not_counted(tmp_path, stats):
+    agent, _, _, _ = e2_agent(
+        tmp_path, stats, many(11), [NOT_SAID, REQUIRED], shown=TOP_THREE, decisions=[ASK], max_questions_in_a_row=1
+    )
+    first = agent.turn("s1", REQUEST)
+    second = agent.turn("s1", "עם מעלית, חובה")
+    assert (first.outcome, first.question_kind) == ("answered", q.NARROW)
+    assert (second.outcome, second.question_kind) == ("asked", q.BLOCKING_REQUIREMENT)
+
+
+def test_the_questions_in_a_row_are_counted_for_each_conversation_apart(tmp_path, stats):
+    agent, _, _, _ = e2_agent(
+        tmp_path, stats, NO_ELEVATOR, [REQUIRED] * 3, decisions=[ASK] * 3, max_questions_in_a_row=1
+    )
+    assert agent.turn("s1", REQUEST).outcome == "asked"
+    assert agent.turn("s2", REQUEST).outcome == "asked"  # the other conversation was asked nothing yet
+    assert agent.turn("s1", "ומה עוד?").outcome == "no_results"
+
+
+def test_the_budget_question_that_is_not_asked_leaves_the_listings_found_shown(tmp_path, stats):
+    agent, _, _, _ = e2_agent(tmp_path, stats, BUDGET_LISTINGS, [NOT_SAID], shown=["in"], max_questions_in_a_row=0)
+    result = agent.turn("s1", REQUEST)
+    assert (result.outcome, result.question, result.notes) == ("answered", None, [])
+    assert [card.listing_id for card in result.cards] == ["in"]
+    [record] = records(tmp_path)
+    assert steps(record) == SEARCHED + [CAP_STEP] + EXPLAINED
+    assert step_named(record, "route")["detail"] == {"decision": ag.CONTINUE, "question": None}
+    assert step_named(record, "question_cap")["detail"] == {"question": q.BUDGET_INCLUDES, "in_a_row": 0, "limit": 0}
+
+
+def test_the_cap_on_questions_does_not_stop_a_relaxation(tmp_path, stats):
+    # Only the caps of steps and requests limit a relaxation (Noa, 2026-12-12). "Required or preferred?" is not
+    # asked, and the model still decides: here it relaxes the feature, and the listings are shown marked.
+    agent, _, _, decider = e2_agent(
+        tmp_path, stats, NO_ELEVATOR, [PLAINLY], shown=["s1", "s2"], decisions=[relax("elevator")], max_questions_in_a_row=0
+    )
+    result = agent.turn("s1", REQUEST)
+    assert (result.outcome, result.question, result.relaxed, result.notes) == ("answered", None, ["elevator"], [])
+    [record] = records(tmp_path)
+    assert steps(record) == (
+        SEARCHED + [("relax_or_narrow", "code"), CAP_STEP] + DECIDED[1:] + [("search", "code"), ("route", "code")] + EXPLAINED
+    )
+    assert step_named(record, "relax_or_narrow")["detail"]["decision"] == ag.MODEL_DECIDES
+    assert step_named(record, "question_cap")["detail"]["question"] == "must_or_nice:elevator"
+    assert len(decider.prompts) == 1
+
+
+def test_with_nothing_to_relax_and_no_question_left_the_empty_result_is_shown_with_no_model_request(tmp_path, stats):
+    listings = [make("small", rooms=2)]
+    agent, _, _, decider = e2_agent(tmp_path, stats, listings, [NOT_SAID], max_questions_in_a_row=0)
+    result = agent.turn("s1", REQUEST)
+    numbers = numbers_text(listings, NOT_SAID)
+    assert "מספר החדרים המינימלי" in numbers and "דירות שרק היא פוסלת: 1." in numbers
+    assert (result.outcome, result.notes) == ("no_results", [ag.NO_RESULTS, numbers, ag.NO_MORE_QUESTIONS])
+    [record] = records(tmp_path)
+    assert steps(record) == SEARCHED + [("relax_or_narrow", "code"), CAP_STEP]
+    assert step_named(record, "relax_or_narrow")["detail"]["decision"] == ag.CONTINUE
+    assert step_named(record, "question_cap")["detail"]["question"] == "blocking_requirement:rooms_min"
+    assert decider.prompts == [] and record["totals"]["model_requests"] == 1
 
 
 # --- every relaxation question and every narrowing question holds a count of the funnel (Noa, 2026-12-12) ---

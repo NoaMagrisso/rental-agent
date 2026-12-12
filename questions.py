@@ -24,6 +24,10 @@ Every question holds a count of the funnel, filled in here: added_without_it (li
 this requirement rules out) or removed_alone (listings of the whole pool that it rules out). A
 narrowing question of a request with no requirement has no funnel row; it gives the size of the pool.
 
+How many questions may be asked in a row is the agent's rule (agent.MAX_QUESTIONS_IN_A_ROW), not
+decided here. When a question may not be asked, the agent says the numbers of the blocking question
+as a statement (blocking_numbers).
+
 "The answer changes the results" is read from one number, added_without_it. It does not see an
 answer that would remove listings (a budget that turns out to cover the arnona too).
 
@@ -50,14 +54,16 @@ BUDGET_TEXT = (
     "התשובה משנה את התוצאות. דירות שרק התקציב פוסל: {count}."
 )
 MUST_OR_NICE_TEXT = "{feature}: חובה או עדיף? דירות שרק הדרישה הזאת פוסלת: {count}."
-BLOCKING_TEXT = (
-    "לא נמצאו דירות שעומדות בכל הדרישות. הדרישה שחוסמת הכי הרבה: {name}. "
-    "דירות שרק היא פוסלת: {count}. אפשר לשנות אותה, או דרישה אחרת?"
-)
+# What the funnel counted for the most blocking requirement. Said inside the blocking question, and on its
+# own when the agent may not ask another question (agent.MAX_QUESTIONS_IN_A_ROW).
+BLOCKING_NUMBERS = "הדרישה שחוסמת הכי הרבה: {name}. דירות שרק היא פוסלת: {count}."
 # Dropping any one requirement adds nothing: at least two of them have to change.
+BLOCKING_TOGETHER_NUMBERS = (
+    "ויתור על דרישה אחת בלבד לא מוסיף דירות. הדרישה שפוסלת לבדה הכי הרבה דירות: {name} ({count} מתוך {pool})."
+)
+BLOCKING_TEXT = "לא נמצאו דירות שעומדות בכל הדרישות. " + BLOCKING_NUMBERS + " אפשר לשנות אותה, או דרישה אחרת?"
 BLOCKING_TOGETHER_TEXT = (
-    "לא נמצאו דירות שעומדות בכל הדרישות, וויתור על דרישה אחת בלבד לא מוסיף דירות. "
-    "הדרישה שפוסלת לבדה הכי הרבה דירות: {name} ({count} מתוך {pool}). איזו דרישה אפשר לשנות?"
+    "לא נמצאו דירות שעומדות בכל הדרישות, ו" + BLOCKING_TOGETHER_NUMBERS + " איזו דרישה אפשר לשנות?"
 )
 NARROW_TEXT = (
     "נמצאו {sure} דירות שעומדות בכל הדרישות, ומוצגות {shown} הראשונות. {cut} כדי לצמצם אפשר {how}. מה חשוב לך?"
@@ -133,19 +139,30 @@ def must_or_nice_question(
     return None
 
 
-def blocking_question(funnel: list[FunnelRow], pool: int) -> Question:
-    """Nothing was found: name the requirement that blocks the most, and ask whether to change it.
+def _most_blocking(funnel: list[FunnelRow]) -> FunnelRow:
+    """The requirement that alone rules out the most listings (added_without_it); a tie goes to the one that
+    rules out more of the whole pool (removed_alone), then to the first."""
+    return max(funnel, key=lambda row: (row.added_without_it, row.removed_alone))  # max keeps the first of equals
 
-    The most blocking is the one that alone rules out the most listings (added_without_it); a tie
-    goes to the one that rules out more of the whole pool (removed_alone), then to the first.
-    """
-    top = max(funnel, key=lambda row: (row.added_without_it, row.removed_alone))  # max keeps the first of equals
+
+def blocking_question(funnel: list[FunnelRow], pool: int) -> Question:
+    """Nothing was found: name the requirement that blocks the most, and ask whether to change it."""
+    top = _most_blocking(funnel)
     name = requirement_name(top.requirement)
     if top.added_without_it > 0:
         text = BLOCKING_TEXT.format(name=name, count=top.added_without_it)
     else:
         text = BLOCKING_TOGETHER_TEXT.format(name=name, count=top.removed_alone, pool=pool)
     return Question(BLOCKING_REQUIREMENT, f"{BLOCKING_REQUIREMENT}:{top.requirement}", text)
+
+
+def blocking_numbers(funnel: list[FunnelRow], pool: int) -> str:
+    """Nothing was found, and no question may be asked: the numbers of the blocking question, as a statement."""
+    top = _most_blocking(funnel)
+    name = requirement_name(top.requirement)
+    if top.added_without_it > 0:
+        return BLOCKING_NUMBERS.format(name=name, count=top.added_without_it)
+    return BLOCKING_TOGETHER_NUMBERS.format(name=name, count=top.removed_alone, pool=pool)
 
 
 def narrowing_question(criteria: Criteria, sure: int, shown: int, funnel: list[FunnelRow], pool: int) -> Question:

@@ -100,7 +100,8 @@ def test_the_model_reports_every_field_the_search_reads():
     assert read_by_search - reported == {"entry_by"}  # the date is built in code from the parts below
     assert reported - read_by_search == {
         "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year", "entry_start_of_month",
-        # Read by the router of the agent, to decide whether to ask "required or preferred?". Never by the search.
+        # Read by the agent when the search found nothing, to decide whether to ask "required or preferred?"
+        # (the relaxation step). Never by the search.
         "strength_not_said",
     }
 
@@ -308,12 +309,23 @@ def test_prompt_3_holds_the_three_rules_decided_after_the_first_real_run():
         assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
 
 
-def test_prompt_4_holds_the_three_rules_of_e2_and_the_version_was_bumped():
+def test_the_prompt_holds_the_three_rules_of_e2():
     prompt = un.build_prompt("דירה", None, TODAY, LOCATIONS)
     for rule in (un.BUDGET_RULE, un.STRENGTH_RULE, un.ASKED_RULE):
         assert rule in prompt
         assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
-    assert un.UNDERSTAND_PROMPT_VERSION == 4
+
+
+def test_version_5_the_schema_sent_to_the_model_names_no_step_of_the_agent():
+    # The description of RequestCriteria is part of the schema the model gets. Version 4 said that the router
+    # reads strength_not_said, which stopped being true when the question moved to the relaxation step. The
+    # model is told what to report, not which step of the agent reads it (Noa, 2026-12-12).
+    sent = str(un.Understanding.model_json_schema())
+    assert "strength_not_said" in sent
+    for step in ("router", "relax_or_narrow", "ask_user", "relaxation step"):
+        assert step not in sent
+    assert "only reports how the renter named a feature" in un.RequestCriteria.__doc__
+    assert un.UNDERSTAND_PROMPT_VERSION == 5
 
 
 def test_the_budget_rule_tells_the_model_to_leave_the_cover_null_when_the_renter_did_not_say_it():
