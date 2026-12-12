@@ -161,7 +161,7 @@ A layer-by-layer account, with the hard cases, what broke, and what was not meas
 - **Search:** precision at 5 of 0.56 and MRR of 0.76 for the chosen similarity form, on 15 queries and one run; recall at 10 is capped near 0.29 to 0.38.
 - **Understanding and questions:** read by hand in four real runs (24 model requests in all); seven versions of the understanding prompt, three of them never run alone.
 - **The agent:** 1,910 unit tests, hand-made mutation checks after each step, and a run log read with `review_traces.py`.
-- **Not done:** an end-to-end set with expected behaviors, a per-step view across runs, a cost and latency report. The real runs are evidence, not measurement.
+- **Not done:** a per-step view across runs. The real runs are evidence, not measurement.
 
 ## Cost and usage
 
@@ -176,6 +176,14 @@ The agent has no billing account and uses a free tier. Recorded from the four re
 | Total | 24 | 31,211 | 5 |
 
 A failed request (503) counts as a request and adds no tokens. Turn times recorded: 14.3, 4.0 and 1.9 s (run 1, the first includes a retry wait), a median of 9.1 s in run 2, and 5.5, 1.5 and 8.5 s in run 3; per-step latency is not summarized. The local embedding model runs on the CPU and makes no request. Building the text corpus took 46 requests (136,942 tokens), and the cost extraction 207 to 251 requests per run (86,281 to 96,256 tokens, prompts 2 and 3).
+
+**Summary of [docs/cost-and-latency.md](docs/cost-and-latency.md)** (no conversion to money; no price per token is set):
+
+- With the two real runs of the end-to-end set, 48 recorded model requests and 73,190 tokens in all, 5 of the requests failed with a 503. About 90% of the tokens are prompt tokens.
+- An answered turn of two requests (understanding, explanation) used 3,427 to 3,822 tokens (n = 15). A turn that ends in a question is one request (about 1,700 tokens), because the question is built in code. A visit command, a refused long message and the checks in code use no request.
+- A turn of two requests took a median of 8.8 s (5.4 to 9.2 s, n = 16). Part of that is the client's own wait of at least 4.5 s between calls, to stay under 15 requests per minute; the log does not separate the wait from the model's time.
+- The prompt sizes are in characters (the project has no token estimator): the understanding prompt is 5,488 characters before the message, the explanation 2,277 and the relaxation decision 1,094.
+- Not measured: quality across models, the effect of the trim of `CLAUDE.md` (36,075 to 8,898 characters) on the coding agent's usage, and anything on a sample larger than 6 real sessions.
 
 ## How to run
 
@@ -273,6 +281,7 @@ The project was built with Claude Code, with these working rules:
 | Read | For |
 |---|---|
 | [docs/evaluation.md](docs/evaluation.md) | What was measured at each layer, the hard cases, what broke, what was not measured |
+| [docs/cost-and-latency.md](docs/cost-and-latency.md) | Tokens, requests and time per run, prompt sizes, where tokens are saved and what each saving costs, and the limits of the sample |
 | [docs/data.md](docs/data.md) | The synthetic data: why, how it is generated, what it covers, its sources and defects |
 | [docs/architecture.md](docs/architecture.md) | The four diagrams: two overviews and two detailed |
 | [docs/data-design.md](docs/data-design.md) | The data architecture and its decisions, in English |

@@ -241,7 +241,7 @@ Some tests were written after the code or passed at once; the mutations are the 
 | A per-step view of the run log (time, tokens and flags per step, over many runs) | planned. Today `review_traces.py --run` shows one turn as a timeline |
 | An optional tracing or evaluation tool | planned, last in the order; a free plan with no payment method, and a new key only with the approval of the owner |
 | A model as a judge | optional and last; a different free model, validated first on the 20 texts read by hand |
-| A cost and latency report (`docs/cost-and-latency.md`) | planned, not created. Planned content: tokens per step, per turn and per conversation, prompt sizes, latency, the caps and why, the sample sizes, no conversion to money |
+| A cost and latency report (`docs/cost-and-latency.md`) | **written** in step 3.23, from the recorded runs: tokens and requests per run, per request and per turn, latency, prompt sizes in characters, the caps and why, the limits; no conversion to money. Not measured there: quality across models, the share of the model in a request's time |
 | Tuning the weight and the stretch of the similarity | planned, on the development part of the end-to-end set |
 | A real-model request for guardrail 5 and a malicious listing for guardrails 1 | not written |
 | The numbers a real-model run does not yet have: the unread-message path, a real relaxation, "required or preferred?", a card other than 1, a visit longer than 30 minutes, a server that dies | not seen |
