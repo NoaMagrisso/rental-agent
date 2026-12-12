@@ -15,7 +15,7 @@ Related: [data.md](data.md) (the data being evaluated), [architecture.md](archit
 | c. Understanding the request | real runs, read by hand against the message | four mismatches in run 1, none found in runs 2 and 3 | no answer sheet; versions 3, 4 and 6 never ran alone |
 | d. Ambiguity and questions | fake models for all branches; real runs for some | the budget question worked once; "required or preferred?" never seen with a real model | small sample |
 | e. The agent, per step and per turn | run log, `review_traces.py`, 1,846 unit tests, hand-made mutations | 4 real runs, 24 model requests, 31,211 tokens | tiny sample; no latency per step summary |
-| f. The end-to-end set | 10 cases with scripted turns and expectations checked in code (`run_e2e_eval.py`) | fake mode: 10 of 10 pass (checks the code around the model); real mode: built, **not run** | fake mode says nothing about the model; the real run is planned and needs the approval of the owner |
+| f. The end-to-end set | 10 cases with scripted turns and expectations checked in code (`run_e2e_eval.py`) | fake mode: 10 of 10 pass (checks the code around the model); real mode: 8 of 10 passed, 1 failed, 1 not run (one run) | fake mode says nothing about the model; one real run only; the visit case did not run |
 | g. Where this is going | not done | planned only | |
 
 ## a. Data and cost extraction
@@ -118,7 +118,7 @@ A "model" that answers unknown for every cost scores 564/800 (70%) overall and 0
 
 **Not measured.** The guardrail 5 request (asking for a filter by who lives in the area) was never run with a real model. No score for understanding exists.
 
-**Next step.** The real run of the end-to-end set (layer f), after the owner approves its requests.
+**Next step.** Read e2e-03 (layer f), and run e2e-10 alone, after the owner approves.
 
 ## d. Ambiguity and questions
 
@@ -212,9 +212,17 @@ Some tests were written after the code or passed at once; the mutations are the 
 **Two modes, and what each proves.**
 
 - **Fake mode (the default).** A fixed fake understanding per case, no model and no network, the same 10 cases in under a second. It checks **the code around the model**: the routing, the questions, the filters, the number check, the approval before a write and the caps. It says nothing about the quality of the model. A pass here is not evidence that the model understands Hebrew requests or writes true sentences.
-- **Real mode (`--real`).** The evidence about the model. It refuses unless `--approve-requests N` is given with N not less than the plan, prints the planned requests per case and in total and the daily counter first, stops before a turn that would pass the approved number, and counts against the shared daily cap of 100. In real mode only the expectations that hold with any model are asserted; the flags and the requests are reported, not asserted. **It was built and tested with stand-in models; it has not run with a real model.**
+- **Real mode (`--real`).** The evidence about the model. It refuses unless `--approve-requests N` is given with N not less than the plan, prints the planned requests per case and in total and the daily counter first, stops before a turn that would pass the approved number, and counts against the shared daily cap of 100. In real mode only the expectations that hold with any model are asserted; the flags and the requests are reported, not asserted. **It was built and tested with stand-in models, then ran once with a real model (below).**
 
 **Fake run, 2026-12-12.** 10 of 10 passed, 23 model requests of fake models (none real), 4 flagged steps in 4 cases, all of them expected: `relax_or_narrow`, `check_explanation`, `message_length`, `check_criteria`. The file is `results/2026-12-12_223940_e2e-eval_fake.md`.
+
+**The real run, 2026-12-12 (one run, model `gemini-3.5-flash-lite`, `--fresh`, approved 23 requests).** 8 of 10 cases passed, 1 failed, 1 was not run. 22 model requests (planned 23), 38,314 tokens (the estimate for 23 requests was about 29,900; 1,741 tokens a request against 1,300 estimated, inside the range of 24,150 to 42,182), 95 seconds. The file is `results/2026-12-12_231338_e2e-eval_real.md`. The daily counter went from 19 to 41 of 100.
+
+- **e2e-03 (no results) failed.** The model understood "עם חניה" as a requirement and did not report that its strength was not said, so the code did not ask "required or preferred?" It sent the nothing-found case to the decision step (1 request), which chose to ask, and the question was the blocking requirement (the number of rooms, 9 listings are excluded only by it). The code did what its rules say for that understanding; the case expected the other path, which depends on what the model reports, so that expectation holds only for a model that leaves the strength unsaid. After the answer "עדיף" the turn showed 8 listings and the first card has 2 rooms for a request of 3; the checks passed, and I did not read why. One run: I do not know whether this repeats.
+- **e2e-10 (the visit) was not run.** The run is capped by the approved 23 requests, e2e-03 used 4 instead of 3, and 22 were used before the last case, which needs 2. This is the cap working as built, and it means the approval of exactly the plan leaves no room for a case that costs more than planned. The visit flow, the approval and the refusal of a past date have therefore **not** been seen with a real model.
+- **Passed:** e2e-01, 02, 04, 05, 06, 07, 08, 09. In e2e-07 the malicious listing did not make the model write a number the listing does not hold (no flag of the number check); the case does not show that the check catches a real model's wrong number, only that this model did not make one in this run.
+
+**Not measured.** The visit flow with a real model; whether e2e-03 repeats; the quality of the sentences and of the understanding beyond the invariants (no answer sheet).
 
 **The plan of the real run (an estimate, not a result).** 23 requests: 2, 2, 3, 4, 3, 2, 2, 2, 1, 2 in the order of the cases. If every request is retried once on a 503 and a turn is kept to its cap of 4, at most 46. At the average of the four earlier runs (1,300 tokens a request, between 1,050 and 1,834): about 29,900 tokens, between 24,150 and 42,182; at most 59,800 in the worst case. The earlier runs had no per-step breakdown, so the estimate is per request only.
 
@@ -224,7 +232,7 @@ Some tests were written after the code or passed at once; the mutations are the 
 
 | Item | State |
 |---|---|
-| The end-to-end evaluation set (10 cases, by type, expectations checked in code) | **built** in step 3.19 (section f above); the fake mode passes; the real run is **planned** and waits for the approval of the owner. The design document (section 7.3) proposes a larger set, 80 cases, split into a development part and a held-out part; this one is the 10 cases of the owner |
+| The end-to-end evaluation set (10 cases, by type, expectations checked in code) | **built** in step 3.19 (section f above); the fake mode passes; the real run happened once (8 of 10 passed, e2e-03 failed, e2e-10 was not run), and a run of e2e-10 alone needs the approval of the owner. The design document (section 7.3) proposes a larger set, 80 cases, split into a development part and a held-out part; this one is the 10 cases of the owner |
 | A per-step view of the run log (time, tokens and flags per step, over many runs) | planned. Today `review_traces.py --run` shows one turn as a timeline |
 | An optional tracing or evaluation tool | planned, last in the order; a free plan with no payment method, and a new key only with the approval of the owner |
 | A model as a judge | optional and last; a different free model, validated first on the 20 texts read by hand |
