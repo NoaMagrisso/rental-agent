@@ -327,6 +327,29 @@ def results_header(result: SearchResult, shown: int, relaxed: bool = False) -> s
     return " ".join(parts)
 
 
+def _how_many(count: int, one: str, many: str) -> str:
+    return f"אחת {one}" if count == 1 else f"{count} {many}"
+
+
+def left_out_line(result: SearchResult, shown: int) -> Optional[str]:
+    """The listings the search found and the answer did not show, counted in code from the search result.
+
+    The search orders the sure matches before those that leave a requirement open, and the cards are the first
+    `shown` of that order. None = every listing found is shown (Noa, 2026-12-12).
+    """
+    left = result.found[shown:]
+    sure = sum(not item.unknown for item in left)
+    parts = [
+        _how_many(count, one, many)
+        for count, one, many in ((sure, "מתאימה", "מתאימות"), (len(left) - sure, "פתוחה", "פתוחות"))
+        if count
+    ]
+    if not parts:
+        return None
+    joined = (" ו" if parts[-1][0].isalpha() else " ו-").join(parts)
+    return f"עוד {joined} {'לא הוצגה' if len(left) == 1 else 'לא הוצגו'}."
+
+
 def outcome_of(turn: Turn) -> str:
     """How the turn ended, in the word the run log and the answer hold."""
     if turn.acted:
@@ -402,6 +425,9 @@ def _answer_of(turn: Turn, locations: KnownLocations) -> Answer:
         answer.notes.append(ex.NO_EXPLANATION)
     if turn.stopped:
         answer.notes.append(f"{LIMIT_REACHED[turn.stopped]} {SHOWN_WITHOUT_EXPLANATION}")
+    left_out = left_out_line(turn.result, len(explained.listings))
+    if left_out:
+        answer.notes.append(left_out)  # the last note: the end of what the search found
     return answer
 
 
@@ -880,9 +906,14 @@ class Agent:
                 explanation_shown=bool(turn.explained and turn.explained.explanations),
                 question={"kind": turn.question["kind"], "key": turn.question["key"]} if turn.question else None,
                 relaxed=answer.relaxed,
-                # The action the renter was asked to approve, or answered about, in this turn. The arguments
-                # are in the steps of the tool calls.
-                action={"tool": turn.action["tool"], "file": turn.action["file"]} if turn.action else None,
+                # The action that was done in this turn: a file that was written (Noa, 2026-12-12). A visit that was
+                # asked about, cancelled, refused or not known to be written is not an action; the steps of the
+                # run (approve_action, approval, the tool call) say what was asked and what was answered.
+                action=(
+                    {"tool": turn.action["tool"], "file": turn.action["file"]}
+                    if answer.outcome == ACTION_DONE  # then turn.action is set: the approval was made in this turn
+                    else None
+                ),
                 requests_today=self.daily.used(),
                 shown_text=as_text(answer),
             )

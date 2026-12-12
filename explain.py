@@ -62,6 +62,7 @@ from costs import (
     NOTE_UNKNOWN,
     display_total,
     monthly_figure,
+    total_monthly_cost,
 )
 from answer import Card
 from run_log import RunLog, usage_between
@@ -163,6 +164,24 @@ BUDGET_COVERS_WORDS = {
     "arnona": "התקציב כולל ארנונה, בלי ועד בית",
     "vaad_and_arnona": "התקציב כולל ועד בית וארנונה",
 }
+# The card of a renter who gave a budget (Noa, 2026-12-12, after the third real run): the figure that was
+# compared with the budget, and the total monthly cost apart, each with its own label. The first follows what
+# the renter said the budget covers (Criteria.budget_includes); None = not said, and the search then counts
+# the vaad and not the arnona. The second is the same for every renter: the vaad in, the arnona out.
+COMPARED_LABEL = "הסכום שהושווה לתקציב"
+BUDGET_COMPARED_WORDS = {
+    None: "עם ועד בית, בלי ארנונה; לא נאמר מה התקציב כולל",
+    "vaad": "עם ועד בית, בלי ארנונה",
+    "rent_only": "בלי ועד בית ובלי ארנונה",
+    "arnona": "עם ארנונה, בלי ועד בית",
+    "vaad_and_arnona": "עם ועד בית וארנונה",
+}
+TOTAL_LABEL = "עלות חודשית כוללת"
+TOTAL_WORDS = "עם ועד בית, בלי ארנונה"
+# A cost shown apart from the figure that was compared with the budget. Without a budget, and in what the model is
+# told, the words are the old ones: "not in the total".
+NOT_IN_TOTAL = ", לא בתוך העלות הכוללת"
+NOT_IN_COMPARED = ", לא בתוך הסכום שהושווה לתקציב"
 # A requirement the agent relaxed for this answer (relaxed_lines): what the listing says about it.
 RELAXED_VALUES = {"yes": "יש", "no": "אין", "unknown": NOT_WRITTEN}
 
@@ -254,8 +273,10 @@ def _conflict(name: str, item: Found) -> str:
     return f" (סתירה במודעה: בשדה {_money(in_field)} לחודש, בטקסט {_money(in_text)} לחודש; בחישוב נלקח הגבוה)"
 
 
-def cost_line(name: str, item: Found) -> str:
-    """One cost as the cost tool left it. A wording of the listing is quoted as the listing's claim."""
+def cost_line(name: str, item: Found, apart: str = NOT_IN_TOTAL) -> str:
+    """One cost as the cost tool left it. A wording of the listing is quoted as the listing's claim.
+
+    apart is what is said of a cost that is shown outside the total (the card of a renter with a budget says it differently)."""
     line = item.breakdown.lines[name]
     said = f' (לפי המודעה: "{line.wording}")' if line.wording else ""
     if line.note == NOTE_INCLUDED:
@@ -275,16 +296,32 @@ def cost_line(name: str, item: Found) -> str:
         if line.note == NOTE_ADDED_ESTIMATED:
             text += f" (הערכה: הסכום {NOT_WRITTEN})"
         elif line.note == NOTE_SHOWN_SEPARATELY:
-            text += ", לא בתוך העלות הכוללת"
+            text += apart
     return f"{COST_NAMES_HE[name]}: {text}{_conflict(name, item)}"
 
 
-def _place_and_cost_lines(item: Found) -> list[str]:
+def total_lines(item: Found, criteria: Optional[Criteria] = None) -> list[str]:
+    """The total monthly cost of a listing, as the card says it.
+
+    With no budget: the one line the model is also told, the total of the cost tool (item.breakdown).
+    With a budget: the figure that was compared with it (item.breakdown, what the search compared with the ceiling,
+    by what the renter said the budget covers), and the total monthly cost on its own line, each with its label.
+    """
+    if criteria is None or criteria.max_total_monthly is None:
+        return [f"{TOTAL_LABEL}: {display_total(item.breakdown)}"]
+    compared = f"{COMPARED_LABEL} ({BUDGET_COMPARED_WORDS[criteria.budget_includes]}): {display_total(item.breakdown)}"
+    total = display_total(total_monthly_cost(item.listing.costs))
+    return [compared, f"{TOTAL_LABEL} ({TOTAL_WORDS}): {total}"]
+
+
+def _place_and_cost_lines(item: Found, criteria: Optional[Criteria] = None) -> list[str]:
     """The place, the size, the entry date, the rent, the total and each cost of one listing.
 
     The rent is the structured field; the total and each cost come from the cost tool
-    (item.breakdown, the same one the search compared with the ceiling).
+    (item.breakdown, the same one the search compared with the ceiling). criteria is given for the card of a
+    renter with a budget (total_lines); the model is told the lines with no criteria.
     """
+    with_budget = criteria is not None and criteria.max_total_monthly is not None
     listing = item.listing
     d = listing.details
     floor = "קומת קרקע" if d.floor == 0 else "קומת מרתף" if d.floor < 0 else f"קומה {d.floor}"
@@ -296,9 +333,10 @@ def _place_and_cost_lines(item: Found) -> list[str]:
         f'{_rooms(d.rooms)}, {d.area_sqm} מ"ר, {floor} מתוך {d.total_floors}',
         f"כניסה: {_date(entry) if entry else NOT_WRITTEN}",
         f"שכר דירה: {_money(listing.field_costs.rent_monthly)} לחודש",
-        f"עלות חודשית כוללת: {display_total(item.breakdown)}",
+        *total_lines(item, criteria),
     ]
-    return lines + [cost_line(name, item) for name in COST_RULES]
+    apart = NOT_IN_COMPARED if with_budget else NOT_IN_TOTAL
+    return lines + [cost_line(name, item, apart) for name in COST_RULES]
 
 
 def term_lines(item: Found) -> list[str]:
@@ -310,12 +348,14 @@ def term_lines(item: Found) -> list[str]:
     ]
 
 
-def card_lines(item: Found) -> list[str]:
+def card_lines(item: Found, criteria: Optional[Criteria] = None) -> list[str]:
     """What the renter is shown about one listing. Every line is built here, none is model text.
 
     The terms are on the card (Noa, 2026-12-11), so the renter sees them also when no explanation is shown.
+    criteria is what the search ran with: a renter with a budget is shown the figure that was compared with it
+    and the total monthly cost apart (total_lines).
     """
-    return _place_and_cost_lines(item) + term_lines(item)
+    return _place_and_cost_lines(item, criteria) + term_lines(item)
 
 
 # --- why a listing is in the list, built in code from what the search decided ---
@@ -622,7 +662,7 @@ def cards(explained: Explained, criteria: Criteria, about_renter: list[str], rel
     return [
         Card(
             listing_id=item.listing.listing_id,
-            lines=card_lines(item),
+            lines=card_lines(item, criteria),
             meets=reason_lines(item, criteria),
             open=open_lines(item),
             relaxed=relaxed_lines(item, list(relaxed)),

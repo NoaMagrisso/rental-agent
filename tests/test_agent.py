@@ -21,6 +21,7 @@ import understand as un
 import questions as q
 import relax as rx
 import search as s
+from schemas import Criteria
 from test_explain import FAKE_PRICE, FakeExplainer, make, malicious
 from test_relax import FakeDecider
 from test_understand import FakeUnderstander, answer
@@ -905,3 +906,75 @@ def test_the_agent_loads_neither_the_model_sdk_nor_the_embedding_model_nor_the_d
         [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "[]"
+
+
+# --- the line about listings that were found and not shown (Noa, 2026-12-12), built in code from the search ---
+
+NEEDS_ELEVATOR = {**THREE_ROOMS, "must_have": ["elevator"]}
+
+
+def with_elevator_listings(sure: int, open_: int):
+    """`sure` listings that have an elevator, then `open_` that do not say. Rents rise, so the order is known."""
+    listings = [make(f"s{n}", rent=8000 + n, features={"elevator": "yes"}) for n in range(sure)]
+    return listings + [make(f"o{n}", rent=8500 + n, features={"elevator": "unknown"}) for n in range(open_)]
+
+
+def left_out_turn(tmp_path, stats, sure: int, open_: int, **options):
+    listings = with_elevator_listings(sure, open_)
+    texts = {item.listing_id: "" for item in listings[:3]}  # the three first in the ranking: the sure ones come first
+    agent = simple_agent(tmp_path, stats, listings, criteria=NEEDS_ELEVATOR, texts=texts, **options)[0]
+    return agent.turn("s1", REQUEST)
+
+
+@pytest.mark.parametrize(
+    "sure, open_, line",
+    [
+        (5, 2, "עוד 2 מתאימות ו-2 פתוחות לא הוצגו."),  # three sure ones are shown: 2 sure and 2 open are left
+        (3, 2, "עוד 2 פתוחות לא הוצגו."),  # every sure match is shown, only open ones are left
+        (2, 3, "עוד 2 פתוחות לא הוצגו."),  # the open ones come after the sure ones: one of them is shown
+        (4, 0, "עוד אחת מתאימה לא הוצגה."),
+        (3, 1, "עוד אחת פתוחה לא הוצגה."),
+        (4, 1, "עוד אחת מתאימה ואחת פתוחה לא הוצגו."),
+        (5, 1, "עוד 2 מתאימות ואחת פתוחה לא הוצגו."),
+        (4, 3, "עוד אחת מתאימה ו-3 פתוחות לא הוצגו."),
+    ],
+)
+def test_the_answer_ends_with_the_numbers_of_the_listings_that_were_not_shown(tmp_path, stats, sure, open_, line):
+    result = left_out_turn(tmp_path, stats, sure, open_)
+
+    assert len(result.cards) == 3
+    assert result.notes == [line]
+    assert aw.as_text(result).endswith("\n\n" + line + "\n")
+    # The numbers are the search's: the log holds the same counts.
+    detail = step_named(records(tmp_path)[0], "search")["detail"]
+    assert (detail["sure"], detail["open"]) == (sure, open_)
+
+
+@pytest.mark.parametrize("sure, open_", [(1, 0), (3, 0), (2, 1), (0, 3), (1, 2)])
+def test_nothing_was_left_out_and_so_no_line(tmp_path, stats, sure, open_):
+    result = left_out_turn(tmp_path, stats, sure, open_)
+    assert len(result.cards) == sure + open_ and result.notes == []
+
+
+def test_the_line_is_counted_from_the_search_result_by_the_number_of_cards_shown():
+    result = s.search(with_elevator_listings(5, 2), Criteria(cities=["tel_aviv"], must_have=["elevator"]))
+    assert ag.left_out_line(result, shown=3) == "עוד 2 מתאימות ו-2 פתוחות לא הוצגו."
+    assert ag.left_out_line(result, shown=5) == "עוד 2 פתוחות לא הוצגו."
+    assert ag.left_out_line(result, shown=7) is None
+    assert ag.left_out_line(s.search([], Criteria()), shown=0) is None
+
+
+def test_a_cap_before_the_explanation_still_says_what_was_left_out(tmp_path, stats):
+    result = left_out_turn(tmp_path, stats, 5, 0, max_requests=2)  # the explanation was not asked for
+    assert len(result.cards) == 3
+    assert result.notes[0].endswith(ag.SHOWN_WITHOUT_EXPLANATION)
+    assert result.notes[-1] == "עוד 2 מתאימות לא הוצגו."  # the last of the answer
+
+
+def test_the_line_is_in_the_run_log_text_and_the_header_is_not_changed(tmp_path, stats):
+    left_out_turn(tmp_path, stats, 4, 1)
+    record = records(tmp_path)[0]
+    assert record["result"]["shown_text"].endswith("עוד אחת מתאימה ואחת פתוחה לא הוצגו.\n")
+    assert record["result"]["shown_text"].startswith(
+        "דירות שעומדות בכל הדרישות: 4. דירות שלא כתוב במודעה שלהן אם הן עומדות בכולן: 1. מוצגות לפי הדירוג: 3.\n"
+    )

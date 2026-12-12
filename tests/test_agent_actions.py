@@ -134,7 +134,8 @@ def test_a_visit_command_asks_for_approval_and_writes_nothing(tmp_path, stats):
     record = records(tmp_path)[1]
     assert steps(record) == PROPOSED
     assert record["outcome"] == ag.APPROVAL_ASKED and record["totals"]["model_requests"] == 0
-    assert record["result"]["action"] == ACTION
+    assert record["result"]["action"] is None  # nothing was done yet: the approval step holds the file that waits
+    assert step_named(record, "approve_action")["detail"]["file"] == LABEL
     assert record["result"]["shown_text"] == expected + "\n"
     assert not rt.needs_review(record)  # asking for an approval is an ordinary way for a turn to end
     assert waiting_at(agent, "s1") == ("approve_action",)  # a real LangGraph interrupt
@@ -216,7 +217,7 @@ def test_the_declining_word_cancels_and_the_turn_ends(tmp_path, stats):
     record = records(tmp_path)[2]
     assert steps(record) == [APPROVAL]
     assert step_named(record, "approval")["detail"] == {"decision": "declined", "tool": ve.CREATE_TOOL}
-    assert record["result"]["action"] == ACTION
+    assert record["result"]["action"] is None  # cancelled: nothing was done, so the log does not say it was
     assert not rt.needs_review(record)
     assert waiting_at(agent, "s1") == () and waiting_action(agent) is None
 
@@ -405,6 +406,7 @@ def test_a_file_made_between_the_question_and_the_approval_is_not_overwritten(tm
     assert refused(result, ve.FILE_EXISTS, file=LABEL)
     assert (tmp_path / "visits" / FILE).read_bytes() == b"someone else's file"
     record = records(tmp_path)[2]
+    assert record["result"]["action"] is None  # the tool refused: no file was written
     assert steps(record) == [APPROVAL, (ve.CREATE_TOOL, "tool")]
     assert record["outcome"] == ag.ACTION_REFUSED and rt.needs_review(record)
 
@@ -467,6 +469,7 @@ def test_after_a_write_that_did_not_answer_the_renter_is_told_it_is_not_known_an
     assert connection.calls == [ve.PREVIEW_TOOL, ve.CREATE_TOOL]  # one write, no retry
     record = records(tmp_path)[2]
     assert step_named(record, ve.CREATE_TOOL)["flags"] and rt.needs_review(record)
+    assert record["result"]["action"] is None  # not known whether it was written: the log does not claim it
     assert waiting_at(agent, "s1") == ()
 
     # The approval was spent by that one attempt: a second approving word is an ordinary message.
@@ -624,3 +627,28 @@ def test_a_visit_from_the_command_to_the_file_through_the_real_server_in_memory(
         call = step_named(record, tool)["detail"]
         assert (call["outcome"], call["server"]) == (tc.OK, [mcp_server.SERVER_NAME, str(ve.TOOLS_VERSION)])
     assert stats["api_calls"] == 2  # the search turn only: the understanding and the explanation
+
+
+# --- the action of the run log is the file that was written, and only that (Noa, 2026-12-12, after the fourth real run) ---
+
+
+def test_the_run_log_holds_an_action_only_in_the_turn_that_wrote_the_file(tmp_path, stats):
+    agent, _, _ = proposed(tmp_path, stats)
+    agent.turn("s1", "לא")  # cancelled
+    agent.turn("s1", COMMAND)  # asked again
+    agent.turn("s1", "כן")  # written
+    agent.turn("s1", "ביקור 3 2026-12-20 18:00")  # refused
+
+    actions = {record["run_id"]: (record["outcome"], record["result"]["action"]) for record in records(tmp_path)}
+    assert actions == {
+        "s1:1": ("answered", None),
+        "s1:2": (ag.APPROVAL_ASKED, None),
+        "s1:3": (ag.ACTION_CANCELLED, None),
+        "s1:4": (ag.APPROVAL_ASKED, None),
+        "s1:5": (ag.ACTION_DONE, ACTION),
+        "s1:6": (ag.ACTION_REFUSED, None),
+    }
+    # The same log is read by the reviewer without a problem.
+    assert [rt.needs_review(record) for record in records(tmp_path)] == [False, False, False, False, False, True]
+    path = tmp_path / "runs" / "agent-runs.jsonl"
+    assert "s1:5" in rt.summary(rt.load_runs(path)) and "outcome: action_done" in rt.timeline(rt.load_runs(path)[4])

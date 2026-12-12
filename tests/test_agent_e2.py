@@ -103,7 +103,7 @@ def test_the_answer_to_the_question_is_a_new_turn_that_goes_on_from_the_question
     assert result.cards[1].meets[-1] == (
         'העלות החודשית הכוללת, 8,900 ש"ח, בתוך התקציב של 9,000 ש"ח (התקציב בלי ועד בית ובלי ארנונה)'
     )
-    assert 'ועד בית: 300 ש"ח לחודש, לא בתוך העלות הכוללת' in result.cards[1].lines
+    assert 'ועד בית: 300 ש"ח לחודש, לא בתוך הסכום שהושווה לתקציב' in result.cards[1].lines
 
     # The model is given the question next to the short answer, and the answer as the new message.
     assert f"{un.ASKED_HEADING}\n{un.NO_QUESTION}" in understander.prompts[0]
@@ -699,7 +699,17 @@ def test_the_narrowing_question_is_shown_also_when_a_cap_stops_the_explanation(t
     result = agent.turn("s1", REQUEST)
     assert explainer.prompts == [] and len(result.cards) == 3
     assert result.question_kind == q.NARROW
-    assert result.notes == [ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION]
+    assert result.notes == [
+        ag.LIMIT_REACHED[rb.TURN_REQUEST_CAP] + " " + ag.SHOWN_WITHOUT_EXPLANATION,
+        "עוד 8 מתאימות לא הוצגו.",  # 11 sure matches, 3 cards
+    ]
+
+
+def test_the_line_of_what_was_not_shown_comes_before_the_narrowing_question(tmp_path, stats):
+    agent, _, _, _ = e2_agent(tmp_path, stats, many(11), [NOT_SAID])
+    result = agent.turn("s1", REQUEST)
+    assert result.notes[-1] == "עוד 8 מתאימות לא הוצגו." and result.question_kind == q.NARROW
+    assert aw.as_text(result).endswith("עוד 8 מתאימות לא הוצגו.\n\n" + result.question + "\n")
 
 
 # --- at most two questions in a row; after that the turn shows what the search found (Noa, 2026-12-12) ---

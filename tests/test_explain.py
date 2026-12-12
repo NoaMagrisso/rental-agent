@@ -960,3 +960,81 @@ def test_explain_does_not_load_the_data_generation_code():
         [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "[]"
+
+
+# --- the budget on the card (Noa, 2026-12-12): the figure compared with the budget, and the total, each with its label ---
+
+TOTAL_LABEL = "עלות חודשית כוללת (עם ועד בית, בלי ארנונה)"
+COMPARED_LABEL = "הסכום שהושווה לתקציב"
+
+
+def card_with_budget(covers, **costs):
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450}, arnona={"status": "extra", "amount": 1200, "period_months": 2}, **costs)
+    criteria = Criteria(max_total_monthly=9500, budget_includes=covers)
+    return ex.card_lines(found(listing, criteria=criteria)[0], criteria)
+
+
+@pytest.mark.parametrize(
+    "covers, compared, words",
+    [
+        (None, "8,450", "עם ועד בית, בלי ארנונה; לא נאמר מה התקציב כולל"),
+        ("vaad", "8,450", "עם ועד בית, בלי ארנונה"),
+        ("rent_only", "8,000", "בלי ועד בית ובלי ארנונה"),
+        ("arnona", "8,600", "עם ארנונה, בלי ועד בית"),
+        ("vaad_and_arnona", "9,050", "עם ועד בית וארנונה"),
+    ],
+)
+def test_with_a_budget_the_card_shows_what_was_compared_with_it_and_the_total_apart(covers, compared, words):
+    lines = card_with_budget(covers)
+    assert lines[4:6] == [
+        f'{COMPARED_LABEL} ({words}): {compared} ש"ח לחודש',
+        f'{TOTAL_LABEL}: 8,450 ש"ח לחודש',  # the total is the same for every renter: the vaad in, the arnona out
+    ]
+    assert len([line for line in lines if line.startswith(("עלות חודשית כוללת", COMPARED_LABEL))]) == 2
+
+
+def test_with_no_budget_the_card_has_the_one_total_line_it_had_before():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    item = one(listing)
+    assert ex.card_lines(item, Criteria(cities=["tel_aviv"])) == ex.card_lines(item)
+    assert 'עלות חודשית כוללת: 8,450 ש"ח לחודש' in ex.card_lines(item)
+    assert not any(COMPARED_LABEL in line for line in ex.card_lines(item))
+
+
+def test_a_vaad_with_no_amount_leaves_the_total_incomplete_but_not_the_figure_of_a_rent_only_budget():
+    listing = make(rent=8000, in_text={"vaad": {"status": "extra", "wording": "ועד בית צנוע"}})
+    criteria = Criteria(max_total_monthly=9500, budget_includes="rent_only")
+    lines = ex.card_lines(found(listing, criteria=criteria)[0], criteria)
+    assert lines[4] == f'{COMPARED_LABEL} (בלי ועד בית ובלי ארנונה): 8,000 ש"ח לחודש'
+    assert lines[5] == f'{TOTAL_LABEL}: לפחות 8,000 ש"ח לחודש, לא כולל ועד בית (לפי המודעה: "ועד בית צנוע")'
+
+
+def test_a_cost_outside_the_figure_of_the_budget_says_so_in_those_words_on_the_card_only():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    criteria = Criteria(max_total_monthly=9500, budget_includes="rent_only")
+    item = found(listing, criteria=criteria)[0]
+    assert 'ועד בית: 450 ש"ח לחודש, לא בתוך הסכום שהושווה לתקציב' in ex.card_lines(item, criteria)
+    # The model is told what it was told before: no criteria, and the old words.
+    assert 'ועד בית: 450 ש"ח לחודש, לא בתוך העלות הכוללת' in ex.fact_lines(item)
+    assert not any(COMPARED_LABEL in line for line in ex.fact_lines(item))
+
+
+def test_the_model_is_still_told_the_figure_that_was_compared_under_the_old_label():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    with_budget = found(listing, criteria=Criteria(max_total_monthly=9500, budget_includes="rent_only"))[0]
+    assert 'עלות חודשית כוללת: 8,000 ש"ח לחודש' in ex.fact_lines(with_budget)  # the compared figure, as before
+
+
+def test_the_cards_of_a_turn_carry_the_budget_lines():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    criteria = Criteria(max_total_monthly=9500, budget_includes="rent_only")
+    item = found(listing, criteria=criteria)[0]
+    [card] = ex.cards(ex.Explained([item], {}, []), criteria, [])
+    assert card.lines == ex.card_lines(item, criteria)
+    assert card.lines[4].startswith(COMPARED_LABEL) and card.lines[5].startswith("עלות חודשית כוללת (")
+
+
+def test_every_cover_of_the_budget_and_the_case_of_none_has_words_for_the_compared_figure():
+    from schemas import BudgetIncludes
+
+    assert set(ex.BUDGET_COMPARED_WORDS) == set(get_args(BudgetIncludes)) | {None}
