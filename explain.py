@@ -168,13 +168,20 @@ BUDGET_COVERS_WORDS = {
 # compared with the budget, and the total monthly cost apart, each with its own label. The first follows what
 # the renter said the budget covers (Criteria.budget_includes); None = not said, and the search then counts
 # the vaad and not the arnona. The second is the same for every renter: the vaad in, the arnona out.
+# Wording only (Noa, 2026-12-12, open questions 7 and 41): a paid parking and the broker fee are in the compared
+# figure for every value of budget_includes, because the renter is not asked about them (search.py), so the label
+# says so; the reason of the budget names the figure by the same label.
 COMPARED_LABEL = "הסכום שהושווה לתקציב"
+PAID_EXTRAS_WORDS = f"כולל חניה בתשלום ודמי תיווך (מחולקים על {LEASE_MONTHS} חודשים)"
 BUDGET_COMPARED_WORDS = {
-    None: "עם ועד בית, בלי ארנונה; לא נאמר מה התקציב כולל",
-    "vaad": "עם ועד בית, בלי ארנונה",
-    "rent_only": "בלי ועד בית ובלי ארנונה",
-    "arnona": "עם ארנונה, בלי ועד בית",
-    "vaad_and_arnona": "עם ועד בית וארנונה",
+    covers: f"{words}; {PAID_EXTRAS_WORDS}"
+    for covers, words in {
+        None: "עם ועד בית, בלי ארנונה; לא נאמר מה התקציב כולל",
+        "vaad": "עם ועד בית, בלי ארנונה",
+        "rent_only": "בלי ועד בית ובלי ארנונה",
+        "arnona": "עם ארנונה, בלי ועד בית",
+        "vaad_and_arnona": "עם ועד בית וארנונה",
+    }.items()
 }
 TOTAL_LABEL = "עלות חודשית כוללת"
 TOTAL_WORDS = "עם ועד בית, בלי ארנונה"
@@ -391,7 +398,7 @@ def reason(name: str, item: Found, criteria: Criteria) -> Optional[str]:
     if name == "max_total_monthly":
         covers = BUDGET_COVERS_WORDS.get(criteria.budget_includes)
         return (
-            f"העלות החודשית הכוללת, {_money(item.breakdown.total)}, "
+            f"{COMPARED_LABEL}, {_money(item.breakdown.total)}, "
             f"בתוך התקציב של {_money(criteria.max_total_monthly)}" + (f" ({covers})" if covers else "")
         )
     if name == "min_area_sqm":

@@ -149,7 +149,7 @@ def test_a_turn_returns_the_answer_as_data_and_prints_nothing(tmp_path, stats, c
     assert first.meets == [
         "נמצאת בתל אביב, כפי שהתבקש",
         "3 חדרים, כפי שהתבקש",
-        'העלות החודשית הכוללת, 8,000 ש"ח, בתוך התקציב של 9,000 ש"ח',
+        'הסכום שהושווה לתקציב, 8,000 ש"ח, בתוך התקציב של 9,000 ש"ח',
     ]
     assert first.open == []
     assert first.from_text == "לפי המודעה, הדירה מוארת."
@@ -225,7 +225,7 @@ def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats
         "   למה היא ברשימה:\n"
         "   - נמצאת בתל אביב, כפי שהתבקש\n"
         "   - 3 חדרים, כפי שהתבקש\n"
-        '   - העלות החודשית הכוללת, 8,500 ש"ח, בתוך התקציב של 9,000 ש"ח\n'
+        '   - הסכום שהושווה לתקציב, 8,500 ש"ח, בתוך התקציב של 9,000 ש"ח\n'
         "   - הכניסה ב-22.12.2026, התבקשה כניסה בינואר (עד ה-31.1)\n"  # a month only: no date the renter did not say
         "   - מעלית: כן\n"
     ) in shown

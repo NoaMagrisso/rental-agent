@@ -101,7 +101,7 @@ def test_the_answer_to_the_question_is_a_new_turn_that_goes_on_from_the_question
     assert result.outcome == "answered" and result.question is None
     assert [card.listing_id for card in result.cards] == ["in", "over"]  # without the vaad, 8,900 is under the ceiling
     assert result.cards[1].meets[-1] == (
-        'העלות החודשית הכוללת, 8,900 ש"ח, בתוך התקציב של 9,000 ש"ח (התקציב בלי ועד בית ובלי ארנונה)'
+        'הסכום שהושווה לתקציב, 8,900 ש"ח, בתוך התקציב של 9,000 ש"ח (התקציב בלי ועד בית ובלי ארנונה)'
     )
     assert 'ועד בית: 300 ש"ח לחודש, לא בתוך הסכום שהושווה לתקציב' in result.cards[1].lines
 

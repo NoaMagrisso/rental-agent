@@ -14,7 +14,7 @@ Related: [data.md](data.md) (the data being evaluated), [architecture.md](archit
 | b. Search and ranking | unit tests; retrieval measurement of 15 queries against planted words | precision at 5 of 0.56 for the chosen similarity form | weak evidence; recall at 10 has a low ceiling; queries not edited by the owner |
 | c. Understanding the request | real runs, read by hand against the message | four mismatches in run 1, none found in runs 2 and 3 | no answer sheet; versions 3, 4 and 6 never ran alone |
 | d. Ambiguity and questions | fake models for all branches; real runs for some | the budget question worked once; "required or preferred?" never seen with a real model | small sample |
-| e. The agent, per step and per turn | run log, `review_traces.py`, 1,718 unit tests, hand-made mutations | 4 real runs, 24 model requests, 31,211 tokens | tiny sample; no latency per step summary |
+| e. The agent, per step and per turn | run log, `review_traces.py`, 1,723 unit tests, hand-made mutations | 4 real runs, 24 model requests, 31,211 tokens | tiny sample; no latency per step summary |
 | f. Where this is going | not done | planned only | |
 
 ## a. Data and cost extraction
@@ -168,14 +168,14 @@ The caps and the guardrails appear as steps: `limit`, `message_length`, `check_c
 
 - **Run 1.** The three explanations said the entry date was not written, although it was and the search had matched it. The number check passed, because it checks digits. Also: the dog as a requirement; "כולל ועד" in the free text, which set the similarity order; "תחילת ינואר" as day 1; an invented Hebrew word. Conversation 2: 0 found. Conversation 3: Haifa is not in the data, no search.
 - **Run 2.** A date the renter did not ask for (28.2) on a card; a blocking question outside the prepared list; the cat went to the profile, as expected; conversation 4 failed on 503 and the next message was read alone (183 found). The budget question was not tested. 4 of 12 requests failed on 503; none of them was an explanation request.
-- **Run 3.** The part of a month worked. The budget question was asked and read. Two display problems were found and fixed in step 3.16: a fourth, open listing was mentioned in the opening sentence but not shown; and a "total monthly cost" of 6,992 (5,550 + 980 + 462) was compared with a rent-only budget, so the card now shows the compared figure and the total, each with a label. That figure still includes paid parking and the broker fee: a decision waiting for the owner.
+- **Run 3.** The part of a month worked. The budget question was asked and read. Two display problems were found and fixed in step 3.16: a fourth, open listing was mentioned in the opening sentence but not shown; and a "total monthly cost" of 6,992 (5,550 + 980 + 462) was compared with a rent-only budget, so the card now shows the compared figure and the total, each with a label. That figure still includes paid parking and the broker fee. Step 3.18 changed the wording only: the label of the compared figure says that it includes them (spread over 12 months), and the reason line names the figure by the same label instead of "the total monthly cost". Excluding them for a rent-only budget would change the search and is a future idea; the new wording was tested with fake models and not seen in a real run.
 - **Run 4.** "לא" wrote no file; "כן" wrote one `.ics` file byte-identical (same sha256) to the preview; a date in the past was refused. Found: the log kept an action after a cancel; fixed. Not tried: a card other than 1, a length other than 30 minutes, a server that dies in the middle of a call.
 
 The recorded time of a turn: run 1, 14.3 s (with the wait before a retry), 4.0 s and 1.9 s; run 2, 11.5, 10.6, 5.4, 7.3 and 9.1 s (median 9.1); run 3, 5.5, 1.5 and 8.5 s; run 4 not stated.
 
 **The six guardrails, and what stands behind each:** see the table in the README. What was seen with a real model: guardrail 3 in run 4; guardrail 2 in runs 1 to 3 (it passed, and it did not catch a claim in words); guardrail 6 and the daily cap by fake models only; guardrails 1 and 5 by no real model.
 
-**Tests.** 1,718 unit tests pass with no model and no network, and one more test, marked `subprocess`, starts the real MCP server as a child process on purpose (`python -m pytest -m subprocess`). Both counts were collected on 2026-12-12 with `pytest --collect-only`. No test calls a model.
+**Tests.** 1,723 unit tests pass with no model and no network, and one more test, marked `subprocess`, starts the real MCP server as a child process on purpose (`python -m pytest -m subprocess`). Both counts were collected on 2026-12-12 with `pytest --collect-only`. No test calls a model.
 
 **Mutation checks** (by hand, one change at a time, the whole test suite after each; an "equivalent" change is one that does not change the behavior, and its condition was removed):
 
@@ -195,6 +195,7 @@ The recorded time of a turn: run 1, 14.3 s (with the wait before a retry), 4.0 s
 | 3.13 | 23 | 22 caught; 1 equivalent |
 | 3.15 MCP and the visit | 148 | 140 caught at once; 8 survived and got tests |
 | 3.16 | 19 | 17 caught; 2 equivalent |
+| 3.18 wording of the budget figure | 11 | 10 caught at once; 1 changed nothing and was replaced by a real one, which was caught |
 
 Some tests were written after the code or passed at once; the mutations are the compensation, and the build log says so.
 

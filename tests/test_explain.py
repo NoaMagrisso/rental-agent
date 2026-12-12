@@ -438,7 +438,7 @@ def test_the_reasons_name_each_requirement_the_listing_meets_in_the_order_of_the
         "נמצאת בתל אביב, אחת הערים שהתבקשו",
         "בשכונת פלורנטין, כפי שהתבקש",
         "3 חדרים, כפי שהתבקש",
-        'העלות החודשית הכוללת, 8,450 ש"ח, בתוך התקציב של 9,500 ש"ח',
+        'הסכום שהושווה לתקציב, 8,450 ש"ח, בתוך התקציב של 9,500 ש"ח',
         '70 מ"ר, לפחות 60 מ"ר כפי שהתבקש',
         "הכניסה ב-22.12.2026, לא מאוחר מהתאריך שהתבקש (10.1.2027)",
         "מעלית: כן",
@@ -477,7 +477,7 @@ def test_every_month_has_a_name():
 
 
 # Stage e2 (Noa, 2026-12-12): the renter said what the budget covers, so the reason says what was compared.
-BUDGET_REASON = 'העלות החודשית הכוללת, {total} ש"ח, בתוך התקציב של 9,500 ש"ח'
+BUDGET_REASON = 'הסכום שהושווה לתקציב, {total} ש"ח, בתוך התקציב של 9,500 ש"ח'
 
 
 @pytest.mark.parametrize(
@@ -966,6 +966,8 @@ def test_explain_does_not_load_the_data_generation_code():
 
 TOTAL_LABEL = "עלות חודשית כוללת (עם ועד בית, בלי ארנונה)"
 COMPARED_LABEL = "הסכום שהושווה לתקציב"
+# Said for every value of budget_includes: the compared figure holds a paid parking and the broker fee, spread over 12 months.
+PAID_EXTRAS = "כולל חניה בתשלום ודמי תיווך (מחולקים על 12 חודשים)"
 
 
 def card_with_budget(covers, **costs):
@@ -987,7 +989,7 @@ def card_with_budget(covers, **costs):
 def test_with_a_budget_the_card_shows_what_was_compared_with_it_and_the_total_apart(covers, compared, words):
     lines = card_with_budget(covers)
     assert lines[4:6] == [
-        f'{COMPARED_LABEL} ({words}): {compared} ש"ח לחודש',
+        f'{COMPARED_LABEL} ({words}; {PAID_EXTRAS}): {compared} ש"ח לחודש',
         f'{TOTAL_LABEL}: 8,450 ש"ח לחודש',  # the total is the same for every renter: the vaad in, the arnona out
     ]
     assert len([line for line in lines if line.startswith(("עלות חודשית כוללת", COMPARED_LABEL))]) == 2
@@ -1005,7 +1007,7 @@ def test_a_vaad_with_no_amount_leaves_the_total_incomplete_but_not_the_figure_of
     listing = make(rent=8000, in_text={"vaad": {"status": "extra", "wording": "ועד בית צנוע"}})
     criteria = Criteria(max_total_monthly=9500, budget_includes="rent_only")
     lines = ex.card_lines(found(listing, criteria=criteria)[0], criteria)
-    assert lines[4] == f'{COMPARED_LABEL} (בלי ועד בית ובלי ארנונה): 8,000 ש"ח לחודש'
+    assert lines[4] == f'{COMPARED_LABEL} (בלי ועד בית ובלי ארנונה; {PAID_EXTRAS}): 8,000 ש"ח לחודש'
     assert lines[5] == f'{TOTAL_LABEL}: לפחות 8,000 ש"ח לחודש, לא כולל ועד בית (לפי המודעה: "ועד בית צנוע")'
 
 
@@ -1038,3 +1040,51 @@ def test_every_cover_of_the_budget_and_the_case_of_none_has_words_for_the_compar
     from schemas import BudgetIncludes
 
     assert set(ex.BUDGET_COMPARED_WORDS) == set(get_args(BudgetIncludes)) | {None}
+
+
+# --- wording only (Noa, 2026-12-12, open questions 7 and 41): the reason and the card name the same figure, and the card says what it holds ---
+
+
+def test_the_reason_of_the_budget_names_the_figure_by_its_label_on_the_card_and_never_calls_it_the_total():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    for covers in (None, "vaad", "rent_only", "arnona", "vaad_and_arnona"):
+        criteria = Criteria(max_total_monthly=9500, budget_includes=covers)
+        item = found(listing, criteria=criteria)[0]
+        [line] = [line for line in ex.reason_lines(item, criteria) if "בתוך התקציב" in line]
+        assert line.startswith(COMPARED_LABEL + ", ")
+        assert "העלות החודשית הכוללת" not in line
+        card_figure = [l for l in ex.card_lines(item, criteria) if l.startswith(COMPARED_LABEL)][0].rpartition(": ")[2]
+        assert card_figure.removesuffix(" לחודש") in line  # the same number as on the card
+
+
+def test_the_compared_figure_says_on_the_card_that_it_holds_paid_parking_and_the_broker_fee_for_every_cover():
+    for covers in ex.BUDGET_COMPARED_WORDS:
+        assert ex.BUDGET_COMPARED_WORDS[covers].endswith("; " + PAID_EXTRAS), covers
+
+
+def test_the_months_in_the_label_are_the_months_the_cost_tool_spreads_a_broker_fee_over():
+    from costs import LEASE_MONTHS
+
+    assert f"על {LEASE_MONTHS} חודשים" in PAID_EXTRAS
+    assert all(f"על {LEASE_MONTHS} חודשים" in words for words in ex.BUDGET_COMPARED_WORDS.values())
+
+
+def test_the_label_figures_count_what_the_label_says_a_paid_parking_and_a_broker_fee_are_in_the_rent_only_figure():
+    listing = make(
+        rent=8000,
+        advertiser="broker_office",  # a private owner has no broker fee
+        vaad={"status": "extra", "amount": 450},
+        parking={"status": "extra", "amount": 600},
+        broker_fee={"status": "extra", "amount": 2400, "period_months": 1},
+    )
+    criteria = Criteria(max_total_monthly=12000, budget_includes="rent_only")
+    lines = ex.card_lines(found(listing, criteria=criteria)[0], criteria)
+    assert lines[4] == f'{COMPARED_LABEL} (בלי ועד בית ובלי ארנונה; {PAID_EXTRAS}): 8,800 ש"ח לחודש'  # 8,000 + 600 + 2,400 / 12
+
+
+def test_the_model_is_not_told_the_new_words_and_the_number_check_still_accepts_the_compared_figure():
+    listing = make(rent=8000, vaad={"status": "extra", "amount": 450})
+    criteria = Criteria(max_total_monthly=9500, budget_includes="rent_only")
+    item = found(listing, criteria=criteria)[0]
+    assert not any("מחולקים" in line or "חניה בתשלום" in line for line in ex.fact_lines(item))
+    assert ex.check_explanation('הסכום שהושווה הוא 8,000 ש"ח.', ex.allowed_numbers(item, "")) == []
