@@ -1,5 +1,7 @@
 # rental-agent
 
+[![tests](https://github.com/NoaMagrisso/rental-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/NoaMagrisso/rental-agent/actions/workflows/tests.yml)
+
 A rental-search agent for Tel Aviv, Ramat Gan and Givatayim, over a **synthetic** corpus of 200 listings. The renter writes a request in Hebrew; the agent searches by the full monthly cost (rent plus vaad, arnona, parking and broker fee), not by rent alone.
 
 - The model understands the request and writes one sentence per listing about what only its text says. **Code decides everything else:** the filters, the ranking, the costs, the questions to the renter, the caps and the approval before anything is written.

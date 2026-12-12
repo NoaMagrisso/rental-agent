@@ -49,6 +49,7 @@
 | ‏3.18‏ | ‏תיקון נוסח בלבד לסכום שהושווה לתקציב (שאלות 7 ו-41): שורת הנימוק קוראת לו "הסכום שהושווה לתקציב", ותווית הכרטיס אומרת שהוא כולל חניה בתשלום ודמי תיווך (מחולקים על 12 חודשים), לכל ערך של `budget_includes`‏ | ‏נעשה (2026-12-12), ב-TDD, עם מודלים מזויפים בלבד, בלי אף בקשה למודל. הסינון, הדירוג, העלויות וה-prompts לא השתנו, ואין העלאת גרסה. 1,723 טסטים עוברים. 11 מוטציות: 10 נתפסו מיד; אחת לא שינתה התנהגות והוחלפה באחת אמיתית שנתפסה. `architecture_diagram.py --check` מעודכן. הניסוח החדש לא נראה בהרצה אמיתית. לא נעשה commit‏ |
 | ‏3.19‏ | ‏סט הערכה מקצה לקצה: 10 שיחות מתוסרטות (`evals/e2e_cases.json`), בדיקות בקוד (`e2e_checks.py`) ומריץ (`run_e2e_eval.py`) עם מצב מזויף (ברירת מחדל) ומצב `--real` שמסרב בלי `--approve-requests N`. המצב המזויף בודק את הקוד שסביב המודל, לא את איכות המודל‏ | ‏נעשה (2026-12-12), עם מודלים מזויפים בלבד, בלי אף בקשה למודל. 10 מתוך 10 עברו במצב מזויף. 1,846 טסטים. 97 מוטציות: 89 נתפסו מיד, ל-8 שרדו הוספתי טסטים. **המצב האמיתי לא רץ**; הערכה: 23 בקשות, ועד 46, בערך 29,900 טוקנים. ממתין לאישור שלי‏ |
 | ‏3.20‏ | ‏ההרצה האמיתית הראשונה של סט ה-e2e (23 בקשות מאושרות)‏ | ‏נעשה (2026-12-12): 8 מתוך 10 עברו, e2e-03 נכשל, e2e-10 לא רץ (התקרה). 22 בקשות, 38,314 טוקנים. אחר כך e2e-10 לבד: עבר (2 בקשות). e2e-03 נבדק בלוג: לא באג בקוד. ממתין להחלטה שלי על e2e-03‏ |
+| ‏3.21‏ | ‏CI: `.github/workflows/tests.yml` מריץ את הטסטים ב-GitHub Actions בכל push וב-pull request‏ | ‏נכתב (2026-12-12), בלי הרצה ב-GitHub עדיין. ב-ubuntu, ‏Python 3.14, ‏`requirements.txt` בלבד, בלי embeddings, בלי secrets ובלי מודל. בשכפול נקי: 1,846 טסטים עברו. בתיקייה שלי טסט אחד נכשל בגלל `runs/e2e-eval-runs.jsonl` מההרצה האמיתית. לא נעשה commit‏ |
 
 ## ‏קבצי היומן של הצעדים שהסתיימו (docs/build-log/)‏
 
@@ -84,6 +85,7 @@ The finished steps are in `docs/build-log/`, one file per step or group of steps
 - [`docs/build-log/28-step-3.18-budget-figure-wording.md`](build-log/28-step-3.18-budget-figure-wording.md): Build log: step 3.18, wording only: the reason line and the card name the compared figure the same way, and the card says it includes paid parking and the broker fee
 - [`docs/build-log/29-step-3.19-e2e-eval-set.md`](build-log/29-step-3.19-e2e-eval-set.md): Build log: step 3.19, the end-to-end evaluation set: 10 scripted cases, checks in code, a fake mode that checks the code around the model and a real mode that has not run.
 - [`docs/build-log/30-step-3.20-first-real-e2e-run.md`](build-log/30-step-3.20-first-real-e2e-run.md): Build log: step 3.20, the first real run of the end-to-end set: 8 of 10 passed, e2e-03 failed, e2e-10 was not run.
+- [`docs/build-log/31-step-3.21-ci-tests-workflow.md`](build-log/31-step-3.21-ci-tests-workflow.md): Build log: step 3.21, the tests run on GitHub Actions on every push and pull request (no embeddings, no secrets, no model).
 
 The English files table (the current one, for Claude Code) is `docs/files.md`.
 

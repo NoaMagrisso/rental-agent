@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      # requirements.txt only: no torch and no sentence-transformers (tests use the fake embedder).
+      - run: python -m pip install -r requirements.txt
+      # Default options of pytest.ini: tests/ only, the "subprocess" test left out.
+      # The end-to-end evaluation in fake mode is among the tests; --real is never run here.
+      - run: python -m pytest
