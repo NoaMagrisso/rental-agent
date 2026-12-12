@@ -23,7 +23,7 @@ LOCATIONS = {
 NOTHING = dict(
     cities=[], neighborhoods=[], unknown_places=[], rooms_min=None, rooms_max=None, max_total_monthly=None,
     budget_includes=None, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
-    entry_year=None, entry_start_of_month=False, must_have=[], nice_to_have=[], strength_not_said=[], free_text=None,
+    entry_year=None, must_have=[], nice_to_have=[], strength_not_said=[], free_text=None,
 )
 
 
@@ -97,9 +97,11 @@ def test_the_model_reports_every_field_the_search_reads():
     # Criteria is what the search reads; RequestCriteria is what the model fills. They must stay in step.
     reported = set(un.RequestCriteria.model_fields)
     read_by_search = set(Criteria.model_fields)
-    assert read_by_search - reported == {"entry_by"}  # the date is built in code from the parts below
+    # The date is built in code from the parts below. The month and the year the renter said stay in the criteria
+    # only so that a card can say "entry in February" and nothing more (entry_asked_month, entry_asked_year).
+    assert read_by_search - reported == {"entry_by", "entry_asked_month", "entry_asked_year"}
     assert reported - read_by_search == {
-        "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year", "entry_start_of_month",
+        "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year",
         # Read by the agent when the search found nothing, to decide whether to ask "required or preferred?"
         # (the relaxation step). Never by the search.
         "strength_not_said",
@@ -176,21 +178,35 @@ def test_a_month_with_no_day_means_until_the_end_of_that_month():
     assert criteria_of(entry_month=2, entry_year=2028).entry_by == date(2028, 2, 29)  # a leap year
 
 
-def test_the_start_of_a_month_means_until_the_10th_of_that_month():
-    # Noa's decision after the first real run (2026-12-11). The model reports that the renter said
-    # "the start of the month"; the day is set here, in code.
-    assert un.START_OF_MONTH_DAY == 10
-    assert criteria_of(entry_start_of_month=True, entry_month=1, entry_year=2027).entry_by == date(2027, 1, 10)
-    assert criteria_of(entry_start_of_month=True, entry_month=2, entry_year=2028).entry_by == date(2028, 2, 10)
+def test_no_part_of_a_month_has_a_rule_of_its_own():
+    # Noa, 2026-12-12, replacing the rule of step 3.5: "the start of the month", "the middle" and "the end" are
+    # not special cases. The 10th, and the field that reported the start of a month, are gone.
+    assert not hasattr(un, "START_OF_MONTH_DAY")
+    assert "entry_start_of_month" not in un.RequestCriteria.model_fields
+    assert "entry_start_of_month" not in un.PROMPT_RULES
 
 
-def test_the_start_of_a_month_with_no_year_is_the_next_such_date_from_today():
-    assert criteria_of(entry_start_of_month=True, entry_month=1).entry_by == date(2027, 1, 10)
-    assert criteria_of(entry_start_of_month=True, entry_month=12).entry_by == date(2027, 12, 10)  # the 10th has passed
+def test_a_month_with_no_day_is_the_end_of_that_month_whatever_the_renter_called_it():
+    # The model reports a month and no day, for "the start of January" and for "January" alike.
+    assert criteria_of(entry_month=1).entry_by == date(2027, 1, 31)
+    assert criteria_of(entry_month=1, entry_year=2027).entry_by == date(2027, 1, 31)
 
 
-def test_a_month_with_no_day_and_no_start_stays_the_end_of_the_month():
-    assert criteria_of(entry_start_of_month=False, entry_month=1).entry_by == date(2027, 1, 31)
+def test_a_month_with_no_day_is_remembered_as_a_month_so_that_a_card_never_names_a_date_the_renter_did_not_say():
+    assert (criteria_of(entry_month=2).entry_asked_month, criteria_of(entry_month=2).entry_asked_year) == (2, None)
+    said_year = criteria_of(entry_month=2, entry_year=2028)
+    assert (said_year.entry_asked_month, said_year.entry_asked_year) == (2, 2028)
+
+
+def test_an_exact_date_is_used_as_it_is_and_is_not_a_month_only_request():
+    exact = criteria_of(entry_day=15, entry_month=2, entry_year=2027)
+    assert (exact.entry_by, exact.entry_asked_month, exact.entry_asked_year) == (date(2027, 2, 15), None, None)
+
+
+def test_an_immediate_entry_and_no_entry_are_not_a_month_only_request():
+    for given in (dict(entry_immediate=True), dict()):
+        criteria = criteria_of(**given)
+        assert (criteria.entry_asked_month, criteria.entry_asked_year) == (None, None)
 
 
 def test_a_date_with_no_year_is_the_next_such_date_from_today():
@@ -219,9 +235,6 @@ def test_no_entry_date_said_means_no_requirement():
         (dict(entry_year=2027), "an entry day or year with no month"),
         (dict(entry_day=30, entry_month=2, entry_year=2027), "not a date: day 30, month 2, year 2027"),
         (dict(entry_immediate=True, entry_month=3), "both an immediate entry and an entry date"),
-        (dict(entry_immediate=True, entry_start_of_month=True), "both an immediate entry and an entry date"),
-        (dict(entry_start_of_month=True), "the start of a month with no month"),
-        (dict(entry_start_of_month=True, entry_month=1, entry_day=1), "both the start of a month and an entry day"),
     ],
 )
 def test_entry_parts_that_do_not_make_a_date_are_refused(parts, problem):
@@ -316,7 +329,7 @@ def test_the_prompt_holds_the_three_rules_of_e2():
         assert prompt.index(rule) < prompt.index(un.TEXT_OPEN)
 
 
-def test_version_5_the_schema_sent_to_the_model_names_no_step_of_the_agent():
+def test_the_schema_sent_to_the_model_names_no_step_of_the_agent():  # since version 5
     # The description of RequestCriteria is part of the schema the model gets. Version 4 said that the router
     # reads strength_not_said, which stopped being true when the question moved to the relaxation step. The
     # model is told what to report, not which step of the agent reads it (Noa, 2026-12-12).
@@ -325,7 +338,6 @@ def test_version_5_the_schema_sent_to_the_model_names_no_step_of_the_agent():
     for step in ("router", "relax_or_narrow", "ask_user", "relaxation step"):
         assert step not in sent
     assert "only reports how the renter named a feature" in un.RequestCriteria.__doc__
-    assert un.UNDERSTAND_PROMPT_VERSION == 5
 
 
 def test_the_budget_rule_tells_the_model_to_leave_the_cover_null_when_the_renter_did_not_say_it():
@@ -363,8 +375,18 @@ def test_the_free_text_rule_keeps_costs_and_terms_out():
 
 
 def test_the_entry_date_rule_tells_the_model_to_leave_a_day_or_a_year_the_renter_did_not_write():
-    for field in ("entry_day", "entry_year", "entry_start_of_month"):
+    for field in ("entry_day", "entry_year"):
         assert field in un.ENTRY_DATE_RULE
+
+
+def test_the_entry_date_rule_says_that_a_part_of_a_month_is_not_a_day():
+    # "The start", "the middle" or "the end" of a month: the model reports the month and leaves the day null.
+    for word in ("start", "middle", "end", "month", "null"):
+        assert word in un.ENTRY_DATE_RULE
+
+
+def test_the_prompt_version_is_6_after_the_entry_date_field_was_removed():
+    assert un.UNDERSTAND_PROMPT_VERSION == 6
 
 
 def test_the_rules_hold_no_wording_of_the_requests_of_the_first_real_run():

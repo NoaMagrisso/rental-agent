@@ -217,7 +217,7 @@ def test_an_answer_with_no_search_holds_no_criteria_and_no_funnel(tmp_path, stat
 
 def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats):
     listings = [make("lift", rent=8500, features={"elevator": "yes"}, entry_date=date(2026, 12, 22))]
-    criteria = {**THREE_ROOMS, "must_have": ["elevator"], "entry_start_of_month": True, "entry_month": 1}
+    criteria = {**THREE_ROOMS, "must_have": ["elevator"], "entry_month": 1}
     agent, _, explainer = simple_agent(tmp_path, stats, listings, criteria=criteria, texts={"lift": ""})
     shown = said(agent, "s1", REQUEST)
     assert (
@@ -225,7 +225,7 @@ def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats
         "   - נמצאת בתל אביב, כפי שהתבקש\n"
         "   - 3 חדרים, כפי שהתבקש\n"
         '   - העלות החודשית הכוללת, 8,500 ש"ח, בתוך התקציב של 9,000 ש"ח\n'
-        "   - הכניסה ב-22.12.2026, לא מאוחר מהתאריך שהתבקש (10.1.2027)\n"  # the start of January, in code
+        "   - הכניסה ב-22.12.2026, לא מאוחר מהחודש שהתבקש (כניסה בינואר)\n"  # a month only: no date the renter did not say
         "   - מעלית: כן\n"
     ) in shown
     assert f"{aw.FROM_TEXT_LABEL}:" not in shown  # the model wrote nothing, and nothing is shown for it
@@ -433,16 +433,143 @@ def test_an_answer_the_code_refuses_for_another_reason_is_not_understood(tmp_pat
     assert records(tmp_path)[0]["outcome"] == "not_understood"
 
 
+def block(*messages: str) -> str:
+    """The renter's message as the understanding prompt holds it: one line for each message read together."""
+    return f"{un.TEXT_OPEN}\n" + "\n".join(messages) + f"\n{un.TEXT_CLOSE}"
+
+
+FAILS = RuntimeError("provider returned 503")
+
+
 def test_a_turn_that_was_not_understood_leaves_the_earlier_understanding_as_it_was(tmp_path, stats):
     first = answer(**THREE_ROOMS)
-    understander = FakeUnderstander(stats, first, RuntimeError("provider returned 503"), answer(**THREE_ROOMS))
-    explainer = FakeExplainer(stats, {"a": "מתאימה."})
+    understander = FakeUnderstander(stats, first, FAILS, answer(**THREE_ROOMS))
+    explainer = FakeExplainer(stats, {"a": "מתאימה.", "b": "מתאימה."})
     agent = agent_of(tmp_path, [make("a")], understander, explainer, stats)
     agent.turn("s1", REQUEST)
     agent.turn("s1", "הודעה שלא הובנה")
     agent.turn("s1", "הודעה שלישית")
     assert json.dumps(first.model_dump(), ensure_ascii=False) in understander.prompts[2]
-    assert "הודעה שלא הובנה" not in explainer.prompts[1]  # a message that was not understood is not part of the request
+
+
+# Question 25 (Noa, 2026-12-12): a message that was not understood is kept, and the next message is read with it.
+
+
+def test_a_message_that_was_not_understood_is_read_together_with_the_next_one(tmp_path, stats):
+    understander = FakeUnderstander(stats, FAILS, answer(**THREE_ROOMS, nice_to_have=["elevator"]))
+    explainer = FakeExplainer(stats, {"a": "מתאימה.", "b": "מתאימה."})
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, explainer, stats)
+
+    assert said(agent, "s1", REQUEST) == ag.NOT_UNDERSTOOD + "\n"
+    result = agent.turn("s1", "ועדיף עם מעלית")
+
+    assert result.outcome == "answered"
+    assert block(REQUEST, "ועדיף עם מעלית") in understander.prompts[1]  # the failed message first, the new one last
+    assert un.NOTHING_YET in understander.prompts[1]  # nothing was understood before: the first message again
+    # The explanation, and the check of its numbers, read both messages: a number of the first is still the request's.
+    assert REQUEST in explainer.prompts[0] and "ועדיף עם מעלית" in explainer.prompts[0]
+    # The run log line holds the message of its own turn, and says how many earlier ones were read with it.
+    first, second = records(tmp_path)
+    assert second["request"] == "ועדיף עם מעלית"
+    assert step_named(second, "understand_request")["detail"]["unread_messages"] == 1
+    assert step_named(first, "understand_request")["detail"]["unread_messages"] == 0
+
+
+def test_a_next_message_that_only_adds_a_detail_is_read_with_the_request_that_was_not_understood(tmp_path, stats):
+    # The second real run: "3 rooms in Givatayim up to 8,500" failed (503), and "only the rent" was then read alone,
+    # as a request with nothing in it. Now the model gets both, and what it reports is the whole request.
+    understander = FakeUnderstander(
+        stats, FAILS, answer(**THREE_ROOMS, budget_includes="rent_only")
+    )
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    agent.turn("s1", 'דירת 3 חדרים בתל אביב עד 9,000 ש"ח.')
+    result = agent.turn("s1", "רק שכר דירה")
+    assert block('דירת 3 חדרים בתל אביב עד 9,000 ש"ח.', "רק שכר דירה") in understander.prompts[1]
+    assert result.outcome == "answered" and [card.listing_id for card in result.cards] == ["a"]
+    assert result.understood["criteria"]["budget_includes"] == "rent_only"
+    assert result.understood["criteria"]["cities"] == ["tel_aviv"]  # the first message was not lost
+
+
+def test_the_unread_messages_are_used_up_by_the_turn_that_understood_them(tmp_path, stats):
+    understander = FakeUnderstander(stats, FAILS, answer(**THREE_ROOMS), answer(**THREE_ROOMS))
+    agent = agent_of(
+        tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה.", "b": "מתאימה."}), stats
+    )
+    agent.turn("s1", "הודעה ראשונה")
+    agent.turn("s1", "הודעה שנייה")
+    agent.turn("s1", "הודעה שלישית")
+    assert block("הודעה שלישית") in understander.prompts[2]  # alone: the first message is not read again
+    assert "הודעה ראשונה" not in understander.prompts[2]
+
+
+def test_two_messages_in_a_row_that_were_not_understood_are_all_read_with_the_next_one(tmp_path, stats):
+    understander = FakeUnderstander(stats, FAILS, FAILS, answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    for message in ("אחת", "שתיים", "שלוש"):
+        agent.turn("s1", message)
+    assert block("אחת", "שתיים") in understander.prompts[1]
+    assert block("אחת", "שתיים", "שלוש") in understander.prompts[2]
+
+
+def test_a_message_the_code_refused_is_also_kept_and_read_with_the_next_one(tmp_path, stats):
+    # The model answered, and the answer cannot be searched (rooms_min above rooms_max): not_understood too.
+    understander = FakeUnderstander(stats, answer(rooms_min=4, rooms_max=3), answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    agent.turn("s1", "דירה של 4 עד 3 חדרים")
+    agent.turn("s1", "התכוונתי ל-3 חדרים")
+    assert block("דירה של 4 עד 3 חדרים", "התכוונתי ל-3 חדרים") in understander.prompts[1]
+
+
+def test_what_is_read_together_stays_within_the_length_limit_and_the_dropped_message_is_flagged(tmp_path, stats):
+    old, new = "א" * 600, "ב" * 600  # together 1,201 characters
+    understander = FakeUnderstander(stats, FAILS, answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    agent.turn("s1", old)
+    agent.turn("s1", new)
+    assert block(new) in understander.prompts[1] and old not in understander.prompts[1]
+    second = records(tmp_path)[1]
+    assert step_named(second, "unread_dropped")["kind"] == "guardrail"
+    assert step_named(second, "unread_dropped")["detail"] == {"dropped": 1, "limit": ag.MAX_MESSAGE_CHARS}
+    assert rt.needs_review(second)
+    assert step_named(second, "understand_request")["detail"]["unread_messages"] == 0
+    assert [step[0] for step in steps(records(tmp_path)[0])].count("unread_dropped") == 0
+
+
+def test_when_something_must_go_the_oldest_unread_message_goes_first(tmp_path, stats):
+    a, b, c = "א" * 500, "ב" * 300, "ג" * 400  # a, b and c together are 1,202 characters; b and c are 701
+    understander = FakeUnderstander(stats, FAILS, FAILS, answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    for message in (a, b, c):
+        agent.turn("s1", message)
+    assert block(a, b) in understander.prompts[1]
+    assert block(b, c) in understander.prompts[2] and a not in understander.prompts[2]
+
+
+def test_a_place_outside_the_data_uses_up_the_messages_that_were_read_with_it(tmp_path, stats):
+    understander = FakeUnderstander(stats, FAILS, answer(unknown_places=["חולון"], rooms_min=3), answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    agent.turn("s1", "הודעה שלא הובנה")
+    agent.turn("s1", "3 חדרים בחולון")
+    assert block("הודעה שלא הובנה", "3 חדרים בחולון") in understander.prompts[1]
+    agent.turn("s1", REQUEST)
+    assert block(REQUEST) in understander.prompts[2] and "הודעה שלא הובנה" not in understander.prompts[2]
+
+
+def test_a_message_that_was_too_long_is_not_kept(tmp_path, stats):
+    understander = FakeUnderstander(stats, answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    assert agent.turn("s1", "ב" * 1001).outcome == "message_too_long"
+    agent.turn("s1", REQUEST)
+    assert block(REQUEST) in understander.prompts[0]
+
+
+def test_a_place_outside_the_data_is_not_kept_for_the_next_message(tmp_path, stats):
+    # That request was understood; only the place cannot be searched. The renter's next message replaces it.
+    understander = FakeUnderstander(stats, answer(unknown_places=["חולון"], rooms_min=3), answer(**THREE_ROOMS))
+    agent = agent_of(tmp_path, [make("a", rent=8000)], understander, FakeExplainer(stats, {"a": "מתאימה."}), stats)
+    agent.turn("s1", "3 חדרים בחולון")
+    agent.turn("s1", REQUEST)
+    assert block(REQUEST) in understander.prompts[1]
 
 
 # --- no listing, and an explanation that fails its check ---

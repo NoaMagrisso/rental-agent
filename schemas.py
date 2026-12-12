@@ -262,6 +262,11 @@ class Criteria(BaseModel):
     budget_includes: Optional[BudgetIncludes] = None
     min_area_sqm: Optional[int] = None
     entry_by: Optional[date] = None  # the renter must be able to move in on or before this date
+    # Set only when the renter gave a month and no day (Noa, 2026-12-12). Then entry_by is the end of that month,
+    # and the card says "entry in <month>": it never names a date the renter did not say. The year only when
+    # the renter said it. Only the card reads these two; the search reads entry_by.
+    entry_asked_month: Optional[int] = None
+    entry_asked_year: Optional[int] = None
     must_have: list[FeatureName] = []
     # Preferences: they change the order, never the list.
     nice_to_have: list[FeatureName] = []

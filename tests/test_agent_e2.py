@@ -199,6 +199,8 @@ def test_an_answer_that_was_not_understood_leaves_the_question_for_the_next_mess
     # and the model is still told which question the renter is answering.
     assert steps(third) == SEARCHED + EXPLAINED
     assert f"{un.ASKED_HEADING}\n{BUDGET_QUESTION}" in understander.prompts[2]
+    # Question 25: the answer that failed is read again with the next message, next to the question it answers.
+    assert f"{un.TEXT_OPEN}\nרק שכר דירה\nרק שכר דירה\n{un.TEXT_CLOSE}" in understander.prompts[2]
 
 
 def test_an_answer_that_is_too_long_is_not_read_and_the_question_keeps_waiting(tmp_path, stats):

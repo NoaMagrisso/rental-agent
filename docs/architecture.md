@@ -204,7 +204,7 @@ How to read it:
   - `place_not_in_data`: the renter named a place the data does not have. Nothing is searched, and the renter is told which place.
   - `asked`: the interrupt of `ask_user`. The answer is the question alone.
   - Results without the model's sentence: when the number check rejects the model's answer, the model request fails, or a cap is reached before the explanation. The listings are still shown, with the card and the reasons that code builds.
-- **Not drawn:** three more ways a turn ends: `not_understood` (the model's answer could not be used), `no_results` (nothing was found and a cap stopped the turn before a question, or the renter gave no requirement at all), and `limit_reached` (a cap stopped the turn before the search).
+- **Not drawn:** three more ways a turn ends: `not_understood` (the model's answer could not be used; the message is kept and read with the next one, step 3.12), `no_results` (nothing was found and a cap stopped the turn before a question, or the renter gave no requirement at all), and `limit_reached` (a cap stopped the turn before the search).
 - **After the graph ends,** code builds the answer: the card of each listing, why it is in the list, what it leaves open, and which requirement was relaxed (`agent.build_answer`, `explain.cards`).
 
 To write the diagram again after the graph changes (no model, no network):

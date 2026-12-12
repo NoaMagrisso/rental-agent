@@ -221,6 +221,20 @@ def _date(day: date) -> str:
     return f"{day.day}.{day.month}.{day.year}"
 
 
+# The months in Hebrew, January first. For the card of a renter who named a month and no day (Noa, 2026-12-12).
+MONTH_NAMES = (
+    "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר",
+)
+
+
+def _entry_asked(criteria: Criteria) -> str:
+    """The entry the renter asked for, in the renter's own precision: a month, or the exact date they gave."""
+    if criteria.entry_asked_month is None:
+        return f"לא מאוחר מהתאריך שהתבקש ({_date(criteria.entry_by)})"
+    year = f" {criteria.entry_asked_year}" if criteria.entry_asked_year else ""
+    return f"לא מאוחר מהחודש שהתבקש (כניסה ב{MONTH_NAMES[criteria.entry_asked_month - 1]}{year})"
+
+
 def _conflict(name: str, item: Found) -> str:
     """Both sides of a cost whose field and text disagree (design 9.4: both amounts are shown)."""
     conflict = item.listing.costs.conflicts.get(name)
@@ -336,7 +350,7 @@ def reason(name: str, item: Found, criteria: Criteria) -> Optional[str]:
     if name == "min_area_sqm":
         return f'{listing.details.area_sqm} מ"ר, לפחות {criteria.min_area_sqm} מ"ר {AS_ASKED}'
     if name == "entry_by":
-        return f"הכניסה ב-{_date(listing.entry.entry_date)}, לא מאוחר מהתאריך שהתבקש ({_date(criteria.entry_by)})"
+        return f"הכניסה ב-{_date(listing.entry.entry_date)}, {_entry_asked(criteria)}"
     kind, _, feature = name.partition(":")
     if kind == "must_have" and feature in REQUIREMENT_NAMES:
         return f"{REQUIREMENT_NAMES[feature]}: כן"

@@ -9,9 +9,11 @@ into what the search reads (schemas.Criteria) and checks it first (to_criteria):
 - The entry date. The model reports the parts the renter said (day, month, year, "the start of
   the month", or "immediately"). Code builds the date: a month with no day is the last day of that
   month, a date with no year is the next such date from today, and immediately is today. These
-  three are our decisions, no source (approved by Noa, 2026-12-11). The start of a month is its
-  10th day (START_OF_MONTH_DAY; Noa, 2026-12-11, after the first real run, where the model filled
-  day 1 for "the start of January").
+  three are our decisions, no source (approved by Noa, 2026-12-11). "The start", "the middle" and
+  "the end" of a month are not special cases and have no rule (Noa, 2026-12-12, replacing the rule
+  of step 3.5, where the start of a month was its 10th day): the model reports the month and no day.
+  A month with no day is remembered as a month (Criteria.entry_asked_month), so that the card says
+  only "entry in February" and never a date the renter did not say. An exact date is used as it is.
 - A city or a neighborhood that is not in the data is refused, and named to the renter. Leaving it
   out would drop a hard requirement silently, and the list would hold apartments from other places.
 - Numbers that cannot be a requirement (zero rooms, a minimum above the maximum) are refused.
@@ -21,7 +23,9 @@ not check: whether the report matches what the renter wrote. That is measured in
 (FR-4), not here.
 
 The answer describes the whole conversation so far. From the second message on, the prompt holds
-what was understood so far and only the new message (FR-9: the profile is updated, not collected again).
+what was understood so far and only the new message (FR-9: the profile is updated, not collected again). When an earlier message was not understood, the agent
+puts it in front of the new one, one message on each line, so a new message that only adds a detail is read
+with the request it adds to (Noa, 2026-12-12).
 
 Stage e2 (Noa, 2026-12-12): the decision to ask the renter a question comes out of this same request.
 The model decides nothing about asking. It reports two more things the renter said or did not say:
@@ -58,10 +62,10 @@ from text_common import CITY_NAMES, REQUIREMENT_NAMES
 # 5 (2026-12-12, not run yet; version 4 was not run either): the description of RequestCriteria, which is
 # part of the schema the model gets, no longer says which step of the agent reads strength_not_said. It
 # named the router, and since the questions policy of that day the relaxation step reads it. No rule changed.
-UNDERSTAND_PROMPT_VERSION = 5
-
-# "The start of the month" means on or before this day of it. Our decision, no source (Noa, 2026-12-11).
-START_OF_MONTH_DAY = 10
+# 6 (2026-12-12, not run yet; versions 4 and 5 were not run either): entry_start_of_month is gone from
+# RequestCriteria, and ENTRY_DATE_RULE says that the start, the middle or the end of a month is not a day.
+# The schema and a rule changed with it.
+UNDERSTAND_PROMPT_VERSION = 6
 
 # The renter's message sits between these two lines in the prompt.
 TEXT_OPEN = "<<<"
@@ -99,7 +103,8 @@ FREE_TEXT_RULE = (
 ENTRY_DATE_RULE = (
     "- The entry date: report only the parts the renter wrote. entry_day stays null unless the renter wrote a day "
     "of the month, and entry_year stays null unless the renter wrote a year: code completes what is missing. When "
-    "the renter says the start of a month and no day, set entry_start_of_month to true and leave entry_day null. "
+    "the renter names a month and no day, also when the renter says the start, the middle or the end of that "
+    "month, report the month and leave entry_day null: a part of a month is not a day. "
     "The one exception: when the renter gives the date relative to today (for example in two months), work out "
     "the month and the year from today's date.\n"
 )
@@ -152,7 +157,7 @@ class RequestCriteria(BaseModel):
     """What the model reports about the renter's request. Sent to the model: a change here is a change to its input.
 
     The fields of schemas.Criteria, with three differences: the entry date is reported in parts
-    (also "the start of the month", which code turns into a day), a place that is not in the
+    (code turns a month with no day into the end of the month), a place that is not in the
     data has a field of its own, and strength_not_said only reports how the renter named a feature:
     it filters nothing. Every field is required, so "the renter did not say" is always written
     on purpose.
@@ -176,7 +181,6 @@ class RequestCriteria(BaseModel):
     )
     entry_month: Optional[int] = Field(ge=1, le=12, description="Month by which the renter needs to move in, 1 to 12. Null if not stated.")
     entry_year: Optional[int] = Field(description="Year of the entry date, four digits. Null unless the renter wrote a year.")
-    entry_start_of_month: bool = Field(description="True only if the renter said the start of the month, with no day.")
     must_have: list[FeatureName] = Field(description="Features the renter requires.")
     nice_to_have: list[FeatureName] = Field(description="Features the renter would like but can do without.")
     strength_not_said: list[FeatureName] = Field(
@@ -258,18 +262,13 @@ def places_outside_the_data(request: RequestCriteria, locations: KnownLocations)
 def _entry_by(request: RequestCriteria, today: date) -> tuple[Optional[date], Optional[str]]:
     """The date by which the renter must be able to move in, and the problem when the parts make no date."""
     day, month, year = request.entry_day, request.entry_month, request.entry_year
-    start = request.entry_start_of_month
-    stated = start or (day, month, year) != (None, None, None)
+    stated = (day, month, year) != (None, None, None)
     if request.entry_immediate:
         return (None, "both an immediate entry and an entry date") if stated else (today, None)
     if not stated:
         return None, None
     if month is None:
-        return None, "the start of a month with no month" if start else "an entry day or year with no month"
-    if start:
-        if day is not None:
-            return None, "both the start of a month and an entry day"
-        day = START_OF_MONTH_DAY
+        return None, "an entry day or year with no month"
 
     # No year: this year, or the next one when the date has already passed.
     for candidate_year in (year,) if year is not None else (today.year, today.year + 1):
@@ -306,6 +305,9 @@ def to_criteria(request: RequestCriteria, today: date, locations: KnownLocations
         problems.append(entry_problem)
     if problems:
         return None, problems
+    # A month and no day: the card says the month, and the year only when the renter said it.
+    # (An immediate entry together with a month is refused above, so a month here is never also "immediately".)
+    month_only = request.entry_month is not None and request.entry_day is None
 
     criteria = Criteria(
         cities=list(dict.fromkeys(request.cities)),
@@ -316,6 +318,8 @@ def to_criteria(request: RequestCriteria, today: date, locations: KnownLocations
         budget_includes=request.budget_includes,  # carried over as reported; null stays null (never filled in code)
         min_area_sqm=request.min_area_sqm,
         entry_by=entry_by,
+        entry_asked_month=request.entry_month if month_only else None,
+        entry_asked_year=request.entry_year if month_only else None,
         must_have=list(dict.fromkeys(request.must_have)),
         nice_to_have=list(dict.fromkeys(request.nice_to_have)),
         free_text=(request.free_text or "").strip() or None,
@@ -335,11 +339,14 @@ def understand(
     today: date,
     locations: KnownLocations,
     asked: Optional[str] = None,
+    unread: int = 0,
 ) -> Understood:
     """Understand the new message in one model request, check the answer in code, and log both steps.
 
     stats is the counters of the model client (llm_client.stats), read before and after the request.
     asked is the text of the question the renter was asked before this message, when there was one.
+    unread is how many earlier messages, that were not understood, are in message (one on each line; the
+    agent joins them, Noa, 2026-12-12). Only the log reads it.
     """
     prompt = build_prompt(message, previous, today, locations, asked)
 
@@ -347,7 +354,8 @@ def understand(
     try:
         with run.step("understand_request", "model") as step:
             step.record(
-                prompt_version=UNDERSTAND_PROMPT_VERSION, first_message=previous is None, answers_a_question=asked is not None
+                prompt_version=UNDERSTAND_PROMPT_VERSION, first_message=previous is None, answers_a_question=asked is not None,
+                unread_messages=unread,
             )
             before = dict(stats)
             try:

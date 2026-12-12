@@ -51,7 +51,8 @@ renter is asked to shorten it, and a question that waits for an answer keeps wai
 
 What is kept between the turns of a conversation is the graph state, held in memory by the
 LangGraph checkpointer under the session id: the renter's messages, the last understanding, the
-question the renter was asked last, and which questions were already answered.
+question the renter was asked last, which questions were already answered, and the messages that were not
+understood (the next message is read together with them, Noa, 2026-12-12).
 Only plain JSON goes there. The working objects of one turn (the run log, the budget, the search
 result, what was relaxed) are in Turn, the context of one run of the graph, and are gone when the
 turn ends. The Agent itself counts, per conversation, the turns and the questions asked in a row.
@@ -174,6 +175,10 @@ class ConversationState(TypedDict, total=False):
     # after it. The understanding step is given its text, so a short answer can be read.
     question: Optional[dict]
     asked: list[str]  # the keys of the questions the renter answered in this conversation: none is asked twice
+    # The renter's messages that were not understood (the model failed, or the code refused its answer), oldest
+    # first. The next message is read together with them, and a turn that understood it empties the list
+    # (Noa, 2026-12-12). They are not in "messages" until then: that list is what was understood.
+    unread: list[str]
 
 
 @dataclass
@@ -310,6 +315,18 @@ def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
     return answer
 
 
+def read_together(unread: list[str], message: str) -> tuple[list[str], int]:
+    """The messages not understood that are read with this one, and how many were dropped.
+
+    All of them, unless together with the message they pass MAX_MESSAGE_CHARS: then the oldest go first, so
+    that what one request reads stays as bounded as one message is. A dropped message is flagged in the run log.
+    """
+    kept = list(unread)
+    while kept and len("\n".join(kept + [message])) > MAX_MESSAGE_CHARS:
+        kept.pop(0)
+    return kept, len(unread) - len(kept)
+
+
 class Agent:
     """The graph, and what a turn needs around it: the run log, the caps and the daily count."""
 
@@ -415,19 +432,29 @@ class Agent:
             return {}
         previous = un.Understanding.model_validate(state["understanding"]) if state.get("understanding") else None
         question = state.get("question")  # what the renter was asked before this message, if anything
+        # The messages that were not understood come first, on a line each: the new one may only add to them.
+        unread, dropped = read_together(state.get("unread", []), state["message"])
+        if dropped:
+            with turn.run.step("unread_dropped", "guardrail") as step:
+                step.record(dropped=dropped, limit=MAX_MESSAGE_CHARS)
+                step.flag(f"{dropped} earlier message(s) that were not understood were left out: too long to read together")
         before = self.stats["api_calls"]
         turn.understood = un.understand(
-            state["message"], previous, self.understander, turn.run, self.stats, turn.today, self.locations,
-            asked=question["text"] if question else None,
+            "\n".join(unread + [state["message"]]), previous, self.understander, turn.run, self.stats, turn.today,
+            self.locations, asked=question["text"] if question else None, unread=len(unread),
         )
         turn.budget.spent(self.stats["api_calls"] - before)
         if turn.understood.criteria is None:
             answer = turn.understood.understanding
             outside = un.places_outside_the_data(answer.criteria, self.locations) if answer else []
             turn.stopped = PLACE_OUTSIDE_THE_DATA if outside else UNDERSTANDING_FAILED
-            return {}  # the state keeps what was understood before this message, and the question it may answer
+            # The state keeps what was understood before this message, and the question it may answer. A message
+            # that was not understood is kept to be read with the next one. A place outside the data was understood:
+            # the renter's next message replaces that request, and what was waiting was read with it.
+            return {"unread": [] if outside else unread + [state["message"]]}
         return {
-            "messages": state.get("messages", []) + [state["message"]],
+            "messages": state.get("messages", []) + unread + [state["message"]],
+            "unread": [],
             "understanding": turn.understood.understanding.model_dump(),
             "question": None,  # the message after a question was understood: the question is behind us
         }
