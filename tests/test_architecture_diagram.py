@@ -24,7 +24,9 @@ class FakeGraph:
         return self._drawing
 
 
-REAL_NODES = ("understand", "search", "route", "ask_user", "relax_or_narrow", "explain")
+SEARCH_NODES = ("understand", "search", "route", "ask_user", "relax_or_narrow", "explain")
+ACTION_NODES = ("propose_action", "approve_action", "write_action")
+REAL_NODES = SEARCH_NODES + ACTION_NODES
 
 
 # --- the diagram: what LangGraph draws, then the overlay ---
@@ -52,8 +54,12 @@ def test_every_node_of_the_graph_is_labelled_as_model_or_code():
     assert 'explain("explain [model + code]' in overlay
     assert 'ask_user("ask_user [code, an interrupt]' in overlay
     assert 'relax_or_narrow("relax_or_narrow [model + code]' in overlay
+    assert 'propose_action("propose_action [code, calls an MCP tool]' in overlay
+    assert 'approve_action("approve_action [code, an interrupt]' in overlay
+    assert 'write_action("write_action [code, calls an MCP tool]' in overlay
+    # An action sends no model request: its three nodes are code.
     assert "class understand,relax_or_narrow,explain model" in overlay
-    assert "class search,route,ask_user code" in overlay
+    assert "class search,route,ask_user,propose_action,approve_action,write_action code" in overlay
 
 
 def test_the_two_steps_of_e2_are_drawn_by_langgraph_with_their_loops_back_and_nothing_is_planned():
@@ -61,22 +67,40 @@ def test_the_two_steps_of_e2_are_drawn_by_langgraph_with_their_loops_back_and_no
     graph = ad.agent_graph()
     drawn, diagram = graph.draw_mermaid(), ad.agent_flow_mermaid(graph)
     lines = [line.strip() for line in drawn.splitlines()]
-    assert "ask_user --> understand;" in lines  # the renter's answer is understood like any message
+    # The renter's answer is understood like any message, unless it is a visit command.
+    assert any(line.startswith("ask_user -.") and line.endswith("understand;") for line in lines)
     assert any(line.startswith("relax_or_narrow -.") and line.endswith("search;") for line in lines)  # the loop
     assert any(line.startswith("route -.") and line.endswith("ask_user;") for line in lines)
     assert any(line.startswith("route -.") and line.endswith("relax_or_narrow;") for line in lines)
     assert "planned" not in diagram
 
 
-def test_the_three_ways_a_turn_ends_outside_the_graph_are_drawn():
+def test_the_three_action_nodes_are_drawn_by_langgraph_from_the_command_to_the_write():
+    lines = [line.strip() for line in ad.agent_graph().draw_mermaid().splitlines()]
+
+    def edge(source: str, target: str) -> bool:
+        return any(line.startswith(f"{source} -") and line.endswith(f" {target};") for line in lines)
+
+    assert edge("__start__", "propose_action") and edge("__start__", "understand")  # a command, or a message
+    assert edge("ask_user", "propose_action")  # a command as the reply to a question
+    assert edge("propose_action", "approve_action") and edge("propose_action", "__end__")
+    assert edge("approve_action", "write_action")  # the only way into the write
+    assert edge("approve_action", "__end__") and edge("approve_action", "understand")
+    assert edge("approve_action", "propose_action")  # another command as the reply
+    assert "write_action --> __end__;" in lines
+    into_the_write = [line for line in lines if line.endswith(" write_action;")]
+    assert len(into_the_write) == 1 and into_the_write[0].startswith("approve_action ")
+
+
+def test_the_four_ways_a_turn_ends_outside_the_graph_are_drawn():
     overlay = ad.agent_flow_mermaid(ad.agent_graph()).split(ad.OVERLAY_STARTS)[1]
     exits = [
         line.strip() for line in overlay.splitlines()
-        if line.rstrip().endswith(("place_not_in_data;", "asked;", "without_sentence;"))
+        if line.rstrip().endswith(("place_not_in_data;", " asked;", "without_sentence;", "approval_asked;"))
     ]
-    assert [line.split(" ")[0] for line in exits] == ["understand", "ask_user", "explain"]
+    assert [line.split(" ")[0] for line in exits] == ["understand", "ask_user", "explain", "approve_action"]
     assert all(line.split(" ")[1].startswith("-.->") for line in exits)
-    assert "class place_not_in_data,asked,without_sentence outcome" in overlay
+    assert "class place_not_in_data,asked,without_sentence,approval_asked outcome" in overlay
 
 
 def test_the_outcome_drawn_for_a_place_outside_the_data_is_the_word_the_agent_logs():
@@ -93,6 +117,13 @@ def test_the_outcome_drawn_for_a_question_is_the_word_the_agent_logs():
     turn = ag.Turn(run=None, budget=None, today=date(2026, 12, 12), question={"kind": "budget_includes"})
     assert ag.outcome_of(turn) == "asked"
     assert 'asked(["asked<br/>' in ad.agent_flow_mermaid(ad.agent_graph())
+
+
+def test_the_outcome_drawn_for_an_approval_question_is_the_word_the_agent_logs():
+    import agent as ag
+
+    assert ag.APPROVAL_ASKED == "approval_asked"
+    assert f'approval_asked(["{ag.APPROVAL_ASKED}<br/>' in ad.agent_flow_mermaid(ad.agent_graph())
 
 
 # --- a graph that changed must be noticed, not drawn wrong ---
@@ -158,12 +189,12 @@ def test_the_saved_architecture_document_holds_the_diagram_of_the_graph_as_it_is
     )
 
 
-def test_drawing_the_diagram_loads_neither_the_model_sdk_nor_the_embedding_model():
+def test_drawing_the_diagram_loads_neither_the_model_sdk_nor_the_embedding_model_nor_the_mcp_sdk():
     import subprocess
     import sys
     from pathlib import Path
 
-    heavy = "{'llm_client', 'google.genai', 'torch', 'sentence_transformers', 'embeddings'}"
+    heavy = "{'llm_client', 'google.genai', 'torch', 'sentence_transformers', 'embeddings', 'mcp'}"
     check = (
         "import sys, architecture_diagram as ad; ad.agent_flow_mermaid(ad.agent_graph()); "
         f"print(sorted({heavy} & set(sys.modules)))"
@@ -231,7 +262,7 @@ def test_overview_1_marks_the_model_steps_and_the_code_steps_like_the_detailed_d
     model_steps = {name for name, (kind, _) in ad.NODE_LABELS.items() if kind == "model"}
     assert nodes_of_class(diagram, "model") - {"legend_model"} == model_steps
     assert "check_criteria" in nodes_of_class(diagram, "code")
-    # Stage e2 is built (2026-12-12): nothing in the flow of the agent is planned.
+    # Stage e2 and the action are built (2026-12-12): nothing in the flow of the agent is planned.
     assert nodes_of_class(diagram, "planned") == set() and "planned" not in diagram.lower()
 
 
@@ -251,14 +282,35 @@ def test_overview_1_draws_the_two_loops_of_e2():
     assert any(line.startswith("question -->") and line.endswith("understand") for line in lines)  # the answer
 
 
-def test_overview_2_shows_the_data_the_agent_and_the_four_tools_with_the_unbuilt_ones_as_planned():
+def test_overview_1_draws_the_action_from_the_command_through_the_approval_to_the_file():
+    diagram = overview(1)
+    lines = [line.strip() for line in diagram.splitlines()]
+    assert set(ACTION_NODES) <= nodes_of_class(diagram, "code")  # no model request in an action
+    assert 'message -->|"a visit command"| propose_action --> approve_action --> approval_question' in lines
+    assert 'approval_question -->|"the reply is a new turn"| approve_action' in lines
+    assert 'approve_action -->|"approved"| write_action --> visit_file' in lines
+    assert 'approve_action -->|"any other reply"| understand' in lines
+    # The write is reached from the approval only.
+    assert [line for line in lines if "write_action" in line and "-->" in line] == [
+        'approve_action -->|"approved"| write_action --> visit_file'
+    ]
+
+
+def test_overview_2_shows_the_data_the_agent_and_the_tools_with_the_unbuilt_ones_as_planned():
+    import tool_client as tc
+
     diagram = overview(2)
-    for label in ("listings.json", "index (.npy)", "runs/ log", "LangGraph agent"):
+    for label in ("listings.json", "index (.npy)", "runs/ log", "visits/", "LangGraph agent"):
         assert label in diagram
-    assert {"create_visit_event", "draft_inquiry"} <= nodes_of_class(diagram, "planned")
-    assert {"search_listings", "total_monthly_cost"} <= nodes_of_class(diagram, "code")
-    # No MCP server exists yet: the box of the server says so.
-    assert 'subgraph mcp_server["Own MCP server [planned]"]' in diagram
+    # The tools the agent may call (the closed list of tool_client.py) are the tools drawn as built.
+    assert set(tc.TOOLS) == {"preview_visit_event", "create_visit_event"}
+    assert set(tc.TOOLS) <= nodes_of_class(diagram, "code")
+    # The search and the costs are code the agent calls directly: as tools of the server they are planned.
+    assert nodes_of_class(diagram, "planned") == {"search_listings", "total_monthly_cost", "draft_inquiry"}
+    # The server is built (2026-12-12): its box is not planned, and the agent reaches it with a solid arrow.
+    assert 'subgraph mcp_server["Own MCP server, a subprocess"]' in diagram
+    assert 'agent -->|"MCP over stdio"| mcp_server' in diagram
+    assert "style mcp_server" not in diagram
 
 
 def test_overview_2_shows_the_four_guardrails_with_no_arrows():
@@ -266,7 +318,7 @@ def test_overview_2_shows_the_four_guardrails_with_no_arrows():
     guardrails = ("number_check", "caps", "no_profiling", "approval")
     for name in guardrails:
         assert re.search(rf"^\s*{name}\[", diagram, flags=re.M), f"overview 2 does not show the guardrail {name}"
-    assert "approval" in nodes_of_class(diagram, "planned")
+    assert "approval" in nodes_of_class(diagram, "code")  # guardrail 3 is built (2026-12-12)
     for line in diagram.splitlines():
         if ARROW.search(line):
             assert not any(re.search(rf"\b{name}\b", line) for name in guardrails), line
@@ -277,3 +329,4 @@ def test_the_caps_in_overview_2_are_the_caps_of_the_agent():
 
     expected = f"{ag.MAX_MODEL_REQUESTS_PER_TURN} requests, {ag.MAX_STEPS_PER_TURN} steps per turn"
     assert expected in overview(2)
+    assert f"{ag.MAX_TOOL_CALLS_PER_TURN} tool calls per turn" in overview(2)

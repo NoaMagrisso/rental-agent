@@ -13,3 +13,5 @@ results/*_text-stage-1.json
 /index
 # The run log of the agent. It holds the renter's messages as written; Noa picks what to commit (2026-12-11).
 /runs
+# The calendar files (.ics) the MCP server writes for a visit, after the renter's approval (2026-12-12).
+/visits

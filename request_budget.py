@@ -1,8 +1,8 @@
 """What one turn of the agent may spend, and a count of the model requests of the day.
 
-Guardrail 4 (design 9.3): a cap on the steps and on the model requests of one turn, so a loop
-cannot run on, and a daily count, so the free quota is not used up by accident. Knows nothing
-about apartments or models: the agent tells it what was spent.
+Guardrail 4 (design 9.3): a cap on the steps, on the model requests and on the tool calls of one
+turn, so a loop cannot run on, and a daily count, so the free quota is not used up by accident.
+Knows nothing about apartments, models or tools: the agent tells it what was spent.
 
 A model step may retry, so before it starts it asks whether all its attempts fit under the caps
 (the same rule as the request cap of step 3a). A step that could pass a cap does not start.
@@ -20,6 +20,8 @@ from typing import Callable, Optional
 # Why a model step may not start (TurnBudget.refusal).
 TURN_REQUEST_CAP = "turn_request_cap"
 DAILY_REQUEST_CAP = "daily_request_cap"
+# Why a tool may not be called (TurnBudget.take_tool_call).
+TOOL_CALL_CAP = "tool_call_cap"
 
 
 class DailyCounter:
@@ -52,19 +54,31 @@ class DailyCounter:
 class TurnBudget:
     """The caps of one turn. A new turn gets a new budget; the daily counter is shared."""
 
-    def __init__(self, daily: DailyCounter, max_steps: int, max_requests: int, daily_cap: int):
+    def __init__(self, daily: DailyCounter, max_steps: int, max_requests: int, daily_cap: int, max_tool_calls: int):
         self.daily = daily
         self.max_steps = max_steps
         self.max_requests = max_requests
         self.daily_cap = daily_cap
+        self.max_tool_calls = max_tool_calls
         self.steps = 0
         self.requests = 0
+        self.tool_calls = 0
 
     def take_step(self) -> bool:
         """Count one step of the agent. False = the step cap is reached, and the step must not run."""
         if self.steps >= self.max_steps:
             return False
         self.steps += 1
+        return True
+
+    def take_tool_call(self) -> bool:
+        """Count one call to a tool (the MCP server). False = the cap is reached, and the tool must not be called.
+
+        A tool call is never retried, so one call is one count.
+        """
+        if self.tool_calls >= self.max_tool_calls:
+            return False
+        self.tool_calls += 1
         return True
 
     def refusal(self, attempts: int) -> Optional[str]:

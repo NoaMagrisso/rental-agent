@@ -7,12 +7,14 @@ The diagram has two parts, in one Mermaid text:
 2. An overlay written by hand here, after it. Mermaid uses the last text given for a node, so the
    overlay can label the nodes of part 1 without touching its lines. The overlay holds:
    - the label of every node: whether the step is the model or code;
-   - three ways a turn ends that the code has and the graph does not show as edges: two side exits
-     (when a turn is stopped, the remaining nodes run and do nothing), and the stop of ask_user,
-     where the turn ends with a question and the graph waits.
+   - four ways a turn ends that the code has and the graph does not show as edges: two side exits
+     (when a turn is stopped, the remaining nodes run and do nothing), and the two stops that wait
+     for the renter: ask_user, where the turn ends with a question, and approve_action, where it
+     ends with the approval question of an action.
 
 Until stage e2 was built (2026-12-12) the overlay also drew its two steps as "planned". They are
-nodes of the graph now, so LangGraph draws them and nothing here is planned.
+nodes of the graph now, so LangGraph draws them and nothing here is planned. The same holds for the
+three nodes of an action (propose_action, approve_action, write_action), built on the same day.
 
 The overlay can go stale, so two things are errors and not a wrong drawing: a node of the graph
 with no label here, and a label for a node the graph no longer has.
@@ -52,18 +54,34 @@ NODE_LABELS = {
         "relax_or_narrow [model + code]<br/>nothing found: the model relaxes one feature<br/>of a closed list, or asks<br/>too many: code asks to narrow",
     ),
     "explain": ("model", "explain [model + code]<br/>the model adds one sentence per listing<br/>code checks every number in it"),
+    # The three nodes of an action (2026-12-12). No model request: the command is read in code, and code
+    # calls the tools of the MCP server.
+    "propose_action": (
+        "code",
+        "propose_action [code, calls an MCP tool]<br/>reads the visit command, gets the preview of the file<br/>and checks it; nothing is written",
+    ),
+    "approve_action": (
+        "code",
+        "approve_action [code, an interrupt]<br/>shows what will be written;<br/>only the approving word approves",
+    ),
+    "write_action": (
+        "code",
+        "write_action [code, calls an MCP tool]<br/>the write tool, once,<br/>with the approval of what was shown",
+    ),
 }
 
-# Three ways a turn ends that the code has (agent.py) and the graph does not draw.
+# Four ways a turn ends that the code has (agent.py) and the graph does not draw.
 OUTCOME_LABELS = {
     "place_not_in_data": "place_not_in_data<br/>no search, the place is named to the renter",
     "asked": "asked<br/>the turn ends with the question,<br/>and the graph waits at ask_user",
     "without_sentence": "answered, without the sentence of the model<br/>the cards and the reasons built in code are shown",
+    "approval_asked": "approval_asked<br/>the turn ends with the approval question,<br/>and the graph waits at approve_action",
 }
 OUTCOME_EDGES = (
     ("understand", "a place that is not in the data", "place_not_in_data"),
     ("ask_user", "the interrupt", "asked"),
     ("explain", "the number check fails, the model fails,<br/>or a cap is reached", "without_sentence"),
+    ("approve_action", "the interrupt", "approval_asked"),
 )
 
 # The same kinds, and the same colors, as the legend and diagram 2 in docs/architecture.md.
@@ -75,7 +93,7 @@ CLASS_DEFS = (
 
 
 def agent_graph():
-    """The graph of the agent as LangGraph can draw it. No model, no listings, nothing is run or written."""
+    """The graph of the agent as LangGraph can draw it. No model, no listings, no tools: nothing is run or written."""
     import agent  # here, so that reading or checking a document does not need langgraph
 
     return agent.Agent([], {}, understander=None, explainer=None, decider=None, stats={}).graph.get_graph()

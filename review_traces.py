@@ -7,8 +7,8 @@
 
 The timeline of a run ends with the text the renter was shown, when the log holds it.
 
-No model, no network. A run needs a look when it ended in neither "answered" nor "asked" (a question
-to the renter is an ordinary way for a turn to end), when one of its steps raised an error (also one
+No model, no network. A run needs a look when it did not end in one of OK_OUTCOMES (a question to the
+renter is an ordinary way for a turn to end), when one of its steps raised an error (also one
 the agent handled), or when a step flagged something. A search that found nothing is flagged by the
 agent, so such a turn needs a look also when it ended in a question or in relaxed listings.
 Reading those runs, one by one, is the trace review of design section 9.1.
@@ -24,7 +24,10 @@ from pathlib import Path
 from run_log import DEFAULT_PATH
 from run_manifest import in_words
 
-OK_OUTCOMES = ("answered", "asked")
+# The ordinary ways for a turn to end. The last three are of an action (agent.py): the approval question,
+# a file that was written after the renter approved, and a visit the renter declined. An action that was
+# refused or a tool that failed is not here, so such a turn needs a look.
+OK_OUTCOMES = ("answered", "asked", "approval_asked", "action_done", "action_cancelled")
 REQUEST_CHARS = 60
 
 

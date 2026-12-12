@@ -856,12 +856,16 @@ def test_the_count_in_the_question_is_the_one_in_the_funnel_of_the_answer(
 def test_the_graph_is_the_pipeline_with_a_loop_through_the_question_and_through_the_relaxation(tmp_path, stats):
     agent, _, _, _ = e2_agent(tmp_path, stats, [], [])
     drawn = agent.graph.get_graph()
+    action_nodes = {"propose_action", "approve_action", "write_action"}  # their edges: test_agent_actions.py
     assert set(drawn.nodes) == {
         "__start__", "understand", "search", "route", "ask_user", "relax_or_narrow", "explain", "__end__",
+    } | action_nodes
+    edges = {
+        (edge.source, edge.target, edge.conditional) for edge in drawn.edges
+        if not {edge.source, edge.target} & action_nodes
     }
-    edges = {(edge.source, edge.target, edge.conditional) for edge in drawn.edges}
     assert edges == {
-        ("__start__", "understand", False),
+        ("__start__", "understand", True),  # a message; a visit command goes to propose_action
         ("understand", "search", False),
         ("search", "route", False),
         ("route", "explain", True),
@@ -870,7 +874,7 @@ def test_the_graph_is_the_pipeline_with_a_loop_through_the_question_and_through_
         ("relax_or_narrow", "search", True),  # the loop: search again with one feature relaxed
         ("relax_or_narrow", "ask_user", True),
         ("relax_or_narrow", "explain", True),
-        ("ask_user", "understand", False),  # the renter's answer is understood like any message
+        ("ask_user", "understand", True),  # the renter's answer is understood like any message, unless it is a command
         ("explain", "__end__", False),
     }
     assert ag.ROUTES == {ag.CONTINUE: "explain", ag.ASK: "ask_user", ag.RELAX_OR_NARROW: "relax_or_narrow"}

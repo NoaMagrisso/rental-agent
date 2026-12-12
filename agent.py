@@ -30,6 +30,24 @@ asked. A budget, a place, a number of rooms, a date or a term of the rental is n
 the agent: it changes only through a question to the renter. A relaxation is not saved: the next
 turn starts from the request as the renter gave it.
 
+One action, beside the search (2026-12-12): a visit to a listing as a local calendar file, written by a
+tool of our own MCP server (mcp_server.py) and only after the renter approved it (guardrail 3, design 9.3).
+
+    propose_action -> approve_action -> write_action
+
+- A message whose first word is the command word (actions.py) is a command. It is read in code and
+  never sent to the model: an action turn costs no model request. The listing is a card of the last
+  answer that showed cards, by its number.
+- propose_action: reads the command, calls the tool that only previews, and checks that the text it
+  answered is the text of the listing the renter was shown. Nothing is written.
+- approve_action: a LangGraph interrupt, like ask_user. The question says what will be written and
+  where, and shows the text of the file. Only the approving word approves. The declining word ends
+  the turn. Any other reply cancels the visit and is then read as a message like any other.
+- write_action: calls the write tool with the approval of exactly what was shown, once. No retry:
+  after a write that did not answer, nobody knows whether the file was written, and the renter is told so.
+
+Code calls the tools (tool_client.py): no model is given the list of tools or chooses one.
+
 A turn returns an Answer (answer.py): the cards, what was understood, the funnel, a question to the
 renter and what was relaxed. The agent does not print. main() prints answer.as_text, and the run
 log keeps the same text, so a reviewer reads exactly what the renter was shown.
@@ -38,7 +56,7 @@ Every step is written to the run log (run_log.py), one line per turn. Every line
 run manifest of the run (run_manifest.py): the commit, the configuration, and the previous run.
 
 Guardrail 4 (design 9.3), in request_budget.py: a cap on the steps of a turn (a step is one node
-of the graph), a cap on the model requests of a turn, and a daily count. A model step starts only
+of the graph), a cap on the model requests of a turn, a cap on its tool calls, and a daily count. A model step starts only
 if all its attempts fit under both request caps. When a cap stops the turn, the answer says so:
 before the search nothing is shown; after it, what was found is shown without the model's sentences.
 Nothing else bounds the loop: there is no rule of one relaxation per turn (Noa, 2026-12-12).
@@ -51,18 +69,22 @@ renter is asked to shorten it, and a question that waits for an answer keeps wai
 
 What is kept between the turns of a conversation is the graph state, held in memory by the
 LangGraph checkpointer under the session id: the renter's messages, the last understanding, the
-question the renter was asked last, which questions were already answered, and the messages that were not
-understood (the next message is read together with them, Noa, 2026-12-12).
+question the renter was asked last, which questions were already answered, the messages that were not
+understood (the next message is read together with them, Noa, 2026-12-12), and the action that waits
+for the renter's approval.
 Only plain JSON goes there. The working objects of one turn (the run log, the budget, the search
-result, what was relaxed) are in Turn, the context of one run of the graph, and are gone when the
-turn ends. The Agent itself counts, per conversation, the turns and the questions asked in a row.
+result, what was relaxed, the approval) are in Turn, the context of one run of the graph, and are gone
+when the turn ends. The Agent itself keeps, per conversation, the number of turns, the questions asked
+in a row, and the listing ids of the cards it showed last.
 
-The three models and the similarity come in as functions, so this file imports neither the model SDK
-nor the embedding model, and the tests use fakes. The real ones are built in main().
+The three models, the similarity and the tools come in from outside, so this file imports neither the
+model SDK, nor the embedding model, nor the MCP SDK, and the tests use fakes. The real ones are built
+in main(). The MCP server is started by the first visit command, not before.
 
 Run (calls the model, only with Noa's explicit approval):
     python agent.py                               an interactive conversation; an empty line ends it
     python agent.py --say "..." --say "..."       one conversation with these turns
+    python agent.py --say "..." --say "ביקור 2 2026-12-20 18:00" --say "כן"     a search, a visit to card 2, the approval
     python agent.py --say "..." --fresh           a measurement run: every request goes to the model, no cached answer
     python agent.py --say "..." --log runs/<name>.jsonl        a run log of its own for this run
 
@@ -80,14 +102,18 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
+from pydantic import BaseModel
 
+import actions as ac
 import explain as ex
 import questions as q
 import relax as rx
+import tool_client as tc
 import understand as un
+import visit_event as ve
 from answer import Answer, as_text
 from locations import KnownLocations
-from request_budget import DAILY_REQUEST_CAP, TURN_REQUEST_CAP, DailyCounter, TurnBudget
+from request_budget import DAILY_REQUEST_CAP, TOOL_CALL_CAP, TURN_REQUEST_CAP, DailyCounter, TurnBudget
 from run_log import DEFAULT_PATH, RunLog
 from schemas import Criteria, IngestedListing
 from search import SearchResult, Similarity, search
@@ -95,12 +121,18 @@ from text_common import REQUIREMENT_NAMES
 
 ROOT = Path(__file__).parent
 DAILY_PATH = ROOT / "cache" / "agent-daily-requests.json"
+# Where the MCP server writes the visit files (main() starts it with this directory). Outside git. The
+# renter is told of a file by the name of this directory and the name of the file, never by a full path.
+VISITS_DIR = ROOT / "visits"
 
 # Guardrail 4. The cap of 4 requests is the one proposed in design 9.4. The others are our decisions, no source.
 # All of them, and the two attempts with a retry only on 503 below, approved by Noa (2026-12-11).
 MAX_MODEL_REQUESTS_PER_TURN = 4
 MAX_STEPS_PER_TURN = 8  # an ordinary turn uses 4; with one relaxation 7, and 8 when the turn also answers a question
 MAX_MODEL_REQUESTS_PER_DAY = 100  # the free tier allows 500 a day, shared with every other script
+# A turn calls a tool once today (a preview, or a write), so this cap is a backstop, as the step cap is.
+# Our decision, no source (Noa approved it, 2026-12-12). A tool call is never retried.
+MAX_TOOL_CALLS_PER_TURN = 4
 # At most this many turns in a row may end with a question and no result (Noa, 2026-12-12). After that the
 # turn shows what the search found, also when it is nothing. A narrowing question comes with listings
 # and is not counted. A relaxation is not a question: only the caps above limit it.
@@ -128,8 +160,28 @@ ROUTES = {CONTINUE: "explain", ASK: "ask_user", RELAX_OR_NARROW: "relax_or_narro
 RELAX = "relax"
 RELAX_ROUTES = {RELAX: "search", ASK: "ask_user", CONTINUE: "explain"}
 MODEL_DECIDES = "model_decides"  # in the run log only: relax_or_narrow hands the choice to the model
+# Where a message goes: a command (actions.py) is carried out by code, any other message is understood by the model.
+COMMAND = "command"
+MESSAGE = "message"
+ENTRY = {COMMAND: "propose_action", MESSAGE: "understand"}
+# The decisions of propose_action (ask the renter to approve, or end the turn) and of approve_action
+# (write, end the turn, or read the reply as a new message).
+APPROVE = "approve"
+WRITE = "write"
+PROPOSE_ROUTES = {APPROVE: "approve_action", CONTINUE: END}
+APPROVE_ROUTES = {WRITE: "write_action", CONTINUE: END, **ENTRY}
+ACTION_NODES = ("propose_action", "approve_action", "write_action")
+# A turn that a cap stopped before one of these searched nothing and wrote nothing, and is told so.
+ACTION_STEPS = ACTION_NODES + tuple(tc.TOOLS)
 
-# Why a turn ended before the pipeline did: one of these three, or a request cap of request_budget.py.
+# How a turn of an action ends (Answer.outcome, and the run log).
+APPROVAL_ASKED = "approval_asked"  # the turn ends with the approval question, and the graph waits at approve_action
+ACTION_DONE = "action_done"  # the renter approved, and the tool answered that the file was written
+ACTION_CANCELLED = "action_cancelled"  # the renter answered the declining word
+ACTION_REFUSED = "action_refused"  # the command could not be read, or the tool refused with a reason of its closed list
+TOOL_FAILED = "tool_failed"  # the tool did not answer, or answered something that was not accepted
+
+# Why a turn ended before the pipeline did: one of these three, or a cap of request_budget.py.
 UNDERSTANDING_FAILED = "understanding_failed"
 # The request was understood, and it names a place the data does not have. An outcome of its own
 # since the first real run (2026-12-11), where such a turn was logged as "not_understood".
@@ -147,6 +199,7 @@ LIMIT_REACHED = {
     TURN_REQUEST_CAP: "הגענו למספר הבקשות למודל שמותר בתור אחד.",
     DAILY_REQUEST_CAP: "הגענו למספר הבקשות למודל שמותר ביום אחד.",
     STEP_CAP: "הגענו למספר הצעדים שמותר בתור אחד.",
+    TOOL_CALL_CAP: "הגענו למספר הקריאות לכלים שמותר בתור אחד.",
 }
 NOT_SEARCHED = "לכן לא בוצע חיפוש."
 # The reasons built in code are still shown; what is missing is the model's sentence about the text.
@@ -179,6 +232,17 @@ class ConversationState(TypedDict, total=False):
     # first. The next message is read together with them, and a turn that understood it empties the list
     # (Noa, 2026-12-12). They are not in "messages" until then: that list is what was understood.
     unread: list[str]
+    # The action that waits for the renter's approval, from propose_action until the reply: the write tool,
+    # its arguments as they will be sent, the file as the renter is told of it, and the approval question.
+    action: Optional[dict]
+
+
+@dataclass
+class Acted:
+    """How a turn of an action ended, and the words for it (actions.py). Built in code."""
+
+    outcome: str  # APPROVAL_ASKED, ACTION_DONE, ACTION_CANCELLED, ACTION_REFUSED or TOOL_FAILED
+    text: str
 
 
 @dataclass
@@ -199,6 +263,15 @@ class Turn:
     question: Optional[dict] = None  # the question this turn asks the renter (questions.Question as a dict)
     explained: Optional[ex.Explained] = None
     stopped: Optional[str] = None  # why the turn ended early: one of the reasons above, or the cap that was reached
+    stopped_before: Optional[str] = None  # with a cap: the step that did not run
+    # The action of the turn (stage MCP).
+    shown: list[str] = field(default_factory=list)  # the listing ids of the cards this conversation showed last
+    acted: Optional[Acted] = None  # the turn ended in an action step: how, and the words for the renter
+    action: Optional[dict] = None  # the action the renter was asked about or answered about, for the run log
+    # The renter's approval of exactly the arguments that were shown. Made in approve_action only, handed to
+    # the one write, and never stored: an approval does not outlive its turn.
+    approval: Optional[tc.Approval] = None
+    cancelled: bool = False  # the reply to the approval question was another message: the visit was dropped
 
 
 def sure_matches(result: SearchResult) -> int:
@@ -256,6 +329,8 @@ def results_header(result: SearchResult, shown: int, relaxed: bool = False) -> s
 
 def outcome_of(turn: Turn) -> str:
     """How the turn ended, in the word the run log and the answer hold."""
+    if turn.acted:
+        return turn.acted.outcome
     if turn.question and turn.question["kind"] != q.NARROW:
         return "asked"  # the turn stopped on a question. A narrowing question comes with listings and stops nothing.
     if turn.result is None:
@@ -267,14 +342,29 @@ def outcome_of(turn: Turn) -> str:
 
 def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
     """What the turn gives back, as data (answer.Answer). Built in code; only Card.from_text is model text."""
+    answer = _answer_of(turn, locations)
+    if turn.cancelled:
+        # The reply to the approval question was another message. The renter is told first that the visit
+        # was dropped, and then gets the answer to that message.
+        answer.summary = " ".join(part for part in (ac.NOT_APPROVED_BEFORE, answer.summary) if part)
+    return answer
+
+
+def _answer_of(turn: Turn, locations: KnownLocations) -> Answer:
     outcome = outcome_of(turn)
+    if turn.acted:
+        if outcome == APPROVAL_ASKED:
+            # The approval question is the whole answer; the conversation waits for the reply.
+            return Answer(outcome, question=turn.acted.text, question_kind=ac.APPROVE_VISIT)
+        return Answer(outcome, notes=[turn.acted.text])
     if turn.result is None:
         if turn.stopped == PLACE_OUTSIDE_THE_DATA:
             outside = un.places_outside_the_data(turn.understood.understanding.criteria, locations)
             return Answer(outcome, notes=[PLACE_NOT_IN_DATA.format(places=", ".join(outside))])
         if turn.stopped == UNDERSTANDING_FAILED:
             return Answer(outcome, notes=[NOT_UNDERSTOOD])
-        return Answer(outcome, notes=[f"{LIMIT_REACHED[turn.stopped]} {NOT_SEARCHED}"])
+        not_done = ac.NOTHING_WRITTEN if turn.stopped_before in ACTION_STEPS else NOT_SEARCHED
+        return Answer(outcome, notes=[f"{LIMIT_REACHED[turn.stopped]} {not_done}"])
 
     # What was understood, and the funnel, are of the request as the renter gave it, also after a relaxation.
     criteria = turn.understood.criteria
@@ -327,6 +417,11 @@ def read_together(unread: list[str], message: str) -> tuple[list[str], int]:
     return kept, len(unread) - len(kept)
 
 
+def entry(state: ConversationState) -> str:
+    """Where the message of the state goes: a command to the action steps, any other message to the model."""
+    return COMMAND if ac.is_command(state["message"]) else MESSAGE
+
+
 class Agent:
     """The graph, and what a turn needs around it: the run log, the caps and the daily count."""
 
@@ -339,6 +434,9 @@ class Agent:
         decider: rx.Decider,
         stats: dict,  # the counters of the model client (llm_client.stats)
         similarity_for: Optional[Callable[[str], Similarity]] = None,  # the renter's free words in, a similarity function out
+        # The tools of the MCP server, behind the rules of tool_client.ToolClient. None = no tools: a visit
+        # command is answered that the tools are not available, and the search works as usual.
+        tools: Optional[tc.ToolClient] = None,
         log_path: Path = DEFAULT_PATH,
         daily_path: Path = DAILY_PATH,
         manifest: Optional[dict] = None,  # the run manifest of this run; written on every line of the run log
@@ -347,8 +445,11 @@ class Agent:
         max_requests: int = MAX_MODEL_REQUESTS_PER_TURN,
         daily_cap: int = MAX_MODEL_REQUESTS_PER_DAY,
         max_questions_in_a_row: int = MAX_QUESTIONS_IN_A_ROW,
+        max_tool_calls: int = MAX_TOOL_CALLS_PER_TURN,
     ):
         self.listings = listings
+        self._by_id = {listing.listing_id: listing for listing in listings}
+        self.tools = tools
         self.locations = locations
         self.understander = understander
         self.explainer = explainer
@@ -363,8 +464,12 @@ class Agent:
         self._max_steps = max_steps
         self._max_requests = max_requests
         self._max_questions = max_questions_in_a_row
+        self._max_tool_calls = max_tool_calls
         self._turns: dict[str, int] = {}  # turns so far, per conversation
         self._asked_in_a_row: dict[str, int] = {}  # per conversation: the last turns that ended with a question
+        # Per conversation: the listing ids of the cards of the last answer that showed cards, in their order.
+        # A visit command names a listing by its number there (Noa, 2026-12-12).
+        self._shown: dict[str, list[str]] = {}
         self.graph = self._build_graph()
 
     def _build_graph(self):
@@ -376,17 +481,26 @@ class Agent:
             ("ask_user", self._ask_user),
             ("relax_or_narrow", self._relax_or_narrow),
             ("explain", self._explain),
+            ("propose_action", self._propose_action),
+            ("approve_action", self._approve_action),
+            ("write_action", self._write_action),
         ):
             graph.add_node(name, self._step(name, action))
-        graph.add_edge(START, "understand")
+        # A message is a command or a request, decided in code by its first word (actions.is_command).
+        graph.add_conditional_edges(START, entry, ENTRY)
         graph.add_edge("understand", "search")
         graph.add_edge("search", "route")
         graph.add_conditional_edges("route", lambda state: state["route"], ROUTES)
         graph.add_conditional_edges("relax_or_narrow", lambda state: state["route"], RELAX_ROUTES)
-        graph.add_edge("ask_user", "understand")
+        # The renter's reply to a question is a message like any other: a command is carried out too.
+        graph.add_conditional_edges("ask_user", entry, ENTRY)
         graph.add_edge("explain", END)
+        graph.add_conditional_edges("propose_action", lambda state: state["route"], PROPOSE_ROUTES)
+        graph.add_conditional_edges("approve_action", lambda state: state["route"], APPROVE_ROUTES)
+        graph.add_edge("write_action", END)
         # In memory: a conversation lives as long as the process (NFR-6: nothing about the renter is kept after it).
-        # The interrupt of ask_user needs a checkpointer: the stopped graph is kept there until the renter answers.
+        # The interrupts of ask_user and approve_action need a checkpointer: the stopped graph is kept there
+        # until the renter answers.
         return graph.compile(checkpointer=InMemorySaver())
 
     def _step(self, name: str, action):
@@ -394,9 +508,14 @@ class Agent:
 
         A node that does nothing still answers "continue", so both decision points lead to the end
         of the graph and the loop cannot go round again. A question that was decided and could not
-        be asked is dropped: the renter never saw it.
+        be asked is dropped: the renter never saw it. An action node that does not run drops the
+        action: nothing is left to approve in a later turn.
         """
-        skipped = {"route": CONTINUE, "question": None} if name == "ask_user" else {"route": CONTINUE}
+        skipped = {"route": CONTINUE}
+        if name == "ask_user":
+            skipped["question"] = None
+        if name in ACTION_NODES:
+            skipped["action"] = None
 
         def node(state: ConversationState, runtime: Runtime[Turn]) -> dict:
             turn = runtime.context
@@ -412,7 +531,7 @@ class Agent:
         with turn.run.step("limit", "guardrail") as step:
             step.record(limit=limit, before=before)
             step.flag(f"the turn stopped before {before}: {limit}")
-        turn.stopped = limit
+        turn.stopped, turn.stopped_before = limit, before
 
     def _hold_back(self, turn: Turn, question: q.Question) -> None:
         """A question was due, after the most questions allowed in a row. It is not asked; the run log says which."""
@@ -423,7 +542,7 @@ class Agent:
             step.flag(f"a question was not asked, after {turn.asked_in_a_row} in a row: {question.key}")
         turn.held_back.append(question.key)
 
-    # --- the six nodes ---
+    # --- the six nodes of the search ---
 
     def _understand(self, state: ConversationState, turn: Turn) -> dict:
         refusal = turn.budget.refusal(UNDERSTAND_MAX_ATTEMPTS)
@@ -591,6 +710,119 @@ class Agent:
         turn.budget.spent(self.stats["api_calls"] - before)
         return {}
 
+    # --- the three nodes of an action ---
+
+    def _call_tool(self, turn: Turn, name: str, arguments: BaseModel, approval: Optional[tc.Approval] = None) -> Optional[tc.Called]:
+        """One call to a tool, as a step of the run log. None = the cap on tool calls stopped the turn before it.
+
+        The rules of the call (the closed list, the approval, the timeout, the checks of the answer) are in
+        tool_client.ToolClient, and a tool that failed is an outcome there, not an exception. Never retried.
+        """
+        if not turn.budget.take_tool_call():
+            self._stop_at_limit(turn, TOOL_CALL_CAP, before=name)
+            return None
+        with turn.run.step(name, "tool") as step:
+            called = self.tools.call(name, arguments, approval) if self.tools else tc.Called(name, tc.SERVER_DOWN)
+            step.record(**called.log_detail())
+            if called.outcome not in (tc.OK, tc.REFUSED):  # a refusal is an answer of the tool, not a failure
+                step.flag(f"the tool call failed: {called.outcome}")
+        return called
+
+    def _acted(self, turn: Turn, outcome: str, text: str) -> dict:
+        """The turn ends here, with these words. No action is left waiting."""
+        turn.acted = Acted(outcome, text)
+        return {"route": CONTINUE, "action": None}
+
+    def _propose_action(self, state: ConversationState, turn: Turn) -> dict:
+        """Read a visit command and get the preview of its file. Nothing is written, and no model is asked."""
+        with turn.run.step("propose_action", "code") as step:
+            command, refusal = ac.read_visit(state["message"], turn.shown)
+            step.record(
+                card=command.card if command else None,
+                listing_id=command.request.listing_id if command else None,
+                refusal=refusal,
+                shown=len(turn.shown),
+            )
+        if refusal:
+            return self._acted(turn, ACTION_REFUSED, ac.refusal_text(refusal, shown=len(turn.shown)))
+        request = command.request
+        listing = self._by_id[request.listing_id]  # the agent's own listing: the one whose card was shown
+        file = ac.file_label(VISITS_DIR.name, ve.file_name(request))
+        called = self._call_tool(turn, ve.PREVIEW_TOOL, ve.PreviewArguments(request=request))
+        if called is None:
+            return {"route": CONTINUE, "action": None}
+        if called.outcome == tc.REFUSED:
+            return self._acted(turn, ACTION_REFUSED, ac.refusal_text(called.refusal, file=file))
+        if called.outcome != tc.OK:
+            return self._acted(turn, TOOL_FAILED, ac.failure_text(called, file))
+        preview = called.result
+        # What a tool answered is data. The client already checked its form; here it must also be, to the
+        # letter, the text the agent builds from the listing it showed. A server that holds other data, or
+        # another day, is not shown to the renter for approval.
+        with turn.run.step("check_preview", "guardrail") as step:
+            as_expected = preview.ics == ve.ics_text(request, listing, turn.today)
+            step.record(as_expected=as_expected)
+            if not as_expected:
+                step.flag("the preview is not the text of the listing that was shown: it is not shown")
+        if not as_expected:
+            return self._acted(turn, TOOL_FAILED, ac.failure_text(called, file))
+        # The arguments of the write, fixed now: the same request, and the hash of the text the renter will see.
+        arguments = ve.CreateArguments(request=request, approved_sha256=preview.sha256)
+        action = {
+            "tool": ve.CREATE_TOOL,
+            "arguments": arguments.model_dump(mode="json"),
+            "file": file,
+            "text": ac.approval_text(command, listing, preview, VISITS_DIR.name),
+        }
+        return {"route": APPROVE, "action": action}
+
+    def _approve_action(self, state: ConversationState, turn: Turn) -> dict:
+        """Stop the graph on the approval question (a LangGraph interrupt), and go on from here with the reply.
+
+        Guardrail 3 (design 9.3). Like ask_user, the node runs twice: in the turn that asks, where
+        interrupt() stops the graph, and again in the turn of the reply. An approval is made here and
+        nowhere else, only of the approving word, and of exactly the arguments that were shown.
+        """
+        action = state["action"]
+        if not turn.resuming:
+            with turn.run.step("approve_action", "interrupt") as step:
+                step.record(
+                    kind=ac.APPROVE_VISIT, tool=action["tool"], file=action["file"],
+                    preview_sha256=action["arguments"]["approved_sha256"],
+                )
+            turn.acted = Acted(APPROVAL_ASKED, action["text"])
+            turn.action = action
+        reply = interrupt({"kind": ac.APPROVE_VISIT, "text": action["text"]})  # the turn that asks ends here
+        turn.resuming = False  # an approval asked later in this turn is a new stop
+        decision = "approved" if ac.approves(reply) else "declined" if ac.declines(reply) else "other"
+        with turn.run.step("approval", "guardrail") as step:
+            step.record(decision=decision, tool=action["tool"])
+            if decision == "approved":
+                turn.approval = tc.Approval(action["tool"], ve.CreateArguments.model_validate(action["arguments"]))
+                step.record(arguments_sha256=turn.approval.arguments_sha256)
+        if decision == "approved":
+            turn.action = action
+            return {"route": WRITE}
+        if decision == "declined":
+            turn.action = action
+            return self._acted(turn, ACTION_CANCELLED, ac.CANCELLED)
+        # Any other reply: the visit is dropped, and the reply is read as a message like any other.
+        turn.cancelled = True
+        return {"message": reply, "route": entry({"message": reply}), "action": None}
+
+    def _write_action(self, state: ConversationState, turn: Turn) -> dict:
+        """Call the write tool with what was approved. Once: whatever comes back, the action is behind us."""
+        action = state["action"]
+        approval, turn.approval = turn.approval, None
+        called = self._call_tool(turn, action["tool"], ve.CreateArguments.model_validate(action["arguments"]), approval)
+        if called is None:
+            return {"action": None}
+        if called.outcome == tc.OK:
+            return self._acted(turn, ACTION_DONE, ac.DONE.format(file=action["file"]))
+        if called.outcome == tc.REFUSED:
+            return self._acted(turn, ACTION_REFUSED, ac.refusal_text(called.refusal, file=action["file"]))
+        return self._acted(turn, TOOL_FAILED, ac.failure_text(called, action["file"]))
+
     # --- one turn ---
 
     def _refuse_long_message(self, run: RunLog, chars: int) -> Answer:
@@ -608,17 +840,19 @@ class Agent:
         """
         number = self._turns[session_id] = self._turns.get(session_id, 0) + 1
         config = {"configurable": {"thread_id": session_id}}
-        # The graph of this conversation is stopped on a question: this message is the renter's answer.
-        resuming = self.graph.get_state(config).next == ("ask_user",)
+        # The graph of this conversation is stopped on a question, or on the approval of an action: this
+        # message is the renter's answer.
+        resuming = self.graph.get_state(config).next in (("ask_user",), ("approve_action",))
         # A new budget and a new line of the run log either way: an answer is a new turn (Noa, 2026-12-12).
-        budget = TurnBudget(self.daily, self._max_steps, self._max_requests, self.daily_cap)
+        budget = TurnBudget(self.daily, self._max_steps, self._max_requests, self.daily_cap, self._max_tool_calls)
         # The run log keeps at most the limit of a message too: a longer one is not read, and not stored whole.
         with RunLog(self.log_path, session_id, number, message[:MAX_MESSAGE_CHARS], manifest=self.manifest) as run:
             if len(message) > MAX_MESSAGE_CHARS:
-                # Before the graph: nothing is understood, searched or resumed. A question that waits keeps waiting.
+                # Before the graph: nothing is understood, searched or resumed. A question that waits keeps
+                # waiting, and so does an action that waits for its approval.
                 answer = self._refuse_long_message(run, len(message))
                 run.finish(
-                    answer.outcome, shown=[], explanation_shown=False, question=None, relaxed=[],
+                    answer.outcome, shown=[], explanation_shown=False, question=None, relaxed=[], action=None,
                     requests_today=self.daily.used(), shown_text=as_text(answer),
                 )
                 return answer
@@ -626,12 +860,16 @@ class Agent:
             turn = Turn(
                 run, budget, self._today(), resuming=resuming,
                 asked_in_a_row=in_a_row, may_ask=in_a_row < self._max_questions,
+                shown=list(self._shown.get(session_id, [])),
             )
             start = Command(resume=message) if resuming else {"message": message, "route": CONTINUE}
             self.graph.invoke(start, config, context=turn)
             answer = build_answer(turn, self.locations)
+            if answer.cards:
+                self._shown[session_id] = [card.listing_id for card in answer.cards]
             # A question with no result adds one to the row; a result that was shown, also an empty one,
-            # starts it again. A turn that showed neither (not understood, a cap before the search) changes nothing.
+            # starts it again. A turn that showed neither (not understood, a cap before the search, an action)
+            # changes nothing.
             if answer.outcome == "asked":
                 self._asked_in_a_row[session_id] = in_a_row + 1
             elif answer.outcome in ("answered", "no_results"):
@@ -642,6 +880,9 @@ class Agent:
                 explanation_shown=bool(turn.explained and turn.explained.explanations),
                 question={"kind": turn.question["kind"], "key": turn.question["key"]} if turn.question else None,
                 relaxed=answer.relaxed,
+                # The action the renter was asked to approve, or answered about, in this turn. The arguments
+                # are in the steps of the tool calls.
+                action={"tool": turn.action["tool"], "file": turn.action["file"]} if turn.action else None,
                 requests_today=self.daily.used(),
                 shown_text=as_text(answer),
             )
@@ -695,6 +936,16 @@ def e5_similarity(ingested_dir: Path) -> Callable[[str], Similarity]:
     return lambda text: lambda listing_ids: embeddings.similarity(index, text, encode, listing_ids)
 
 
+def mcp_sdk_version() -> Optional[str]:
+    """The version of the installed MCP SDK, read from its package data without loading it. None = not installed."""
+    from importlib import metadata
+
+    try:
+        return metadata.version("mcp")
+    except metadata.PackageNotFoundError:
+        return None
+
+
 def build_run_manifest(
     ingested_dir: Path, index_dir: Path, log_path: Path, language_model: str, fresh: bool, now: datetime, git: dict
 ) -> dict:
@@ -706,6 +957,8 @@ def build_run_manifest(
 
     configuration = run_manifest.configuration(ingested_dir, index_dir, language_model=language_model)
     configuration["fresh"] = fresh
+    configuration["tools_version"] = ve.TOOLS_VERSION
+    configuration["mcp_sdk_version"] = mcp_sdk_version()
     return run_manifest.build("agent-run", now, git, configuration, run_manifest.last_logged(log_path))
 
 
@@ -722,7 +975,7 @@ def _typed():
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Talk to the apartment-search agent (stage e2). Calls the model.")
+    parser = argparse.ArgumentParser(description="Talk to the apartment-search agent (stage e2, and a visit through the MCP server). Calls the model.")
     parser.add_argument("--say", action="append", help="a message of the renter; repeat it for the turns of one conversation")
     parser.add_argument("--fresh", action="store_true", help="a measurement run: send every request to the model, also one answered before")
     parser.add_argument("--log", type=Path, default=DEFAULT_PATH, help="the run log; the default is under runs/, outside git")
@@ -747,6 +1000,9 @@ def main(argv: list[str] | None = None) -> None:
         args.ingested, INDEX_ROOT / args.ingested.name, args.log, MODEL_ID, args.fresh,
         datetime.now(), run_manifest.git_state(ROOT),
     )
+    # The tools: nothing starts here. The first visit command starts the MCP server (mcp_server.py) as a
+    # subprocess over the same listings; a conversation with no such command never starts it.
+    tools = tc.ToolClient(tc.McpConnection(tc.server_command(args.ingested, VISITS_DIR)))
     agent = Agent(
         load_ingested(args.ingested),
         load_locations(ROOT / "data" / "locations.json"),
@@ -755,14 +1011,18 @@ def main(argv: list[str] | None = None) -> None:
         decider,
         stats,
         similarity_for=similarity_for,
+        tools=tools,
         log_path=args.log,
         manifest=manifest,
     )
     session_id = f"{datetime.now():%Y-%m-%d_%H%M%S}"
-    # A message after a question of the agent is the renter's answer: Agent.turn resumes the stopped graph.
-    for message in args.say or _typed():
-        print(as_text(agent.turn(session_id, message)))
-        print(f"[model requests today: {agent.daily.used()} of {agent.daily_cap}; run log: {args.log}]\n")
+    try:
+        # A message after a question of the agent is the renter's answer: Agent.turn resumes the stopped graph.
+        for message in args.say or _typed():
+            print(as_text(agent.turn(session_id, message)))
+            print(f"[model requests today: {agent.daily.used()} of {agent.daily_cap}; run log: {args.log}]\n")
+    finally:
+        tools.close()  # ends the server process, if one was started
 
 
 if __name__ == "__main__":

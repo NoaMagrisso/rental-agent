@@ -826,6 +826,13 @@ def test_the_manifest_of_an_agent_run_names_the_model_the_prompts_the_data_and_t
     assert configuration["similarity_weight"] == search.SIMILARITY_WEIGHT
     assert configuration["neutral_query"] is None  # the agent searches without the subtraction
     assert {"corpus_listings_sha256", "ingested_listings_sha256", "index_sha256", "embedding_model"} <= set(configuration)
+    # The tools of the MCP server: their version, and the version of the SDK that carries the calls.
+    from importlib import metadata
+
+    import visit_event
+
+    assert configuration["tools_version"] == visit_event.TOOLS_VERSION == 1
+    assert configuration["mcp_sdk_version"] == metadata.version("mcp")
     assert manifest["previous_run"] == "earlier:3"
     assert manifest["changes_since_previous_run"] == ["the previous run has no run manifest: nothing is compared"]
 
@@ -891,7 +898,8 @@ def test_the_agent_loads_neither_the_model_sdk_nor_the_embedding_model_nor_the_d
     import sys
     from pathlib import Path
 
-    heavy = "{'llm_client', 'google.genai', 'torch', 'sentence_transformers', 'eval_retrieval', 'generator', 'text_stage', 'text_plan'}"
+    # 'mcp': the agent holds the rules of a tool call, and the MCP SDK is loaded only when a connection opens.
+    heavy = "{'llm_client', 'google.genai', 'torch', 'sentence_transformers', 'eval_retrieval', 'generator', 'text_stage', 'text_plan', 'mcp', 'mcp_server'}"
     check = f"import sys, agent; print(sorted({heavy} & set(sys.modules)))"
     out = subprocess.run(
         [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
