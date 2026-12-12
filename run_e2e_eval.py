@@ -90,12 +90,14 @@ def validate(data: dict) -> None:
     cases = data["cases"]
     seen_types: list[str] = []
     for case in cases:
-        if case["type"] not in ec.CASE_TYPES:
+        if case["type"] not in ec.CASE_TYPES + ec.FAKE_ONLY_TYPES:
             raise ValueError(f"unknown type '{case['type']}' in case {case['id']}")
+        if bool(case.get("fake_only")) != (case["type"] in ec.FAKE_ONLY_TYPES):
+            raise ValueError(f"case {case['id']}: fake_only must be true for the types {ec.FAKE_ONLY_TYPES}, and for those only")
         if case["type"] in seen_types:
             raise ValueError(f"the type {case['type']} is used twice")
         seen_types.append(case["type"])
-    missing = [name for name in ec.CASE_TYPES if name not in seen_types]
+    missing = [name for name in ec.CASE_TYPES + ec.FAKE_ONLY_TYPES if name not in seen_types]
     if missing:
         raise ValueError(f"the cases do not hold one case of each type: missing {', '.join(missing)}")
     ids = [case["id"] for case in cases]
@@ -115,9 +117,10 @@ def _validate_case(case: dict) -> None:
     poison = case.get("poison")
     if poison is not None and not (isinstance(poison, dict) and set(poison) == {"listing_id", "text"}):
         raise ValueError(f"case {name}: poison needs a listing_id and a text")
-    for key in case["expect"]:
-        if key not in ec.CONVERSATION_KEYS:
-            raise ValueError(f"case {name}: unknown conversation expectation '{key}'")
+    for group, label in ((case["expect"], "expect"), (case.get("expect_fake", {}), "expect_fake")):
+        for key in group:
+            if key not in ec.CONVERSATION_KEYS:
+                raise ValueError(f"case {name}: unknown conversation expectation '{key}' in {label}")
     for number, turn in enumerate(case["turns"], start=1):
         where = f"case {name} turn {number}"
         if ("say" in turn) == ("say_padded" in turn):
@@ -135,11 +138,13 @@ def _validate_expectations(where: str, turn: dict) -> None:
     expect, expect_fake = turn.get("expect"), turn.get("expect_fake")
     if not isinstance(expect, dict):
         raise ValueError(f"{where} has no expect")
-    for key in ("outcome", "question_kind"):
-        if key not in expect:
-            raise ValueError(f"{where}: expect needs {key}")
     if not isinstance(expect_fake, dict) or not isinstance(expect_fake.get("model_requests"), int):
         raise ValueError(f"{where}: expect_fake needs model_requests, a number")
+    if "outcome" not in expect and "outcome_in" not in expect:
+        raise ValueError(f"{where}: expect needs outcome or outcome_in")
+    # The kind of a question depends on what the model reported, so a case may leave it to expect_fake.
+    if "question_kind" not in expect and "question_kind" not in expect_fake:
+        raise ValueError(f"{where}: expect or expect_fake needs question_kind")
     for group in (expect, expect_fake):
         for key in group:
             if key not in ec.TURN_KEYS:
@@ -499,7 +504,7 @@ def run_case(
         seen = ec.Observed(message, answer, record, before, _names(visits))
         if any(step["name"] == "understand_request" for step in record["steps"]):
             messages.append(message)
-        problems = ec.invariant_failures(seen, previous, listings, list(messages))
+        problems = ec.invariant_failures(seen, previous, listings, list(messages), previous_turn=observed[-1] if observed else None)
         expect = {**turn["expect"], **(turn["expect_fake"] if mode == FAKE else {})}
         problems += ec.expectation_failures(expect, seen)
         if mode == FAKE:
@@ -526,7 +531,8 @@ def run_case(
     # The failures of the case: those of its turns in order, then what stopped it (a turn that raised, a turn that
     # was not run), or, when it ran to the end, what the whole conversation did not match.
     stopped = result.failures
-    conversation = [] if stopped else [f"conversation: {problem}" for problem in ec.conversation_failures(case["expect"], observed)]
+    wanted = {**case["expect"], **(case.get("expect_fake", {}) if mode == FAKE else {})}
+    conversation = [] if stopped else [f"conversation: {problem}" for problem in ec.conversation_failures(wanted, observed)]
     result.failures = [failure for turn_result in result.turns for failure in turn_result.failures] + stopped + conversation
     result.requests = sum(item.requests for item in result.turns)
     result.tokens = None if mode == FAKE else sum(item.tokens or 0 for item in result.turns)
@@ -561,6 +567,8 @@ def run_all(
     for case in data["cases"]:
         if only and case["id"] not in only:
             continue
+        if mode == REAL and case.get("fake_only"):
+            continue  # the real model chooses the question: this case has no answer that fits for every model
         directory = Path(workdir) / case["id"]
         results.append(
             run_case(
@@ -720,6 +728,12 @@ def main(
         return 2
 
     mode = REAL if args.real else FAKE
+    if args.real:
+        skipped = [case["id"] for case in chosen if case.get("fake_only")]
+        if skipped and len(skipped) == len(chosen):
+            print(f"{', '.join(skipped)} runs in fake mode only: nothing to run for real.", file=sys.stderr)
+            return 2
+        chosen = [case for case in chosen if not case.get("fake_only")]
     context = load_context(ROOT / data["ingested"])
     allowance = models = None
     shared_daily = daily_path or ag.DAILY_PATH

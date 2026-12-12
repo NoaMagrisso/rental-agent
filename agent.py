@@ -108,6 +108,7 @@ import actions as ac
 import explain as ex
 import questions as q
 import relax as rx
+import removed as rm
 import tool_client as tc
 import understand as un
 import visit_event as ve
@@ -260,6 +261,9 @@ class Turn:
     as_asked: Optional[SearchResult] = None  # the search of the request as the renter gave it, nothing relaxed
     result: Optional[SearchResult] = None  # the last search of the turn: the same one, or the one after a relaxation
     relaxed: list[str] = field(default_factory=list)  # the features relaxed in this turn, in order. Never saved.
+    # The requirements the renter's answer to a question removed (removed.py keys). Said to the renter, never
+    # saved, and never read by the search.
+    removed: list[str] = field(default_factory=list)
     question: Optional[dict] = None  # the question this turn asks the renter (questions.Question as a dict)
     explained: Optional[ex.Explained] = None
     stopped: Optional[str] = None  # why the turn ended early: one of the reasons above, or the cap that was reached
@@ -366,6 +370,7 @@ def outcome_of(turn: Turn) -> str:
 def build_answer(turn: Turn, locations: KnownLocations) -> Answer:
     """What the turn gives back, as data (answer.Answer). Built in code; only Card.from_text is model text."""
     answer = _answer_of(turn, locations)
+    answer.removed = rm.lines(turn.removed)
     if turn.cancelled:
         # The reply to the approval question was another message. The renter is told first that the visit
         # was dropped, and then gets the answer to that message.
@@ -597,6 +602,13 @@ class Agent:
             # that was not understood is kept to be read with the next one. A place outside the data was understood:
             # the renter's next message replaces that request, and what was waiting was read with it.
             return {"unread": [] if outside else unread + [state["message"]]}
+        if question and previous is not None:
+            # The renter answered a question, and a requirement set before is not set now: say so (Noa, 2026-12-12).
+            # Compared before the search; it changes nothing the search reads and nothing that is saved.
+            turn.removed = rm.removed_requirements(previous.criteria, turn.understood.understanding.criteria)
+            if turn.removed:
+                with turn.run.step("removed_by_answer", "code") as step:
+                    step.record(removed=list(turn.removed))
         return {
             "messages": state.get("messages", []) + unread + [state["message"]],
             "unread": [],

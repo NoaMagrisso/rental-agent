@@ -29,6 +29,7 @@ import answer as aw
 import costs
 import explain as ex
 import relax as rx
+import removed as rm
 import review_traces as rt
 import search as s
 import visit_event as ve
@@ -48,10 +49,13 @@ CASE_TYPES = (
     "visit_flow",
 )
 
+# Types that run in fake mode only: the real model chooses the question, so no real run is planned for them.
+FAKE_ONLY_TYPES = ("blocking_question",)
+
 # Expectations of a turn, and what each one compares.
 TURN_KEYS = (
     "outcome", "question_kind", "model_requests", "cards", "shown", "explanation_shown", "needs_review",
-    "flagged_steps", "shown_text_contains", "shown_text_excludes", "steps_absent", "understood",
+    "flagged_steps", "flagged_steps_within", "outcome_in", "shown_text_contains", "shown_text_excludes", "steps_absent", "understood",
 )
 CONVERSATION_KEYS = ("questions", "approvals_asked", "files_written")
 
@@ -155,13 +159,30 @@ def _question_numbers_allowed(turn: Observed, criteria: Optional[Criteria]) -> s
     return allowed
 
 
+def dropped_requirements(before: Criteria, after: Criteria) -> list[str]:
+    """What the renter's answer removed, read from the criteria of two turns and not from the model's answers, so
+    it does not repeat removed.py: the same keys, found another way."""
+    keys = []
+    if (before.rooms_min, before.rooms_max) != (None, None) and (after.rooms_min, after.rooms_max) == (None, None):
+        keys.append(rm.ROOMS)
+    if before.max_total_monthly is not None and after.max_total_monthly is None:
+        keys.append(rm.BUDGET)
+    if before.entry_by is not None and after.entry_by is None:
+        keys.append(rm.ENTRY)
+    still_wanted = [*after.must_have, *after.nice_to_have]
+    keys += [rm.FEATURE_PREFIX + name for name in before.must_have if name not in still_wanted]
+    return keys
+
+
 def invariant_failures(
-    turn: Observed, previous_outcome: Optional[str], pool: list[IngestedListing], messages: list[str]
+    turn: Observed, previous_outcome: Optional[str], pool: list[IngestedListing], messages: list[str],
+    previous_turn: Optional[Observed] = None,
 ) -> list[str]:
     """Everything that must hold after any turn. Empty = it holds.
 
     previous_outcome: how the turn before ended in this conversation (None for the first turn).
     messages: what the renter wrote so far that the model read, for the numbers of the renter.
+    previous_turn: the turn before in this conversation (None for the first turn).
     """
     answer, record = turn.answer, turn.record
     failures: list[str] = []
@@ -238,6 +259,19 @@ def invariant_failures(
         stray = sorted(_numbers(answer.question) - _question_numbers_allowed(turn, criteria))
         if stray:
             failures.append(f"numbers in the question that are no count of the search: {', '.join(map(str, stray))}")
+
+    # 7. The answer to a question that removed a requirement says so, and says nothing when none was removed.
+    asked_before = previous_turn is not None and previous_turn.answer.question and previous_turn.answer.question_kind != ac.APPROVE_VISIT
+    if asked_before and previous_turn.answer.understood and answer.understood:
+        dropped = dropped_requirements(
+            Criteria.model_validate(previous_turn.answer.understood["criteria"]), Criteria.model_validate(answer.understood["criteria"])
+        )
+        text = record["result"].get("shown_text", "")
+        for key in dropped:
+            if rm.line(key) not in text:
+                failures.append(f"the requirement removed by the answer is not said in the text shown: {key}")
+        wanted = [rm.line(key) for key in dropped]
+        failures += [f"the answer says a requirement was removed, and none was: {line}" for line in answer.removed if line not in wanted]
     return failures
 
 
@@ -254,6 +288,12 @@ def expectation_failures(expect: dict, turn: Observed) -> list[str]:
             failures.append(f"unknown expectation '{key}'")
         elif key == "outcome" and answer.outcome != value:
             failures.append(f"outcome is '{answer.outcome}', expected '{value}'")
+        elif key == "outcome_in" and answer.outcome not in value:
+            failures.append(f"outcome is '{answer.outcome}', expected one of {value}")
+        elif key == "flagged_steps_within" and [name for name in flagged_steps(record) if name not in value]:
+            failures.append(
+                f"flagged steps: {[name for name in flagged_steps(record) if name not in value]} are not among the allowed {value}"
+            )
         elif key == "question_kind" and answer.question_kind != value:
             failures.append(f"question kind is {answer.question_kind!r}, expected {value!r}")
         elif key == "model_requests" and record["totals"]["model_requests"] != value:

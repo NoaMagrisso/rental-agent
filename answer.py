@@ -65,6 +65,9 @@ class Answer:
     question_kind: Optional[str] = None  # one of the kinds of questions.py; None when there is no question
     # The features that were relaxed for this answer only (relax.RELAXABLE names). The request is not changed.
     relaxed: list[str] = field(default_factory=list)
+    # One line for each requirement that the renter's answer to a question removed (removed.py). Not the agent's
+    # relaxation: that one is in `relaxed`. The terminal shows these lines first, above everything else.
+    removed: list[str] = field(default_factory=list)
 
 
 def _card_text(rank: int, card: Card) -> str:
@@ -81,11 +84,13 @@ def _card_text(rank: int, card: Card) -> str:
 
 
 def as_text(answer: Answer) -> str:
-    """The answer as the terminal shows it: the summary, the cards, the notes, and a question if there is one.
+    """The answer as the terminal shows it: the lines of what the renter's answer removed, the summary, the cards,
+    the notes, and a question if there is one.
 
     What was understood and the funnel are not printed: they are in the answer for a UI, and in the run log.
     """
-    parts = [answer.summary] if answer.summary else []
+    parts = ["\n".join(answer.removed)] if answer.removed else []
+    parts += [answer.summary] if answer.summary else []
     parts += [_card_text(rank, card) for rank, card in enumerate(answer.cards, start=1)]
     parts += answer.notes
     if answer.question:

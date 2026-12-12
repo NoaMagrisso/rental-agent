@@ -165,3 +165,21 @@ def test_the_answer_knows_nothing_about_listings_the_search_or_a_model():
         [sys.executable, "-c", check], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "[]"
+
+
+def test_the_lines_of_what_the_answer_removed_come_first_one_on_each_line_then_a_blank_line():
+    lines = ["בעקבות תשובתך הוסרה הדרישה למספר החדרים", "בעקבות תשובתך הוסרה הדרישה לתקציב"]
+    answer = aw.Answer("answered", summary="דירות: 1.", cards=[card()], notes=["הערה."], removed=lines)
+    text = aw.as_text(answer)
+    assert text.startswith(lines[0] + "\n" + lines[1] + "\n\nדירות: 1.\n\n1. ")
+    assert text.endswith("הערה.\n")
+
+
+def test_an_answer_that_removed_nothing_is_shown_as_before():
+    answer = aw.Answer("answered", summary="דירות: 1.", cards=[card()])
+    assert aw.as_text(answer).startswith("דירות: 1.\n\n1. ") and answer.removed == []
+
+
+def test_the_lines_come_before_a_question_that_is_the_whole_answer():
+    answer = aw.Answer("asked", question="איזו דרישה?", removed=["בעקבות תשובתך הוסרה הדרישה לתקציב"])
+    assert aw.as_text(answer) == "בעקבות תשובתך הוסרה הדרישה לתקציב\n\nאיזו דרישה?\n"

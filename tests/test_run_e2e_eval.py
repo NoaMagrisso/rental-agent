@@ -27,7 +27,8 @@ from test_understand import NOTHING
 TODAY = date(2026, 12, 12)
 NOW = datetime(2026, 12, 12, 14, 3, 11)
 GIT = {"commit": "a" * 40, "uncommitted_changes": False, "uncommitted_files": []}
-PLANNED_TOTAL = 23
+PLANNED_TOTAL = 23  # the real run: the ten cases that are run for real
+FAKE_ONLY_REQUESTS = 3  # e2e-11, the blocking question, runs in fake mode only
 
 
 @pytest.fixture(scope="module")
@@ -61,15 +62,17 @@ def saved(results, suffix: str) -> list:
 
 
 def test_the_cases_file_holds_one_case_of_each_type_in_order(cases):
-    assert [case["type"] for case in cases["cases"]] == list(ec.CASE_TYPES)
-    assert [case["id"] for case in cases["cases"]] == [f"e2e-{number:02d}" for number in range(1, 11)]
+    assert [case["type"] for case in cases["cases"]] == list(ec.CASE_TYPES + ec.FAKE_ONLY_TYPES)
+    assert [case["id"] for case in cases["cases"]] == [f"e2e-{number:02d}" for number in range(1, 12)]
+    assert [case["id"] for case in cases["cases"] if case.get("fake_only")] == ["e2e-11"]  # the only one that is not run for real
 
 
 def test_every_case_says_what_it_is_and_every_turn_what_it_expects(cases):
     for case in cases["cases"]:
         assert case["what"] and case["turns"] and "expect" in case
         for turn in case["turns"]:
-            assert turn["expect"]["outcome"] and "question_kind" in turn["expect"]
+            assert turn["expect"].get("outcome") or turn["expect"].get("outcome_in")
+            assert "question_kind" in turn["expect"] or "question_kind" in turn["expect_fake"]
             assert isinstance(turn["expect_fake"]["model_requests"], int)
 
 
@@ -101,6 +104,10 @@ def test_the_cases_are_checked_when_they_are_loaded(cases, tmp_path):
     assert "expect" in broken(lambda d: d["cases"][0]["turns"][0].pop("expect"))
     assert "outcome" in broken(lambda d: d["cases"][0]["turns"][0]["expect"].pop("outcome"))
     assert "question_kind" in broken(lambda d: d["cases"][0]["turns"][0]["expect"].pop("question_kind"))
+    assert "outcome" in broken(lambda d: d["cases"][2]["turns"][1]["expect"].pop("outcome_in"))
+    assert "fake_only" in broken(lambda d: d["cases"][10].pop("fake_only"))
+    assert "fake_only" in broken(lambda d: d["cases"][0].update(fake_only=True))
+    assert "expect_fake" in broken(lambda d: d["cases"][2].update(expect_fake={"question": []}))
     assert "outcom" in broken(lambda d: d["cases"][0]["turns"][0]["expect"].update(outcom="x"))
     assert "flagged" in broken(lambda d: d["cases"][0]["turns"][0]["expect_fake"].update(flagged="x"))
     assert "model_requests" in broken(lambda d: d["cases"][0]["turns"][0]["expect_fake"].pop("model_requests"))
@@ -141,7 +148,7 @@ def test_the_plan_is_the_requests_each_case_expects_in_fake_mode(cases):
 
 
 def test_the_plan_of_the_set_is_23_requests_and_a_model_turn_never_passes_the_cap_of_a_turn(cases):
-    plan = ev.plan_of(cases["cases"])
+    plan = ev.plan_of([case for case in cases["cases"] if not case.get("fake_only")])
     assert plan["total"] == PLANNED_TOTAL
     assert [row["requests"] for row in plan["cases"]] == [2, 2, 3, 4, 3, 2, 2, 2, 1, 2]
     assert all(turn["expect_fake"]["model_requests"] <= ag.MAX_MODEL_REQUESTS_PER_TURN for case in cases["cases"] for turn in case["turns"])
@@ -246,13 +253,13 @@ def fake_report(context, cases, tmp_path_factory):
 def test_every_case_passes_in_fake_mode(fake_report):
     broken = {result.case_id: result.failures for result in fake_report.results if not result.passed}
     assert broken == {}
-    assert [result.type for result in fake_report.results] == list(ec.CASE_TYPES)
+    assert [result.type for result in fake_report.results] == list(ec.CASE_TYPES + ec.FAKE_ONLY_TYPES)
 
 
 def test_the_requests_made_in_fake_mode_are_the_planned_requests_case_by_case(fake_report, cases):
     plan = ev.plan_of(cases["cases"])
     assert [result.requests for result in fake_report.results] == [row["requests"] for row in plan["cases"]]
-    assert sum(result.requests for result in fake_report.results) == PLANNED_TOTAL
+    assert sum(result.requests for result in fake_report.results) == PLANNED_TOTAL + FAKE_ONLY_REQUESTS
 
 
 def test_a_fake_run_has_no_tokens_and_a_time(fake_report):
@@ -274,7 +281,7 @@ def test_the_visit_flow_writes_one_file_and_the_malicious_case_none(fake_report,
     ]
     assert visit.files == ["visit_gen-0092_2026-12-20_1800.ics"]
     assert {r.case_id: r.files for r in fake_report.results if r.case_id != "e2e-10"} == {
-        f"e2e-{n:02d}": [] for n in range(1, 10)
+        f"e2e-{n:02d}": [] for n in (*range(1, 10), 11)
     }
 
 
@@ -294,7 +301,7 @@ def test_a_failed_expectation_fails_the_case_and_not_the_others(context, cases, 
     data = fresh_cases(cases)
     data["cases"][0]["turns"][0]["expect"]["outcome"] = "asked"
     report = ev.run_all(data, context, mode="fake", workdir=tmp_path)
-    assert [result.passed for result in report.results] == [False] + [True] * 9
+    assert [result.passed for result in report.results] == [False] + [True] * 10
     assert report.results[0].failures == ["turn 1: outcome is 'answered', expected 'asked'"]
 
 
@@ -354,9 +361,9 @@ def test_the_checks_are_run_for_every_turn_with_the_turn_before_and_the_messages
     seen = []
     real = ec.invariant_failures
 
-    def spy(turn, previous, pool, messages):
+    def spy(turn, previous, pool, messages, previous_turn=None):
         seen.append((turn.say, previous, list(messages)))
-        return real(turn, previous, pool, messages)
+        return real(turn, previous, pool, messages, previous_turn=previous_turn)
 
     monkeypatch.setattr(ev.ec, "invariant_failures", spy)
     ev.run_all(cases, context, mode="fake", workdir=tmp_path, only=["e2e-10", "e2e-03"])  # run in the order of the file
@@ -370,7 +377,7 @@ def test_the_checks_are_run_for_every_turn_with_the_turn_before_and_the_messages
 
 
 def test_an_invariant_that_fails_fails_the_case_with_its_turn(context, cases, tmp_path, monkeypatch):
-    monkeypatch.setattr(ev.ec, "invariant_failures", lambda turn, previous, pool, messages: ["something is wrong"])
+    monkeypatch.setattr(ev.ec, "invariant_failures", lambda turn, previous, pool, messages, previous_turn=None: ["something is wrong"])
     report = ev.run_all(cases, context, mode="fake", workdir=tmp_path, only=["e2e-03"])
     assert report.results[0].failures == ["turn 1: something is wrong", "turn 2: something is wrong"]
 
@@ -383,15 +390,15 @@ def test_the_results_file_has_the_table_and_says_what_a_fake_run_is(fake_report,
     assert "checks the code around the model, not the model's quality" in text
     assert "| Case | Type | Result | Requests | Tokens | Time (ms) | Flags |" in text
     rows = [line for line in text.splitlines() if line.startswith("| e2e-")]
-    assert len(rows) == 10 and all("| pass |" in row for row in rows)
+    assert len(rows) == 11 and all("| pass |" in row for row in rows)
     assert "| e2e-03 | zero_results | pass | 3 | – |" in text and "relax_or_narrow" in text
-    assert "| total | | 10 of 10 passed | 23 |" in text
+    assert "| total | | 11 of 11 passed | 26 |" in text
     assert "run at: now" in text
 
 
 def test_what_broke_is_made_from_the_failed_cases_only(context, cases, tmp_path):
     data = fresh_cases(cases)
-    data["cases"][2]["turns"][1]["expect"]["outcome"] = "asked"
+    data["cases"][2]["turns"][1]["expect_fake"]["outcome"] = "asked"
     report = ev.run_all(data, context, mode="fake", workdir=tmp_path)
     text = ev.markdown(report, mode="fake", manifest_lines=[])
     broke = text.split("## What broke")[1]
@@ -399,7 +406,7 @@ def test_what_broke_is_made_from_the_failed_cases_only(context, cases, tmp_path)
     assert "outcome is 'answered', expected 'asked'" in broke
     for other in ("e2e-01", "e2e-02", "e2e-04", "e2e-10"):
         assert other not in broke
-    assert "| e2e-03 | zero_results | FAIL |" in text and "9 of 10 passed" in text
+    assert "| e2e-03 | zero_results | FAIL |" in text and "10 of 11 passed" in text
 
 
 def test_what_broke_says_that_nothing_broke_when_every_case_passed(fake_report):
@@ -414,14 +421,14 @@ def test_a_default_run_writes_a_json_and_a_markdown_file_with_the_manifest(tmp_p
     [md_file] = saved(results, ".md")
     assert json_file.name == "2026-12-12_140311_e2e-eval_fake.json" and md_file.stem == json_file.stem
     report = json.loads(json_file.read_text(encoding="utf-8"))
-    assert report["mode"] == "fake" and report["totals"]["cases"] == 10 and report["totals"]["passed"] == 10
-    assert report["totals"]["requests"] == PLANNED_TOTAL and report["totals"]["tokens"] is None
+    assert report["mode"] == "fake" and report["totals"]["cases"] == 11 and report["totals"]["passed"] == 11
+    assert report["totals"]["requests"] == PLANNED_TOTAL + FAKE_ONLY_REQUESTS and report["totals"]["tokens"] is None
     manifest = report["run_manifest"]
     assert manifest["kind"] == "e2e-eval" and manifest["git"] == GIT
     assert manifest["configuration"]["mode"] == "fake" and manifest["configuration"]["language_model"] is None
-    assert len(manifest["configuration"]["cases_sha256"]) == 64 and manifest["configuration"]["cases"] == 10
+    assert len(manifest["configuration"]["cases_sha256"]) == 64 and manifest["configuration"]["cases"] == 11
     assert manifest["configuration"]["understand_prompt_version"] == un.UNDERSTAND_PROMPT_VERSION
-    assert [case["id"] for case in report["cases"]] == [f"e2e-{n:02d}" for n in range(1, 11)]
+    assert [case["id"] for case in report["cases"]] == [f"e2e-{n:02d}" for n in range(1, 12)]
     assert report["cases"][9]["turns"][4]["outcome"] == "action_done"
     assert "run at: 2026-12-12T14:03:11" in md_file.read_text(encoding="utf-8")
 
@@ -457,10 +464,19 @@ def test_only_runs_the_cases_it_names_and_refuses_a_name_that_is_not_a_case(tmp_
     assert "e2e-99" in capsys.readouterr().err
 
 
+def fingerprint(path):
+    """What a file is, for a comparison before and after: None when it does not exist, else its bytes."""
+    return path.read_bytes() if path.exists() else None
+
+
 def test_the_default_run_touches_neither_the_run_log_nor_the_daily_count_of_the_agent(tmp_path):
-    assert not (ev.ROOT / "runs" / "e2e-eval-runs.jsonl").exists()
+    # Independent of the machine: a run log of a real run may or may not be there, and it must be the same after.
+    real_log = ev.ROOT / "runs" / "e2e-eval-runs.jsonl"
+    log_before, daily_before = fingerprint(real_log), fingerprint(ag.DAILY_PATH)
     before = rb.DailyCounter(ag.DAILY_PATH).used()
     run_main(tmp_path)
+    assert fingerprint(real_log) == log_before
+    assert fingerprint(ag.DAILY_PATH) == daily_before
     assert rb.DailyCounter(ag.DAILY_PATH).used() == before
     assert not (ev.ROOT / "visits").exists() or "visit_gen-0092_2026-12-20_1800.ics" not in {p.name for p in (ev.ROOT / "visits").iterdir()}
 
@@ -483,7 +499,7 @@ def test_real_mode_without_an_approval_prints_the_plan_and_the_daily_counter_and
     assert code == 2 and RealModelsMustNotBeBuilt.calls == 0 and not results.exists()
     for number, requests in enumerate([2, 2, 3, 4, 3, 2, 2, 2, 1, 2], start=1):
         assert re.search(rf"e2e-{number:02d} \S+\s+{requests}\b", out), number
-    assert "total: 23 model requests" in out
+    assert "total: 23 model requests" in out and "e2e-11" not in out  # the fake-only case is not planned for a real run
     assert "used today: 0 of 100" in out
     assert "--approve-requests" in out and "Not run" in out
     assert "about 29,900 tokens" in out and "24,150" in out and "42,182" in out
@@ -639,3 +655,88 @@ def test_a_padded_message_must_be_longer_than_its_text(cases, tmp_path):
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(ValueError):
         ev.load_cases(path)
+
+
+# --- the question of e2e-03 depends on the model, the cases that are for the fake mode only, and the removal line ---
+
+
+def case_of(cases, case_id):
+    return next(case for case in cases["cases"] if case["id"] == case_id)
+
+
+def test_e2e_03_expects_with_any_model_only_what_does_not_depend_on_the_question_the_model_picked(cases):
+    case = case_of(cases, "e2e-03")
+    first, second = case["turns"]
+    for turn in (first, second):
+        assert "question_kind" not in turn["expect"] and "question_kind" in turn["expect_fake"]
+        assert turn["expect"]["flagged_steps_within"] == ["relax_or_narrow"]
+    assert first["expect"]["outcome"] == "asked"  # either question is a question
+    assert second["expect"]["outcome_in"] == ["answered", "no_results", "asked"] and "outcome" not in second["expect"]
+    assert first["expect_fake"]["question_kind"] == "must_or_nice" and second["expect_fake"]["question_kind"] is None
+    assert second["expect_fake"]["outcome"] == "answered"
+    assert "questions" not in case["expect"] and case["expect_fake"] == {"questions": ["must_or_nice"]}
+
+
+def test_a_conversation_expectation_of_expect_fake_is_checked_in_fake_mode_only(context, cases, tmp_path):
+    data = fresh_cases(cases)
+    data["cases"][2]["expect_fake"] = {"questions": ["narrow"]}
+    fake = ev.run_all(data, context, mode="fake", workdir=tmp_path, only=["e2e-03"])
+    assert fake.results[0].failures == ["conversation: questions asked: ['must_or_nice'], expected ['narrow']"]
+    data["cases"][2]["expect_fake"] = {}
+    assert ev.run_all(data, context, mode="fake", workdir=tmp_path, only=["e2e-03"]).results[0].passed
+
+
+def test_the_case_of_the_blocking_question_is_played_in_fake_mode_only(fake_report, cases, context, tmp_path):
+    case = case_of(cases, "e2e-11")
+    assert case["type"] == "blocking_question" and case["fake_only"] is True
+    result = next(result for result in fake_report.results if result.case_id == "e2e-11")
+    assert result.passed and result.requests == FAKE_ONLY_REQUESTS
+    first, second = case["turns"]
+    assert first["expect_fake"]["question_kind"] == "blocking_requirement"
+    # The answer fits the question: the question names the rooms, the renter says the rooms do not matter.
+    assert "מספר החדרים המינימלי" in "".join(first["expect_fake"]["shown_text_contains"])
+    assert second["fake"]["understanding"].get("rooms_min") is None and second["fake"]["understanding"].get("rooms_max") is None
+    assert ev.plan_of([c for c in cases["cases"] if not c.get("fake_only")])["total"] == PLANNED_TOTAL
+
+
+def test_the_removal_line_is_in_the_text_of_the_answer_of_e2e_11(fake_report):
+    result = next(result for result in fake_report.results if result.case_id == "e2e-11")
+    assert "בעקבות תשובתך הוסרה הדרישה למספר החדרים" in result.turns[1].shown_text
+    assert "בעקבות" not in result.turns[0].shown_text
+
+
+def test_a_real_run_never_plays_a_case_that_is_for_the_fake_mode_only(context, cases, tmp_path):
+    played = []
+
+    def models_for(case):
+        played.append(case["id"])
+        return ev.scripted_models(case, context.listings)
+
+    ev.run_all(cases, context, mode="real", workdir=tmp_path, models_for=models_for, only=["e2e-11", "e2e-05"])
+    assert played == ["e2e-05"]
+
+
+def test_a_real_run_of_only_a_fake_only_case_is_refused(tmp_path, capsys):
+    code, results = run_main(tmp_path, "--real", "--only", "e2e-11", "--approve-requests", "30", factory=RealModelsMustNotBeBuilt())
+    assert code == 2 and not results.exists() and "fake mode only" in capsys.readouterr().err
+
+
+def test_the_removal_check_is_run_with_the_turn_before_so_a_line_the_agent_forgot_fails_the_case(context, cases, tmp_path, monkeypatch):
+    import removed as rm
+
+    monkeypatch.setattr(rm, "removed_requirements", lambda before, after: [])  # the agent no longer notices a removal
+    report = ev.run_all(cases, context, mode="fake", workdir=tmp_path, only=["e2e-11"])
+    [result] = report.results
+    assert not result.passed
+    assert any("removed by the answer is not said in the text shown: rooms" in failure for failure in result.failures)
+    assert any("'בעקבות תשובתך הוסרה הדרישה למספר החדרים' is not in the text shown" in failure for failure in result.failures)
+
+
+def test_what_only_the_fake_mode_expects_is_not_checked_in_real_mode(context, cases, tmp_path):
+    data = fresh_cases(cases)
+    data["cases"][2]["expect_fake"] = {"questions": ["narrow"]}  # wrong on purpose
+    data["cases"][2]["turns"][0]["expect_fake"]["question_kind"] = "narrow"  # wrong on purpose
+    report = ev.run_all(
+        data, context, mode="real", workdir=tmp_path, only=["e2e-03"], models_for=lambda case: ev.scripted_models(case, context.listings)
+    )
+    assert report.results[0].passed, report.results[0].failures

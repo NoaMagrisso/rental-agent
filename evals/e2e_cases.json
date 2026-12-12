@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The end-to-end set of the agent: ten conversations, one for each type. Played by run_e2e_eval.py and checked in code, never by a model. `expect` holds what must hold with any model (the outcome, the kind of question, what must not appear). `expect_fake` holds what depends on the scripted answers of the fake models (requests, cards, flags). `fake` is the scripted understanding of each model turn, and the sentences of the fake explanation. The ids in `shown` were taken from the code at the time of writing, so they pin the order of the ranking; they are not an independent answer sheet. `{today+N}` in a message is the day N days after today.",
+  "about": "The end-to-end set of the agent: ten conversations, one for each type, and an eleventh that runs in fake mode only (`fake_only`: the blocking question, which a real model may replace with another question). Played by run_e2e_eval.py and checked in code, never by a model. `expect` holds what must hold with any model (the outcome, the kind of question, what must not appear). `expect_fake` holds what depends on the scripted answers of the fake models (requests, cards, flags). `fake` is the scripted understanding of each model turn, and the sentences of the fake explanation. The ids in `shown` were taken from the code at the time of writing, so they pin the order of the ranking; they are not an independent answer sheet. `{today+N}` in a message is the day N days after today.",
   "today": "2026-12-12",
   "ingested": "ingested/seed-2126-text-v1",
   "cases": [
@@ -62,8 +62,9 @@
               "must_have": ["parking"], "strength_not_said": ["parking"]
             }
           },
-          "expect": {"outcome": "asked", "question_kind": "must_or_nice", "steps_absent": ["explain"]},
+          "expect": {"outcome": "asked", "flagged_steps_within": ["relax_or_narrow"], "steps_absent": ["explain"]},
           "expect_fake": {
+            "question_kind": "must_or_nice",
             "model_requests": 1,
             "cards": 0,
             "flagged_steps": ["relax_or_narrow"],
@@ -79,8 +80,10 @@
               "nice_to_have": ["parking"]
             }
           },
-          "expect": {"outcome": "answered", "question_kind": null},
+          "expect": {"outcome_in": ["answered", "no_results", "asked"], "flagged_steps_within": ["relax_or_narrow"]},
           "expect_fake": {
+            "outcome": "answered",
+            "question_kind": null,
             "model_requests": 2,
             "cards": 3,
             "shown": ["gen-0141", "gen-0021", "gen-0091"],
@@ -90,7 +93,8 @@
           }
         }
       ],
-      "expect": {"questions": ["must_or_nice"], "files_written": 0}
+      "expect": {"files_written": 0},
+      "expect_fake": {"questions": ["must_or_nice"]}
     },
     {
       "id": "e2e-04",
@@ -347,6 +351,47 @@
         }
       ],
       "expect": {"questions": [], "approvals_asked": 2, "files_written": 1}
+    },
+    {
+      "id": "e2e-11",
+      "type": "blocking_question",
+      "fake_only": true,
+      "what": "Nothing meets the request, no feature can be relaxed, and the number of rooms blocks the most, so the question names the rooms. The answer fits that question: the number of rooms does not matter. The answer says that the requirement was removed, and shows the listings. Fake mode only: with a real model the question may be another one (question 26 of the build log).",
+      "turns": [
+        {
+          "say": "דירת 4 חדרים בגבעתיים עד 7,000 ש\"ח כולל ועד בית",
+          "fake": {
+            "understanding": {"cities": ["givatayim"], "rooms_min": 4, "rooms_max": 4, "max_total_monthly": 7000, "budget_includes": "vaad"}
+          },
+          "expect": {"outcome": "asked", "steps_absent": ["explain"]},
+          "expect_fake": {
+            "question_kind": "blocking_requirement",
+            "model_requests": 1,
+            "cards": 0,
+            "flagged_steps": ["relax_or_narrow"],
+            "needs_review": true,
+            "shown_text_contains": ["הדרישה שחוסמת הכי הרבה: מספר החדרים המינימלי", "דירות שרק היא פוסלת: 13"],
+            "shown_text_excludes": ["הוסרה"]
+          }
+        },
+        {
+          "say": "לא משנה לי כמה חדרים",
+          "fake": {
+            "understanding": {"cities": ["givatayim"], "max_total_monthly": 7000, "budget_includes": "vaad"}
+          },
+          "expect": {"outcome_in": ["answered", "no_results", "asked"], "shown_text_contains": ["בעקבות תשובתך הוסרה הדרישה למספר החדרים"]},
+          "expect_fake": {
+            "outcome": "answered",
+            "question_kind": null,
+            "model_requests": 2,
+            "cards": 3,
+            "flagged_steps": [],
+            "needs_review": false
+          }
+        }
+      ],
+      "expect": {"files_written": 0},
+      "expect_fake": {"questions": ["blocking_requirement"]}
     }
   ]
 }

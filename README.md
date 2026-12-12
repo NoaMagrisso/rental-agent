@@ -160,7 +160,7 @@ A layer-by-layer account, with the hard cases, what broke, and what was not meas
 - **Data and extraction:** the extractor reads four costs from the text; on 200 listings it scored 785 of 800 cells on the third prompt (222 of 236 for the costs the text speaks about). One run per prompt.
 - **Search:** precision at 5 of 0.56 and MRR of 0.76 for the chosen similarity form, on 15 queries and one run; recall at 10 is capped near 0.29 to 0.38.
 - **Understanding and questions:** read by hand in four real runs (24 model requests in all); seven versions of the understanding prompt, three of them never run alone.
-- **The agent:** 1,846 unit tests, hand-made mutation checks after each step, and a run log read with `review_traces.py`.
+- **The agent:** 1,910 unit tests, hand-made mutation checks after each step, and a run log read with `review_traces.py`.
 - **Not done:** an end-to-end set with expected behaviors, a per-step view across runs, a cost and latency report. The real runs are evidence, not measurement.
 
 ## Cost and usage
@@ -193,7 +193,7 @@ No API key is needed for the tests, and no model is called. The unit tests need 
 **Commands that call no model and no network** (details in [docs/files.md](docs/files.md)):
 
 ```
-python -m pytest                       the unit tests (1,846)
+python -m pytest                       the unit tests (1,910)
 python -m pytest -m subprocess         the one test that starts the MCP server as a child process
 python generate_corpus.py --seed 2126 --count 200      saves a corpus (refuses a directory that holds files)
 python step3a_cost_extraction.py --rescore results/<run>.json
@@ -224,6 +224,7 @@ An ordinary turn is 2 model requests; a turn that ends in a question is 1; a tur
 - The number check checks digits only. A claim in words (for example "the entry date is not written") passes it; the reasons a listing fits are therefore built in code.
 - A request for "mid-February" is read as "not later than the 20th", so it also shows a listing that is free earlier.
 - Questions are templates. A free-text answer to a question is read by the model.
+- When the renter answers a question, the model reads the whole conversation again and may drop a requirement the renter did not mean to drop (seen once in the end-to-end run: "preferred" taken as an answer about the number of rooms). The answer then says, in a line built in code, which requirement was removed (rooms, the maximum budget, the entry date, a must-have feature). It does not say it when only one of the two room limits was dropped, for other requirements (area, places), or for a message that is not an answer to a question. The line was tested with fake models only; the real re-run is planned.
 - The visit tool writes only a local `.ics` file. Nothing is sent to anyone, and no real mail or calendar is connected.
 - The case of a dead MCP server was tested only with a fake connection, not with a real process that dies.
 - Guardrail 5 is a prompt rule with no check in code.
@@ -250,7 +251,7 @@ An ordinary turn is 2 model requests; a turn that ends in a question is 1; a tur
 | Agent framework | `langgraph` 1.3.2 | The graph, the interrupts, the state |
 | MCP | `mcp` 2.3.0, our own server over stdio | The visit tools |
 | Data and checks | `pydantic` 2.14.4, `numpy` 2.5.5, `python-dotenv` 1.2.4 | Schemas, vectors, the key from `.env` |
-| Tests | `pytest` 9.2.0 | 1,846 unit tests, and one `subprocess` test |
+| Tests | `pytest` 9.2.0 | 1,910 unit tests, and one `subprocess` test |
 
 The agent has no billing account. It uses the free tier and keeps its own counter of requests per day (`cache/agent-daily-requests.json`, 100 per day, local date).
 

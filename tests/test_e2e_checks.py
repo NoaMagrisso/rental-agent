@@ -401,3 +401,118 @@ def test_the_pool_of_the_answer_is_a_number_a_question_may_hold_with_no_search_s
     turn = turn_of([card("a")], Criteria(), question="יש 183 דירות במאגר.", kind="narrow", pool=183)
     assert failures(turn) == []
     assert mentions(failures(turn_of([card("a")], Criteria(), question="יש 183 דירות במאגר.", kind="narrow", pool=None)), "183")
+
+
+# --- what holds with any model: a valid outcome, no unexpected flag, and a removed requirement is said ---
+
+
+def test_an_outcome_in_a_list_accepts_any_outcome_of_the_list():
+    turn = turn_of([card("a")], Criteria(), outcome="answered")
+    assert expected(turn, outcome_in=["answered", "asked"]) == []
+    assert mentions(expected(turn, outcome_in=["asked", "no_results"]), "outcome", "answered", "asked")
+    assert mentions(expected(turn, outcome_in=[]), "outcome")  # an empty list accepts nothing
+
+
+def test_the_flagged_steps_may_be_only_the_ones_the_case_allows():
+    turn = turn_of([], Criteria(), outcome="no_results", steps=[step("search"), step("relax_or_narrow", flags=["found nothing"])])
+    assert expected(turn, flagged_steps_within=["relax_or_narrow"]) == []
+    assert expected(turn, flagged_steps_within=["relax_or_narrow", "check_criteria"]) == []
+    assert mentions(expected(turn, flagged_steps_within=[]), "flagged", "relax_or_narrow")
+    assert mentions(expected(turn, flagged_steps_within=["check_criteria"]), "relax_or_narrow")
+    quiet = turn_of([card("a")], Criteria(), steps=[step("search")])
+    assert expected(quiet, flagged_steps_within=[]) == []
+
+
+ASKED_ROOMS = dict(outcome="asked", requests=1, question="מה לשנות?", kind="blocking_requirement")
+
+
+def after_a_question(before: Criteria, after: Criteria, removed=(), **given):
+    """The question turn and the turn of the renter's answer, as the checks see them."""
+    first = turn_of([], before, **ASKED_ROOMS)
+    second = turn_of([], after, outcome="no_results", requests=1, **given)
+    second.answer.removed = list(removed)
+    second.record["result"]["shown_text"] = aw.as_text(second.answer)
+    return first, second
+
+
+def removal_failures(before: Criteria, after: Criteria, removed=()) -> list[str]:
+    first, second = after_a_question(before, after, removed)
+    return ec.invariant_failures(second, "asked", POOL, ["בקשה"], previous_turn=first)
+
+
+ROOMS = Criteria(rooms_min=3, rooms_max=3)
+ROOMS_LINE = "בעקבות תשובתך הוסרה הדרישה למספר החדרים"
+
+
+def test_a_requirement_the_answer_removed_must_be_said_in_the_text_shown():
+    assert removal_failures(ROOMS, Criteria(), [ROOMS_LINE]) == []
+    found = removal_failures(ROOMS, Criteria(), [])
+    assert mentions(found, "removed", "rooms") and len(found) == 1
+
+
+@pytest.mark.parametrize(
+    "before, after, key",
+    [
+        (Criteria(rooms_min=3), Criteria(), "rooms"),
+        (Criteria(rooms_max=3), Criteria(), "rooms"),
+        (Criteria(max_total_monthly=9000), Criteria(), "max_total_monthly"),
+        (Criteria(entry_by=date(2027, 2, 20)), Criteria(), "entry_by"),
+        (Criteria(must_have=["elevator"]), Criteria(), "must_have:elevator"),
+        (Criteria(must_have=["elevator"]), Criteria(nice_to_have=["parking"]), "must_have:elevator"),
+    ],
+)
+def test_each_kind_of_requirement_is_found_dropped_from_the_criteria_of_the_two_turns(before, after, key):
+    found = removal_failures(before, after, [])
+    assert mentions(found, "removed", key), found
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (ROOMS, Criteria(rooms_min=2, rooms_max=3)),  # changed
+        (ROOMS, Criteria(rooms_min=3)),  # one limit stays: known limit, not said
+        (Criteria(max_total_monthly=9000), Criteria(max_total_monthly=11000)),
+        (Criteria(entry_by=date(2027, 2, 20)), Criteria(entry_by=date(2027, 3, 31))),
+        (Criteria(must_have=["elevator"]), Criteria(nice_to_have=["elevator"])),  # a preference now: still wanted
+        (Criteria(must_have=["elevator"]), Criteria(must_have=["elevator", "parking"])),
+        (Criteria(nice_to_have=["elevator"]), Criteria()),  # a preference was never a requirement
+        (Criteria(cities=["tel_aviv"]), Criteria()),  # places are not one of the four kinds
+        (Criteria(), ROOMS),  # added, not removed
+    ],
+)
+def test_a_requirement_that_was_changed_added_or_kept_as_a_preference_needs_no_line(before, after):
+    assert removal_failures(before, after) == []
+
+
+def test_a_line_that_says_something_was_removed_when_nothing_was_is_a_failure():
+    found = removal_failures(ROOMS, ROOMS, [ROOMS_LINE])
+    assert mentions(found, "says", "removed") and len(found) == 1
+
+
+def test_a_line_for_the_wrong_requirement_is_a_failure():
+    found = removal_failures(ROOMS, Criteria(), ["בעקבות תשובתך הוסרה הדרישה לתקציב"])
+    assert len(found) == 2  # the rooms are not said, and the budget is said and was not removed
+
+
+def test_the_line_is_owed_only_after_a_question_and_when_both_turns_were_understood():
+    after = Criteria()
+    asked = turn_of([], ROOMS, **ASKED_ROOMS)
+    answered = turn_of([card("a")], ROOMS, outcome="answered")
+    now = turn_of([card("a")], after)
+    check = lambda previous_turn: ec.invariant_failures(now, "answered", POOL, ["בקשה"], previous_turn=previous_turn)  # noqa: E731
+    assert check(None) == []  # the first turn
+    assert check(answered) == []  # nothing was asked: an ordinary message
+    assert mentions(check(asked), "removed", "rooms")
+    visit = turn_of([], ROOMS, outcome=ag.APPROVAL_ASKED, requests=0, question="לאשר?", kind="approve_visit")
+    assert check(visit) == []  # the question was about a visit
+    nothing_understood = turn_of([], None, outcome="not_understood", requests=1, question="?", kind="budget_includes")
+    assert check(nothing_understood) == []
+    now_nothing = turn_of([], None, outcome="not_understood", requests=1)
+    assert ec.invariant_failures(now_nothing, "asked", POOL, ["בקשה"], previous_turn=asked) == []
+
+
+def test_the_line_is_read_from_the_text_the_renter_was_shown_and_not_only_from_the_answer():
+    first, second = after_a_question(ROOMS, Criteria(), [ROOMS_LINE])
+    second.record["result"]["shown_text"] = "טקסט אחר\n"  # the log holds other text: a different failure, and no pass
+    found = ec.invariant_failures(second, "asked", POOL, ["בקשה"], previous_turn=first)
+    assert mentions(found, "shown_text")
