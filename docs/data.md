@@ -131,6 +131,7 @@ The repo records no statistic of how many real listings hide costs; the claim ab
 - **What is real and what is generated:** only the street lines are taken from OpenStreetMap. There are no coordinates for a neighborhood. The listings, the prices and the texts are generated.
 - **The draw:** a point uniformly by length along the lines of the street, with a generator of its own per listing, rounded to 6 decimals. A check refuses a file where a street has no lines, a point is outside a rough box of the three cities, or the attribution differs. No listing is saved with a made-up point.
 - **Known limits:** the length of a street is the sum of all its OSM ways, so a street drawn as two carriageways is twice as likely; and a point may fall on a part of a long street that is outside the neighborhood of the listing.
+- **What reads the file:** only `generator.py` (`load_street_points`, through `streets.check_street_geometry` and `streets.point_on_street`), when a corpus is made. The point is saved in the listing (`location.lat`, `location.lon`), but after that nothing reads it: `search.py`, `costs.py`, `explain.py`, the agent and the visit file use the city, neighborhood and street names only. The points are stored for future map and distance features (see Future ideas in the README).
 - **Fixed points for a distance tool** (a school, a station) are not built: which points, and the source of their coordinates, were postponed (`docs/design-requirements.md`, 9.2). No coordinates are invented.
 
 ## 6. What the generator still gets wrong

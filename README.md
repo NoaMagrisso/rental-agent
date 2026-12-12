@@ -3,7 +3,7 @@
 A rental-search agent for Tel Aviv, Ramat Gan and Givatayim, over a **synthetic** corpus of 200 listings. The renter writes a request in Hebrew; the agent searches by the full monthly cost (rent plus vaad, arnona, parking and broker fee), not by rent alone.
 
 - The model understands the request and writes one sentence per listing about what only its text says. **Code decides everything else:** the filters, the ranking, the costs, the questions to the renter, the caps and the approval before anything is written.
-- The listings are synthetic: nothing is scraped, there is no real listing and no contact detail. There is no UI or map yet; any platform name that appears in one later is fictional. The only real data is the street coordinates, taken from OpenStreetMap through Overpass Turbo (Contains data from OpenStreetMap contributors, ODbL); the listings, prices and texts are generated.
+- The listings are synthetic: nothing is scraped, there is no real listing and no contact detail. There is no UI or map yet; any platform name that appears in one later is fictional. The only real data is the street center lines, taken from OpenStreetMap through Overpass Turbo (Contains data from OpenStreetMap contributors, ODbL); the generator places each listing's point (latitude and longitude) on a line of its street, and that is the only use of the file: search, costs, the explanation and the visit file read the city, neighborhood and street names only, so the points are stored for future map and distance features. The listings, prices and texts are generated.
 - Built to be explained: every rule has a unit test, every real model run is recorded, and what was not measured is said so.
 
 ## The idea: the combination
@@ -229,6 +229,7 @@ An ordinary turn is 2 model requests; a turn that ends in a question is 1; a tur
 
 ## Future ideas
 
+- Map and distance features that use the stored point of each listing (distance to a school or a station, a map view). The points exist today, but nothing reads them after generation, and the fixed points to measure to are not chosen yet.
 - Building zones, so that "near the center" can mean something the search knows.
 - Open to other entry dates: a window around the date the renter said.
 - Questions paraphrased by the model (today they are fixed templates, so a listing text cannot change them).
