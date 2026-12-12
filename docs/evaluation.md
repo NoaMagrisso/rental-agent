@@ -14,8 +14,9 @@ Related: [data.md](data.md) (the data being evaluated), [architecture.md](archit
 | b. Search and ranking | unit tests; retrieval measurement of 15 queries against planted words | precision at 5 of 0.56 for the chosen similarity form | weak evidence; recall at 10 has a low ceiling; queries not edited by the owner |
 | c. Understanding the request | real runs, read by hand against the message | four mismatches in run 1, none found in runs 2 and 3 | no answer sheet; versions 3, 4 and 6 never ran alone |
 | d. Ambiguity and questions | fake models for all branches; real runs for some | the budget question worked once; "required or preferred?" never seen with a real model | small sample |
-| e. The agent, per step and per turn | run log, `review_traces.py`, 1,723 unit tests, hand-made mutations | 4 real runs, 24 model requests, 31,211 tokens | tiny sample; no latency per step summary |
-| f. Where this is going | not done | planned only | |
+| e. The agent, per step and per turn | run log, `review_traces.py`, 1,846 unit tests, hand-made mutations | 4 real runs, 24 model requests, 31,211 tokens | tiny sample; no latency per step summary |
+| f. The end-to-end set | 10 cases with scripted turns and expectations checked in code (`run_e2e_eval.py`) | fake mode: 10 of 10 pass (checks the code around the model); real mode: built, **not run** | fake mode says nothing about the model; the real run is planned and needs the approval of the owner |
+| g. Where this is going | not done | planned only | |
 
 ## a. Data and cost extraction
 
@@ -117,7 +118,7 @@ A "model" that answers unknown for every cost scores 564/800 (70%) overall and 0
 
 **Not measured.** The guardrail 5 request (asking for a filter by who lives in the area) was never run with a real model. No score for understanding exists.
 
-**Next step.** The end-to-end set (layer f).
+**Next step.** The real run of the end-to-end set (layer f), after the owner approves its requests.
 
 ## d. Ambiguity and questions
 
@@ -175,7 +176,7 @@ The recorded time of a turn: run 1, 14.3 s (with the wait before a retry), 4.0 s
 
 **The six guardrails, and what stands behind each:** see the table in the README. What was seen with a real model: guardrail 3 in run 4; guardrail 2 in runs 1 to 3 (it passed, and it did not catch a claim in words); guardrail 6 and the daily cap by fake models only; guardrails 1 and 5 by no real model.
 
-**Tests.** 1,723 unit tests pass with no model and no network, and one more test, marked `subprocess`, starts the real MCP server as a child process on purpose (`python -m pytest -m subprocess`). Both counts were collected on 2026-12-12 with `pytest --collect-only`. No test calls a model.
+**Tests.** 1,846 unit tests pass with no model and no network, and one more test, marked `subprocess`, starts the real MCP server as a child process on purpose (`python -m pytest -m subprocess`). Both counts were collected on 2026-12-12 with `pytest --collect-only`. No test calls a model.
 
 **Mutation checks** (by hand, one change at a time, the whole test suite after each; an "equivalent" change is one that does not change the behavior, and its condition was removed):
 
@@ -196,14 +197,34 @@ The recorded time of a turn: run 1, 14.3 s (with the wait before a retry), 4.0 s
 | 3.15 MCP and the visit | 148 | 140 caught at once; 8 survived and got tests |
 | 3.16 | 19 | 17 caught; 2 equivalent |
 | 3.18 wording of the budget figure | 11 | 10 caught at once; 1 changed nothing and was replaced by a real one, which was caught |
+| 3.19 end-to-end set (`e2e_checks.py`, `run_e2e_eval.py`) | 97 | 89 caught at once; 8 survived and got tests (1 in the checks, 7 in the runner: the limits of the approval of a real run, the cut of a message, the marks of the flagged steps, the length of a padded message) |
 
 Some tests were written after the code or passed at once; the mutations are the compensation, and the build log says so.
 
-## f. Where this is going (planned, none of it is done)
+## f. The end-to-end set (built; the real run is planned)
+
+**What it is.** Ten cases in `evals/e2e_cases.json`, one of each type: a clear request, a vague one, no results, too many results, the budget question, an entry month with a part of the month, a malicious listing, a message that is too long, a place that is not in the data, and a visit (a card other than 1, a cancel, an approval, a past date). A case is a conversation of one to five scripted turns on the real saved listings (`ingested/seed-2126-text-v1`). `run_e2e_eval.py` plays it and `e2e_checks.py` checks it in plain code. No model is a judge.
+
+**What is checked in every turn (the invariants, the same for any model).** A shown listing breaks no hard requirement, and a card says it leaves something open exactly when it does. Every number in a sentence of the model is a number of the listing, the budget or what the renter wrote. A question holds only numbers that the pool, the funnel or the search produced. A file is written only after an approved question of the turn before, by the write tool, and exactly one. `result.action` is null unless a file was written. The caps of requests and of tool calls hold, a command costs no request, and the text shown is the text of the log.
+
+**What each case expects.** The outcome, the number of questions and their kind, the flags, the cards, the number of requests. These come from the existing unit tests and the design document. The ids of the shown cards in the fake mode are the output of the code on the day the set was written: they pin the ranking order and are not an independent answer sheet.
+
+**Two modes, and what each proves.**
+
+- **Fake mode (the default).** A fixed fake understanding per case, no model and no network, the same 10 cases in under a second. It checks **the code around the model**: the routing, the questions, the filters, the number check, the approval before a write and the caps. It says nothing about the quality of the model. A pass here is not evidence that the model understands Hebrew requests or writes true sentences.
+- **Real mode (`--real`).** The evidence about the model. It refuses unless `--approve-requests N` is given with N not less than the plan, prints the planned requests per case and in total and the daily counter first, stops before a turn that would pass the approved number, and counts against the shared daily cap of 100. In real mode only the expectations that hold with any model are asserted; the flags and the requests are reported, not asserted. **It was built and tested with stand-in models; it has not run with a real model.**
+
+**Fake run, 2026-12-12.** 10 of 10 passed, 23 model requests of fake models (none real), 4 flagged steps in 4 cases, all of them expected: `relax_or_narrow`, `check_explanation`, `message_length`, `check_criteria`. The file is `results/2026-12-12_223940_e2e-eval_fake.md`.
+
+**The plan of the real run (an estimate, not a result).** 23 requests: 2, 2, 3, 4, 3, 2, 2, 2, 1, 2 in the order of the cases. If every request is retried once on a 503 and a turn is kept to its cap of 4, at most 46. At the average of the four earlier runs (1,300 tokens a request, between 1,050 and 1,834): about 29,900 tokens, between 24,150 and 42,182; at most 59,800 in the worst case. The earlier runs had no per-step breakdown, so the estimate is per request only.
+
+**Limits.** Ten cases are a check that each path works, not a rate. The scripted fake understanding is written by me, so a pass shows the code handles that understanding. The malicious case plants a number in one listing; it tests the number check, not every kind of injection.
+
+## g. Where this is going (planned, none of it is done)
 
 | Item | State |
 |---|---|
-| An end-to-end evaluation set of 8 to 10 requests by type (a full request, missing information, an ambiguous request, a feature with no field, a budget at the border, no results, a hard requirement against an unknown value, an odd price), with the expected behavior of each checked in code (outcome, what was asked, which listings, no wrong number) | planned, not written. The design document describes the structure by case type, and the build log plans "5 to 10 failed runs read and a short list of what broke". The size of 8 to 10 cases is the plan of the owner for this set; the design document (section 7.3) proposes a larger one, 80 cases, split into a development part and a held-out part |
+| The end-to-end evaluation set (10 cases, by type, expectations checked in code) | **built** in step 3.19 (section f above); the fake mode passes; the real run is **planned** and waits for the approval of the owner. The design document (section 7.3) proposes a larger set, 80 cases, split into a development part and a held-out part; this one is the 10 cases of the owner |
 | A per-step view of the run log (time, tokens and flags per step, over many runs) | planned. Today `review_traces.py --run` shows one turn as a timeline |
 | An optional tracing or evaluation tool | planned, last in the order; a free plan with no payment method, and a new key only with the approval of the owner |
 | A model as a judge | optional and last; a different free model, validated first on the 20 texts read by hand |

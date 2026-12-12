@@ -158,7 +158,7 @@ A layer-by-layer account, with the hard cases, what broke, and what was not meas
 - **Data and extraction:** the extractor reads four costs from the text; on 200 listings it scored 785 of 800 cells on the third prompt (222 of 236 for the costs the text speaks about). One run per prompt.
 - **Search:** precision at 5 of 0.56 and MRR of 0.76 for the chosen similarity form, on 15 queries and one run; recall at 10 is capped near 0.29 to 0.38.
 - **Understanding and questions:** read by hand in four real runs (24 model requests in all); seven versions of the understanding prompt, three of them never run alone.
-- **The agent:** 1,723 unit tests, hand-made mutation checks after each step, and a run log read with `review_traces.py`.
+- **The agent:** 1,846 unit tests, hand-made mutation checks after each step, and a run log read with `review_traces.py`.
 - **Not done:** an end-to-end set with expected behaviors, a per-step view across runs, a cost and latency report. The real runs are evidence, not measurement.
 
 ## Cost and usage
@@ -191,7 +191,7 @@ No API key is needed for the tests, and no model is called. The unit tests need 
 **Commands that call no model and no network** (details in [docs/files.md](docs/files.md)):
 
 ```
-python -m pytest                       the unit tests (1,723)
+python -m pytest                       the unit tests (1,846)
 python -m pytest -m subprocess         the one test that starts the MCP server as a child process
 python generate_corpus.py --seed 2126 --count 200      saves a corpus (refuses a directory that holds files)
 python step3a_cost_extraction.py --rescore results/<run>.json
@@ -248,7 +248,7 @@ An ordinary turn is 2 model requests; a turn that ends in a question is 1; a tur
 | Agent framework | `langgraph` 1.3.2 | The graph, the interrupts, the state |
 | MCP | `mcp` 2.3.0, our own server over stdio | The visit tools |
 | Data and checks | `pydantic` 2.14.4, `numpy` 2.5.5, `python-dotenv` 1.2.4 | Schemas, vectors, the key from `.env` |
-| Tests | `pytest` 9.2.0 | 1,723 unit tests, and one `subprocess` test |
+| Tests | `pytest` 9.2.0 | 1,846 unit tests, and one `subprocess` test |
 
 The agent has no billing account. It uses the free tier and keeps its own counter of requests per day (`cache/agent-daily-requests.json`, 100 per day, local date).
 
