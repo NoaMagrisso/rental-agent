@@ -445,23 +445,24 @@ def test_the_reasons_name_each_requirement_the_listing_meets_in_the_order_of_the
     ]
 
 
-# Noa, 2026-12-12: a renter who gave only a month is told "entry in February", never a date she did not say.
+# Noa, 2026-12-12: the card says the entry the renter asked for, with the range in the open, and never a date
+# the renter did not say.
 @pytest.mark.parametrize(
-    "month, year, said",
+    "month, year, part, by, said",
     [
-        (2, None, "כניסה בפברואר"),
-        (2, 2027, "כניסה בפברואר 2027"),
-        (1, None, "כניסה בינואר"),
-        (12, None, "כניסה בדצמבר"),
+        (2, None, "mid", date(2027, 2, 20), "כניסה באמצע פברואר (עד ה-20.2)"),
+        (2, None, "start", date(2027, 2, 10), "כניסה בתחילת פברואר (עד ה-10.2)"),
+        (2, None, "end", date(2027, 2, 28), "כניסה בסוף פברואר (עד ה-28.2)"),
+        (2, None, None, date(2027, 2, 28), "כניסה בפברואר (עד ה-28.2)"),
+        (2, 2028, "mid", date(2028, 2, 20), "כניסה באמצע פברואר 2028 (עד ה-20.2)"),
+        (12, 2027, None, date(2027, 12, 31), "כניסה בדצמבר 2027 (עד ה-31.12)"),
     ],
 )
-def test_a_month_only_entry_is_said_as_a_month_and_never_as_a_date(month, year, said):
+def test_a_month_entry_is_said_as_the_renter_said_it_with_the_range_in_the_open(month, year, part, by, said):
     listing = make(entry_date=date(2027, 1, 13))
-    criteria = Criteria(entry_by=date(2027, 2, 28), entry_asked_month=month, entry_asked_year=year)
+    criteria = Criteria(entry_by=by, entry_asked_month=month, entry_asked_year=year, entry_asked_part=part)
     item = found(listing, criteria=criteria)[0]
-    [line] = ex.reason_lines(item, criteria)
-    assert line == f"הכניסה ב-13.1.2027, לא מאוחר מהחודש שהתבקש ({said})"
-    assert "28.2.2027" not in line  # the end of the month is the code's, not the renter's
+    assert ex.reason_lines(item, criteria) == [f"הכניסה ב-13.1.2027, התבקשה {said}"]
 
 
 def test_an_exact_entry_date_is_said_as_the_date_the_renter_gave():

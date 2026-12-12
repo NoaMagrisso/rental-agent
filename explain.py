@@ -227,12 +227,19 @@ MONTH_NAMES = (
 )
 
 
+# How the card says the part of the month the renter said, in front of the month's name. No part: just "in".
+PART_WORDS = {"start": "בתחילת ", "mid": "באמצע ", "end": "בסוף ", None: "ב"}
+
+
 def _entry_asked(criteria: Criteria) -> str:
-    """The entry the renter asked for, in the renter's own precision: a month, or the exact date they gave."""
+    """The entry the renter asked for, in the renter's own precision: the month and the part they said, with the
+    latest day code gave it in the open, or the exact date they gave."""
     if criteria.entry_asked_month is None:
         return f"לא מאוחר מהתאריך שהתבקש ({_date(criteria.entry_by)})"
     year = f" {criteria.entry_asked_year}" if criteria.entry_asked_year else ""
-    return f"לא מאוחר מהחודש שהתבקש (כניסה ב{MONTH_NAMES[criteria.entry_asked_month - 1]}{year})"
+    month = MONTH_NAMES[criteria.entry_asked_month - 1]
+    by = criteria.entry_by
+    return f"התבקשה כניסה {PART_WORDS[criteria.entry_asked_part]}{month}{year} (עד ה-{by.day}.{by.month})"
 
 
 def _conflict(name: str, item: Found) -> str:

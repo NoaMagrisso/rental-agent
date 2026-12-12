@@ -225,7 +225,7 @@ def test_the_reasons_are_built_in_code_and_shown_under_each_card(tmp_path, stats
         "   - נמצאת בתל אביב, כפי שהתבקש\n"
         "   - 3 חדרים, כפי שהתבקש\n"
         '   - העלות החודשית הכוללת, 8,500 ש"ח, בתוך התקציב של 9,000 ש"ח\n'
-        "   - הכניסה ב-22.12.2026, לא מאוחר מהחודש שהתבקש (כניסה בינואר)\n"  # a month only: no date the renter did not say
+        "   - הכניסה ב-22.12.2026, התבקשה כניסה בינואר (עד ה-31.1)\n"  # a month only: no date the renter did not say
         "   - מעלית: כן\n"
     ) in shown
     assert f"{aw.FROM_TEXT_LABEL}:" not in shown  # the model wrote nothing, and nothing is shown for it

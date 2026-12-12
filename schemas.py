@@ -240,6 +240,8 @@ FeatureName = Literal[
 
 
 # What the renter said the budget covers, next to the rent (Noa, 2026-12-12). The rules are in search.BUDGET_COVERS.
+# The part of a month the renter said (start, middle, end). Code turns it into a day; the model never writes one.
+MonthPart = Literal["start", "mid", "end"]
 BudgetIncludes = Literal["rent_only", "vaad", "arnona", "vaad_and_arnona"]
 
 
@@ -262,11 +264,13 @@ class Criteria(BaseModel):
     budget_includes: Optional[BudgetIncludes] = None
     min_area_sqm: Optional[int] = None
     entry_by: Optional[date] = None  # the renter must be able to move in on or before this date
-    # Set only when the renter gave a month and no day (Noa, 2026-12-12). Then entry_by is the end of that month,
-    # and the card says "entry in <month>": it never names a date the renter did not say. The year only when
-    # the renter said it. Only the card reads these two; the search reads entry_by.
+    # Set only when the renter gave a month and no day (Noa, 2026-12-12). Then entry_by is the latest day of the part
+    # of the month the renter said (see understand.PART_LAST_DAY), and the card says "entry in mid <month> (by the
+    # 20th)": it never names a date the renter did not say. The year only when the renter said it. Only the card
+    # reads these three; the search reads entry_by.
     entry_asked_month: Optional[int] = None
     entry_asked_year: Optional[int] = None
+    entry_asked_part: Optional[MonthPart] = None
     must_have: list[FeatureName] = []
     # Preferences: they change the order, never the list.
     nice_to_have: list[FeatureName] = []

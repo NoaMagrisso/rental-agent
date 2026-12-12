@@ -12,7 +12,9 @@ import pytest
 import review_traces as rt
 import run_log as rl
 import understand as un
-from schemas import Criteria
+from typing import Optional
+
+from schemas import Criteria, MonthPart
 
 TODAY = date(2026, 12, 11)
 LOCATIONS = {
@@ -23,7 +25,7 @@ LOCATIONS = {
 NOTHING = dict(
     cities=[], neighborhoods=[], unknown_places=[], rooms_min=None, rooms_max=None, max_total_monthly=None,
     budget_includes=None, min_area_sqm=None, entry_immediate=False, entry_day=None, entry_month=None,
-    entry_year=None, must_have=[], nice_to_have=[], strength_not_said=[], free_text=None,
+    entry_year=None, entry_month_part=None, must_have=[], nice_to_have=[], strength_not_said=[], free_text=None,
 )
 
 
@@ -97,11 +99,11 @@ def test_the_model_reports_every_field_the_search_reads():
     # Criteria is what the search reads; RequestCriteria is what the model fills. They must stay in step.
     reported = set(un.RequestCriteria.model_fields)
     read_by_search = set(Criteria.model_fields)
-    # The date is built in code from the parts below. The month and the year the renter said stay in the criteria
-    # only so that a card can say "entry in February" and nothing more (entry_asked_month, entry_asked_year).
-    assert read_by_search - reported == {"entry_by", "entry_asked_month", "entry_asked_year"}
+    # The date is built in code from the parts below. The month, the part of it and the year the renter said stay in
+    # the criteria only so that a card can say "entry in mid February" and nothing more (entry_asked_*).
+    assert read_by_search - reported == {"entry_by", "entry_asked_month", "entry_asked_year", "entry_asked_part"}
     assert reported - read_by_search == {
-        "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year",
+        "unknown_places", "entry_immediate", "entry_day", "entry_month", "entry_year", "entry_month_part",
         # Read by the agent when the search found nothing, to decide whether to ask "required or preferred?"
         # (the relaxation step). Never by the search.
         "strength_not_said",
@@ -173,40 +175,59 @@ def test_a_full_date_is_that_date():
     assert criteria_of(entry_day=15, entry_month=2, entry_year=2027).entry_by == date(2027, 2, 15)
 
 
-def test_a_month_with_no_day_means_until_the_end_of_that_month():
+def test_a_month_with_no_day_and_no_part_means_until_the_end_of_that_month():
     assert criteria_of(entry_month=2, entry_year=2027).entry_by == date(2027, 2, 28)
     assert criteria_of(entry_month=2, entry_year=2028).entry_by == date(2028, 2, 29)  # a leap year
 
 
-def test_no_part_of_a_month_has_a_rule_of_its_own():
-    # Noa, 2026-12-12, replacing the rule of step 3.5: "the start of the month", "the middle" and "the end" are
-    # not special cases. The 10th, and the field that reported the start of a month, are gone.
-    assert not hasattr(un, "START_OF_MONTH_DAY")
-    assert "entry_start_of_month" not in un.RequestCriteria.model_fields
-    assert "entry_start_of_month" not in un.PROMPT_RULES
+def test_the_model_reports_which_part_of_the_month_was_said_and_never_a_day():
+    # Noa, 2026-12-12, replacing the rule of step 3.12 (a month with no day): the model reports start, mid, end or
+    # none, and code turns the part into a day. The field is a closed list, so the model cannot write a day in it.
+    assert un.RequestCriteria.model_fields["entry_month_part"].annotation == Optional[MonthPart]
+    with pytest.raises(ValueError):
+        asked(entry_month=2, entry_month_part="10")
+    assert not hasattr(un, "START_OF_MONTH_DAY") and "entry_start_of_month" not in un.RequestCriteria.model_fields
 
 
-def test_a_month_with_no_day_is_the_end_of_that_month_whatever_the_renter_called_it():
-    # The model reports a month and no day, for "the start of January" and for "January" alike.
-    assert criteria_of(entry_month=1).entry_by == date(2027, 1, 31)
-    assert criteria_of(entry_month=1, entry_year=2027).entry_by == date(2027, 1, 31)
+@pytest.mark.parametrize(
+    "part, last_day", [("start", 10), ("mid", 20), ("end", 28), (None, 28)]
+)
+def test_a_part_of_the_month_is_the_latest_day_code_gives_it(part, last_day):
+    # start = the 10th, mid = the 20th, end and no part = the last day of the month (our decision, Noa, 2026-12-12).
+    criteria = criteria_of(entry_month=2, entry_year=2027, entry_month_part=part)
+    assert criteria.entry_by == date(2027, 2, last_day)
 
 
-def test_a_month_with_no_day_is_remembered_as_a_month_so_that_a_card_never_names_a_date_the_renter_did_not_say():
-    assert (criteria_of(entry_month=2).entry_asked_month, criteria_of(entry_month=2).entry_asked_year) == (2, None)
+def test_the_end_of_the_month_is_the_last_day_of_a_month_of_any_length():
+    assert criteria_of(entry_month=1, entry_year=2027, entry_month_part="end").entry_by == date(2027, 1, 31)
+    assert criteria_of(entry_month=2, entry_year=2028, entry_month_part="end").entry_by == date(2028, 2, 29)
+    assert criteria_of(entry_month=4, entry_year=2027, entry_month_part="end").entry_by == date(2027, 4, 30)
+
+
+def test_a_month_and_its_part_are_remembered_so_that_a_card_never_names_a_date_the_renter_did_not_say():
+    criteria = criteria_of(entry_month=2, entry_month_part="mid")
+    assert (criteria.entry_asked_month, criteria.entry_asked_year, criteria.entry_asked_part) == (2, None, "mid")
     said_year = criteria_of(entry_month=2, entry_year=2028)
-    assert (said_year.entry_asked_month, said_year.entry_asked_year) == (2, 2028)
+    assert (said_year.entry_asked_month, said_year.entry_asked_year, said_year.entry_asked_part) == (2, 2028, None)
 
 
-def test_an_exact_date_is_used_as_it_is_and_is_not_a_month_only_request():
+def test_a_part_of_a_month_with_no_year_passes_to_next_year_when_that_date_has_passed():
+    # Today is 2026-12-11: the start of December (the 10th) has passed, the middle (the 20th) has not.
+    assert criteria_of(entry_month=12, entry_month_part="start").entry_by == date(2027, 12, 10)
+    assert criteria_of(entry_month=12, entry_month_part="mid").entry_by == date(2026, 12, 20)
+
+
+def test_an_exact_date_is_used_as_it_is_and_is_not_a_month_request():
     exact = criteria_of(entry_day=15, entry_month=2, entry_year=2027)
-    assert (exact.entry_by, exact.entry_asked_month, exact.entry_asked_year) == (date(2027, 2, 15), None, None)
+    assert (exact.entry_by, exact.entry_asked_month, exact.entry_asked_year, exact.entry_asked_part) == (
+        date(2027, 2, 15), None, None, None,
+    )
 
 
-def test_an_immediate_entry_and_no_entry_are_not_a_month_only_request():
+def test_an_immediate_entry_and_no_entry_are_not_a_month_request():
     for given in (dict(entry_immediate=True), dict()):
         criteria = criteria_of(**given)
-        assert (criteria.entry_asked_month, criteria.entry_asked_year) == (None, None)
+        assert (criteria.entry_asked_month, criteria.entry_asked_year, criteria.entry_asked_part) == (None, None, None)
 
 
 def test_a_date_with_no_year_is_the_next_such_date_from_today():
@@ -231,10 +252,13 @@ def test_no_entry_date_said_means_no_requirement():
 @pytest.mark.parametrize(
     "parts, problem",
     [
-        (dict(entry_day=5), "an entry day or year with no month"),
-        (dict(entry_year=2027), "an entry day or year with no month"),
+        (dict(entry_day=5), "an entry day, year or part of a month with no month"),
+        (dict(entry_year=2027), "an entry day, year or part of a month with no month"),
         (dict(entry_day=30, entry_month=2, entry_year=2027), "not a date: day 30, month 2, year 2027"),
         (dict(entry_immediate=True, entry_month=3), "both an immediate entry and an entry date"),
+        (dict(entry_immediate=True, entry_month_part="mid"), "both an immediate entry and an entry date"),
+        (dict(entry_month_part="mid"), "an entry day, year or part of a month with no month"),
+        (dict(entry_day=5, entry_month=2, entry_month_part="mid"), "both an entry day and a part of a month"),
     ],
 )
 def test_entry_parts_that_do_not_make_a_date_are_refused(parts, problem):
@@ -379,14 +403,14 @@ def test_the_entry_date_rule_tells_the_model_to_leave_a_day_or_a_year_the_renter
         assert field in un.ENTRY_DATE_RULE
 
 
-def test_the_entry_date_rule_says_that_a_part_of_a_month_is_not_a_day():
-    # "The start", "the middle" or "the end" of a month: the model reports the month and leaves the day null.
-    for word in ("start", "middle", "end", "month", "null"):
+def test_the_entry_date_rule_tells_the_model_to_report_the_part_of_the_month_and_never_a_day():
+    for word in ("entry_month_part", "start", "mid", "end", "null", "never"):
         assert word in un.ENTRY_DATE_RULE
+    assert "10" not in un.ENTRY_DATE_RULE and "20" not in un.ENTRY_DATE_RULE  # the days are the code's
 
 
-def test_the_prompt_version_is_6_after_the_entry_date_field_was_removed():
-    assert un.UNDERSTAND_PROMPT_VERSION == 6
+def test_the_prompt_version_is_7_after_the_part_of_the_month_became_a_field():
+    assert un.UNDERSTAND_PROMPT_VERSION == 7
 
 
 def test_the_rules_hold_no_wording_of_the_requests_of_the_first_real_run():
