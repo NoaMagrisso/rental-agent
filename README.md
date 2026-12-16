@@ -1,4 +1,4 @@
-# rental-agent
+# apartment-search-agent
 
 [![tests](https://github.com/NoaMagrisso/rental-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/NoaMagrisso/rental-agent/actions/workflows/tests.yml)
 
